@@ -4,6 +4,8 @@
 
 ![Argus 把自己的原始碼畫成 3D 網狀圖](docs/showcase/network-3d-zh.jpg)
 
+[![Download Argus](https://img.shields.io/github/v/release/MattChung1110/argus-code-review?label=Download&style=for-the-badge&color=17C3F2)](#下載)
+
 更多畫面(3D 網狀圖轉一圈、六種架構圖、資料流、資料庫、檢測中)在英文 README 的 [Gallery](README.md#gallery),
 全部是 Argus 檢測自己的原始碼時拍的(`tools/make_showcase.py`)。
 
@@ -18,23 +20,28 @@
 
 ## 下載
 
-到 **[Releases](https://github.com/MattChung1110/argus-code-review/releases/latest)** 下載最新版,照你的電腦選檔案:
+點檔名就會直接下載。照你的電腦選檔案:
 
-| 你的電腦 | 下載 | 安裝方式 |
-|---|---|---|
-| Windows 10(1809 以上)/ 11,Intel 或 AMD | `Argus-…-windows-x64-Setup.exe` | 直接執行。裝到使用者資料夾,建立開始功能表與桌面捷徑,不需要系統管理員權限。免安裝版:`…-windows-x64-portable.zip` |
-| ARM 的 Windows 11(Snapdragon、Surface Pro X / 11) | `Argus-…-windows-arm64-Setup.exe` | 同上。免安裝版:`…-windows-arm64-portable.zip` |
-| Apple 晶片的 Mac(M1 以後) | `Argus-…-macos-arm64.dmg` | 打開後把 Argus 拖到「應用程式」 |
-| Intel 處理器的 Mac | `Argus-…-macos-x64.dmg` | 同上 |
-| Linux x64(Ubuntu 22.04 以上、Debian 12 以上、Fedora 36 以上) | `Argus-…-linux-x64.AppImage` | `chmod +x Argus-*.AppImage` 之後直接執行。另有 `.deb`(`sudo apt install ./Argus-…-linux-x64.deb`)與 `.tar.gz`(解開後執行 `./install.sh`) |
-| Linux ARM64(Ubuntu 24.04 以上、裝 64 位元系統的 Raspberry Pi 5) | `Argus-…-linux-arm64.AppImage` | 同上,用 `linux-arm64` 的檔案 |
+<!-- downloads:start -->
+| 你的電腦 | 下載(點檔名直接下載) |
+| --- | --- |
+| Windows 10(1809 以上)或 11,Intel 或 AMD | [Argus-0.2.0-windows-x64-Setup.exe](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-windows-x64-Setup.exe)(安裝程式)<br>[Argus-0.2.0-windows-x64-portable.zip](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-windows-x64-portable.zip)(免安裝版) |
+| ARM 的 Windows 11(Snapdragon、Surface Pro X、Surface Pro 11) | [Argus-0.2.0-windows-arm64-Setup.exe](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-windows-arm64-Setup.exe)(安裝程式)<br>[Argus-0.2.0-windows-arm64-portable.zip](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-windows-arm64-portable.zip)(免安裝版) |
+| Apple 晶片的 Mac(M1 以後) | [Argus-0.2.0-macos-arm64.dmg](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-macos-arm64.dmg)(磁碟映像檔) |
+| Intel 處理器的 Mac | [Argus-0.2.0-macos-x64.dmg](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-macos-x64.dmg)(磁碟映像檔) |
+| Linux x64(Ubuntu 22.04 以上、Debian 12 以上、Fedora 36 以上) | [Argus-0.2.0-linux-x64.AppImage](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-linux-x64.AppImage)(AppImage)<br>[Argus-0.2.0-linux-x64.deb](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-linux-x64.deb)(Debian/Ubuntu 套件)<br>[Argus-0.2.0-linux-x64.tar.gz](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-linux-x64.tar.gz)(壓縮檔) |
+| Linux ARM64(Ubuntu 24.04 以上、裝 64 位元系統的 Raspberry Pi 5) | [Argus-0.2.0-linux-arm64.AppImage](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-linux-arm64.AppImage)(AppImage)<br>[Argus-0.2.0-linux-arm64.deb](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-linux-arm64.deb)(Debian/Ubuntu 套件)<br>[Argus-0.2.0-linux-arm64.tar.gz](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-linux-arm64.tar.gz)(壓縮檔) |
 
 **怎麼看自己的電腦是哪一種?**
 - **Windows:**設定 → 系統 → 關於 →「系統類型」。「x64 型處理器」是 x64;「ARM 型處理器」是 ARM64。
-- **Mac:**蘋果選單 →「關於這台 Mac」。「晶片:Apple M…」是 Apple 晶片(arm64);「處理器:Intel」是 x64。
-- **Linux:**執行 `uname -m`。`x86_64` 是 x64;`aarch64` 是 ARM64。
+- **Mac:**蘋果選單 →「關於這台 Mac」。「晶片:Apple M…」是 Apple 晶片;「處理器:Intel」是 Intel。
+- **Linux:**打開終端機,執行 `uname -m`。
+  - 顯示 `x86_64` 是 x64。
+  - 顯示 `aarch64` 是 ARM64。
+- 不支援 32 位元的系統:Argus 用的 Qt 6 沒有 32 位元版。
 
-不支援 32 位元的系統(Windows x86、32 位元的 Raspberry Pi OS、armv7):Argus 用的 Qt 6 沒有 32 位元版。
+全部檔案:[發行頁](https://github.com/MattChung1110/argus-code-review/releases/tag/v0.2.0)。之後的新版本:[最新版](https://github.com/MattChung1110/argus-code-review/releases/latest)。
+<!-- downloads:end -->
 
 **第一次打開**
 - **Windows:**這一版還沒有程式碼簽章:跳出「Windows 已保護您的電腦」時,按「其他資訊」再按「仍要執行」。

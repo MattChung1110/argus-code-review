@@ -190,3 +190,27 @@ def test_interface_and_privacy_text_mention_the_update_check():
         assert "Watch → Custom → Releases" in (ROOT / name).read_text(encoding="utf-8")
     english = json.loads((ROOT / "ui" / "i18n" / "en.json").read_text(encoding="utf-8"))
     assert english["立即檢查更新"] == "Check for updates now"
+
+
+def test_download_tables_link_every_file_of_this_version(monkeypatch):
+    import importlib.util
+    import sys
+
+    spec = importlib.util.spec_from_file_location("download_table", ROOT / "tools" / "download_table.py")
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    monkeypatch.setattr(sys, "argv", ["download_table.py", "--check"])
+    assert tool.main() == 0                                             # README 與發行說明的表格是這個版本的
+    from codereview import __version__
+
+    names = tool.file_names()
+    assert len(names) == 12 and all(__version__ in n for n in names)          # 6 個平台,Windows 2 個、Linux 3 個、Mac 1 個
+    for path in ("README.md", "README.zh-TW.md", f"docs/releases/v{__version__}.md"):
+        text = (ROOT / path).read_text(encoding="utf-8")
+        for name in names:
+            assert f"](https://github.com/MattChung1110/argus-code-review/releases/download/v{__version__}/{name})" in text, (path, name)
+    notes = (ROOT / "docs" / "releases" / f"v{__version__}.md").read_text(encoding="utf-8")
+    assert notes.index("<!-- downloads:start -->") < notes.index("Argus is a read-only")       # 下載在最上面
+    assert "…-windows" not in notes and "Linux: (" not in notes
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert readme.index("img.shields.io/github/v/release") < readme.index("## What it does")   # 主視覺下面就是下載按鈕

@@ -18,7 +18,7 @@ The version is written in exactly one place: `__version__` in `src/codereview/__
 
 1. **Bump the version.** Change `__version__` in `src/codereview/__init__.py`. Add an entry for the new build at the end of `BUILDS` in `src/codereview/release_notes.py`.
 2. **Update the CHANGELOG.** Move the items under `## [Unreleased]` into a new section `## [x.y.z] - YYYY-MM-DD`. Leave an empty `Unreleased` section at the top.
-3. **Write the release notes.** Create `docs/releases/vx.y.z.md`; the release workflow uses it as the release text. Start from the previous one: download table, first-launch steps, highlights.
+3. **Write the release notes.** Create `docs/releases/vx.y.z.md`; the release workflow uses it as the release text. Start from the previous one: the download block at the top, first-launch steps, highlights. Then run `python tools/download_table.py`: it rewrites the download tables (every file name a direct download link for the new version) in the README files and the release notes. A test fails if you forget.
 4. **Run the tests**, then commit and push to `main`. Wait for CI to pass on Windows and Linux.
 5. **Tag the commit.**
    ```sh

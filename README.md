@@ -6,6 +6,8 @@ Version 0.2.0 · MIT License · [繁體中文說明](README.zh-TW.md)
 
 ![Argus mapping its own source code as a 3D network: every file, the imports between them and where the issues are](docs/showcase/network-3d.jpg)
 
+[![Download Argus](https://img.shields.io/github/v/release/MattChung1110/argus-code-review?label=Download&style=for-the-badge&color=17C3F2)](#download)
+
 ## What it does
 
 - **Five scan modes**, each one adding to the one before:
@@ -75,23 +77,28 @@ Where external input comes in, which files handle it, which tables it touches an
 
 ## Download
 
-Get the latest version from **[Releases](https://github.com/MattChung1110/argus-code-review/releases/latest)**. Pick the file for your system:
+Click a file name to download it. Pick the one for your computer:
 
-| Your computer | Download | How to install |
-|---|---|---|
-| Windows 10 (1809+) / 11, Intel or AMD | `Argus-…-windows-x64-Setup.exe` | Run it. Installs to your user folder with Start menu and desktop shortcuts, no admin rights. Portable: `…-windows-x64-portable.zip` |
-| Windows 11 on ARM (Snapdragon, Surface Pro X / 11) | `Argus-…-windows-arm64-Setup.exe` | Same as above. Portable: `…-windows-arm64-portable.zip` |
-| Mac with Apple silicon (M1 and later) | `Argus-…-macos-arm64.dmg` | Open it and drag Argus to Applications |
-| Mac with an Intel processor | `Argus-…-macos-x64.dmg` | Same as above |
-| Linux x64 (Ubuntu 22.04+, Debian 12+, Fedora 36+) | `Argus-…-linux-x64.AppImage` | `chmod +x Argus-*.AppImage`, then run it. Also: `.deb` (`sudo apt install ./Argus-…-linux-x64.deb`) or `.tar.gz` (unpack, run `./install.sh`) |
-| Linux ARM64 (Ubuntu 24.04+, Raspberry Pi 5 with a 64-bit OS) | `Argus-…-linux-arm64.AppImage` | Same as above, with the `linux-arm64` files |
+<!-- downloads:start -->
+| Your computer | Download (click to download) |
+| --- | --- |
+| Windows 10 (1809 or later) or 11, Intel or AMD | [Argus-0.2.0-windows-x64-Setup.exe](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-windows-x64-Setup.exe) (installer)<br>[Argus-0.2.0-windows-x64-portable.zip](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-windows-x64-portable.zip) (portable) |
+| Windows 11 on ARM (Snapdragon, Surface Pro X, Surface Pro 11) | [Argus-0.2.0-windows-arm64-Setup.exe](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-windows-arm64-Setup.exe) (installer)<br>[Argus-0.2.0-windows-arm64-portable.zip](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-windows-arm64-portable.zip) (portable) |
+| Mac with Apple silicon (M1 and later) | [Argus-0.2.0-macos-arm64.dmg](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-macos-arm64.dmg) (disk image) |
+| Mac with an Intel processor | [Argus-0.2.0-macos-x64.dmg](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-macos-x64.dmg) (disk image) |
+| Linux x64 (Ubuntu 22.04+, Debian 12+, Fedora 36+) | [Argus-0.2.0-linux-x64.AppImage](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-linux-x64.AppImage) (AppImage)<br>[Argus-0.2.0-linux-x64.deb](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-linux-x64.deb) (Debian/Ubuntu package)<br>[Argus-0.2.0-linux-x64.tar.gz](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-linux-x64.tar.gz) (archive) |
+| Linux ARM64 (Ubuntu 24.04+, Raspberry Pi 5 with a 64-bit OS) | [Argus-0.2.0-linux-arm64.AppImage](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-linux-arm64.AppImage) (AppImage)<br>[Argus-0.2.0-linux-arm64.deb](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-linux-arm64.deb) (Debian/Ubuntu package)<br>[Argus-0.2.0-linux-arm64.tar.gz](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-linux-arm64.tar.gz) (archive) |
 
 **Which one is my computer?**
 - **Windows:** Settings → System → About → *System type*. "x64-based processor" means x64; "ARM-based processor" means ARM64.
-- **Mac:** Apple menu → About This Mac. *Chip: Apple M…* means Apple silicon (arm64); *Processor: Intel* means x64.
-- **Linux:** run `uname -m`. `x86_64` means x64; `aarch64` means ARM64.
+- **Mac:** Apple menu → About This Mac. *Chip: Apple M…* means Apple silicon; *Processor: Intel* means Intel.
+- **Linux:** open a terminal and run `uname -m`.
+  - `x86_64` means x64.
+  - `aarch64` means ARM64.
+- 32-bit systems are not supported: Qt 6, which Argus is built on, has no 32-bit version.
 
-32-bit systems (Windows x86, 32-bit Raspberry Pi OS, armv7) are not supported: Qt 6, which Argus is built on, has no 32-bit version.
+All files: [release page](https://github.com/MattChung1110/argus-code-review/releases/tag/v0.2.0). Newer versions: [latest release](https://github.com/MattChung1110/argus-code-review/releases/latest).
+<!-- downloads:end -->
 
 **First launch**
 - **Windows:** the files are not code-signed yet. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**.
