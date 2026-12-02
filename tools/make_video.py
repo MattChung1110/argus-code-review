@@ -165,7 +165,7 @@ def child(home: Path, frames: Path) -> None:
     pump(2)
     for i in range(3 * FPS):
         graph.setProperty("spinAngle", 120.0 + 120.0 * i / (3 * FPS))
-        frame("Grouped by feature", "Files that work together sit together")
+        frame("Grouped by issue type", "Security, bugs, performance — each in its own cluster")
     graph.setProperty("mode", "structure")
     most = graph.property("mostUsed")
     if isinstance(most, int) and most >= 0:

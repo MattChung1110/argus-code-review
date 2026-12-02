@@ -1378,7 +1378,9 @@ sourceComponent: Node {
             onAccepted: if (graph.matches.length > 0) graph.pick(graph.matches[0])
         }
         Flow {
-            width: parent.width + 80
+            // 不要伸到右邊那一排工具底下(視窗窄的時候「散開」會蓋住篩選按鈕):放不下就換行
+            width: toolRow.visible && !toolRow.below ? Math.max(parent.width, Math.min(parent.width + 80, toolRow.x - finder.x - 12))
+                                                     : parent.width + 80
             spacing: 6
             Repeater {
                 model: [
@@ -1660,10 +1662,13 @@ sourceComponent: Node {
 
     // ---- 右上第二排:散開、連線多寡、名稱、檔案顏色 ----
     Row {
+        id: toolRow
         visible: graph.tools && !graph.follow && graph.info.length > 0
         anchors.right: parent.right
         anchors.rightMargin: 16 + graph.rightInset
-        y: 56 + graph.topInset
+        // 視窗窄、這一排會蓋到左邊的搜尋與篩選時,改放到篩選下面
+        readonly property bool below: x < finder.x + finder.width + 12
+        y: below ? finder.y + finder.height + 8 : 56 + graph.topInset
         spacing: 8
         Rectangle {
             visible: !graph.scanning
