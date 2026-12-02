@@ -69,14 +69,14 @@ jobs:
         run: python packaging/build.py
       - name: Upload screenshots of every page (fonts and icons on macOS)
         if: always() && steps.want.outputs.run
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: argus-macos-${{ matrix.arch }}-screens
           path: ${{ runner.temp }}/shots
           if-no-files-found: ignore
       - name: Upload the .dmg
         if: steps.want.outputs.run
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: argus-macos-${{ matrix.arch }}
           path: dist/Argus-*.dmg

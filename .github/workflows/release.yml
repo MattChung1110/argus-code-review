@@ -98,7 +98,7 @@ jobs:
             python packaging/build.py
           fi
       - name: Upload the packages
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: argus-${{ matrix.tag }}
           path: |

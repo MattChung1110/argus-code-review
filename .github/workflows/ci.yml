@@ -87,7 +87,7 @@ jobs:
         run: python scripts/self_scan.py --out "${{ runner.temp }}/argus-self"
       - name: Upload the report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: argus-self-scan
           path: ${{ runner.temp }}/argus-self
@@ -113,7 +113,7 @@ jobs:
       - name: Build Argus.exe, smoke-test it and zip it
         run: python packaging/build.py
       - name: Upload the portable zip
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: argus-windows
           path: dist/Argus-*-windows-*-portable.zip
@@ -145,13 +145,13 @@ jobs:
         run: xvfb-run -a -s "-screen 0 1920x1080x24" python packaging/build.py
       - name: Upload screenshots of every page (fonts and icons on Linux)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: argus-linux-screens
           path: ${{ runner.temp }}/shots
           if-no-files-found: ignore
       - name: Upload the Linux packages
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: argus-linux
           path: |
