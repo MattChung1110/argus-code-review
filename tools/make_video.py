@@ -3,7 +3,7 @@
 和 tools/make_showcase.py 用同一份(不碰使用者的資料與其他專案)。
 
 用法:python tools/make_video.py --home C:\\ArgusData\\video
-輸出:docs/showcase/argus-tour.mp4(1920×1080、30 fps、H.264)與 docs/showcase/argus-tour.gif(README 的預覽)
+輸出:docs/showcase/argus-tour.mp4(1920×1080、30 fps、H.264、約 1.1 Mbps:GitHub 免費帳號網頁上傳影片的上限是 10 MB)與 docs/showcase/argus-tour.gif(README 的預覽)
 需要 ffmpeg(找不到時用 imageio-ffmpeg 附的;都沒有就只存畫格,告訴你怎麼裝)。
 """
 from __future__ import annotations
@@ -237,7 +237,7 @@ def encode(frames: Path) -> int:
         return 1
     mp4 = OUT / "argus-tour.mp4"
     subprocess.run([tool, "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", str(frames / "%05d.png"),
-                    "-c:v", "libx264", "-preset", "slow", "-crf", "24", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+                    "-c:v", "libx264", "-preset", "slow", "-b:v", "1100k", "-maxrate", "1500k", "-bufsize", "3000k", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
                     str(mp4)], check=True)
     # README 的預覽:3D 網狀圖轉一圈那一段(第 3 到 11 秒),960 寬、12 fps
     gif = OUT / "argus-tour.gif"
