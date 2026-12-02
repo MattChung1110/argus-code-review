@@ -19,6 +19,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import time
 import zipfile
 from pathlib import Path
 
@@ -269,8 +270,13 @@ def package_dmg(app: Path, version: str, tag: str) -> Path:
     shutil.copy(ROOT / "packaging" / "macos" / "README-macOS.txt", stage / "README-macOS.txt")
     target = ROOT / "dist" / f"Argus-{version}-{tag}.dmg"
     target.unlink(missing_ok=True)
-    subprocess.run(["hdiutil", "create", "-volname", "Argus", "-srcfolder", str(stage), "-ov", "-format", "UDZO",
-                    str(target)], check=True)
+    command = ["hdiutil", "create", "-volname", "Argus", "-srcfolder", str(stage), "-ov", "-format", "UDZO", str(target)]
+    # GitHub 的 macOS 主機偶爾回「Resource busy」(系統還在掃描剛產生的檔案):等一下再試,最多 5 次
+    for attempt in range(5):
+        if subprocess.run(command, check=False).returncode == 0:
+            return target
+        time.sleep(10 * (attempt + 1))
+    subprocess.run(command, check=True)
     return target
 
 
