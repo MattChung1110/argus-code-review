@@ -1,6 +1,6 @@
 # Argus
 
-**A read-only code review desk for Windows, macOS and Linux.** Point Argus at a project folder. It maps the architecture, the data flow of every function and the database schema. It then finds bugs, security risks and structural problems with built-in rules, optional external tools and optional AI review. Argus never modifies your files: after each scan it compares file hashes to prove that every file is exactly as it was.
+**See your code as a living map, and review it without changing a line.** Argus is a read-only code review desk for Windows, macOS and Linux. Point it at a project folder. It maps the architecture, the data flow of every function and the database schema. It then finds bugs, security risks and structural problems with built-in rules, optional external tools and optional AI review. Argus never modifies your files: after each scan it compares file hashes to prove that every file is exactly as it was. When you want fixes, it writes a fix pack for your AI coding agent and checks every claimed fix with a rescan.
 
 Version 0.2.1 · MIT License · [繁體中文說明](README.zh-TW.md)
 
