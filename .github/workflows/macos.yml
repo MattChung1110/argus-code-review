@@ -43,7 +43,7 @@ jobs:
           if [ "$WANTED" = "both" ] || [ "$WANTED" = "$ARCH" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v4
         if: steps.want.outputs.run
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         if: steps.want.outputs.run
         with:
           python-version: "3.12"
