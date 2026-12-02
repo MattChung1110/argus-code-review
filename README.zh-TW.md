@@ -8,9 +8,9 @@
 
 **一分鐘介紹影片**(3D 網狀圖、資料流、六種架構圖、資料庫;1080p、無聲):
 
-[![Argus 一分鐘介紹](docs/showcase/argus-tour.gif)](docs/showcase/argus-tour.mp4)
+https://github.com/user-attachments/assets/be9b67bf-217f-42be-bad0-9fa32599ae48
 
-點預覽看完整影片(MP4),每個[發行版](https://github.com/MattChung1110/argus-code-review/releases/latest)也附上影片檔。
+也可以下載 [MP4](docs/showcase/argus-tour.mp4),每個[發行版](https://github.com/MattChung1110/argus-code-review/releases/latest)也附上影片檔。
 
 更多畫面(3D 網狀圖轉一圈、六種架構圖、資料流、資料庫、檢測中)在英文 README 的 [Gallery](README.md#gallery),
 全部是 Argus 檢測自己的原始碼時拍的(`tools/make_showcase.py`)。

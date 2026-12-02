@@ -8,6 +8,10 @@ Version 0.2.1 · MIT License · [繁體中文說明](README.zh-TW.md)
 
 [![Download Argus](https://img.shields.io/github/v/release/MattChung1110/argus-code-review?label=Download&style=for-the-badge&color=17C3F2)](#download)
 
+**One-minute tour** (3D network, data flow, architecture views, database; no sound):
+
+https://github.com/user-attachments/assets/be9b67bf-217f-42be-bad0-9fa32599ae48
+
 ## What it does
 
 - **Five scan modes**, each one adding to the one before:
@@ -33,9 +37,7 @@ All pictures below are Argus scanning **its own source code** (about 450 files),
 
 ### Video tour (1 minute)
 
-[![A one-minute tour of Argus: the 3D code network, data flow, six architecture views and the database map](docs/showcase/argus-tour.gif)](docs/showcase/argus-tour.mp4)
-
-Click the preview to watch the full video (MP4, 1080p, no sound). It is also attached to each [release](https://github.com/MattChung1110/argus-code-review/releases/latest). Recorded with `tools/make_video.py`.
+The video at the top of this page (also as [MP4](docs/showcase/argus-tour.mp4), 1080p, no sound). It is also attached to each [release](https://github.com/MattChung1110/argus-code-review/releases/latest). Recorded with `tools/make_video.py`.
 
 ### 3D code network
 
