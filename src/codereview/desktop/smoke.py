@@ -76,6 +76,36 @@ def _screenshot(window, page: str) -> None:
         pass
 
 
+def _packaging_checks() -> dict:
+    """只有打包後才會出錯的地方(0.2.0 安裝版的兩個問題):
+    - 啟動畫面的水晶動畫找得到圖、另一個行程收到的中文不是亂碼;
+    - Windows 上叫出來的命令列工具不會開出 cmd 視窗(沒有命令列視窗的程式要裝上 no_console)。"""
+    from codereview import __version__
+    from codereview.desktop import no_console
+    from codereview.desktop import splash as splash_screen
+
+    checks = {"splashAssets": splash_screen.assets_ok()}
+    echo = Path(tempfile.mkdtemp(prefix="argus-splash-")) / "echo.txt"
+    os.environ["ARGUS_SPLASH_ECHO"] = str(echo)
+    sample = "載入檢測引擎 · 繁體中文"
+    try:
+        remote = splash_screen.start(__version__)
+        remote.step(0.5, sample)
+        remote.close()
+        process = getattr(remote, "_process", None)
+        if process is not None:
+            process.wait(timeout=30)
+        checks["splashText"] = echo.is_file() and f"step|0.500|{sample}" in echo.read_text(encoding="utf-8")
+    except Exception:  # noqa: BLE001 - 開不起來就算失敗,寫進報告
+        checks["splashText"] = False
+    finally:
+        os.environ.pop("ARGUS_SPLASH_ECHO", None)
+        shutil.rmtree(echo.parent, ignore_errors=True)
+    if sys.platform == "win32" and getattr(sys, "frozen", False):
+        checks["noConsoleWindows"] = no_console.active() and not no_console.has_console()
+    return checks
+
+
 def _exercise(project: Path) -> dict:
     from PySide6.QtCore import QCoreApplication
     from PySide6.QtWidgets import QApplication
@@ -134,6 +164,7 @@ def _exercise(project: Path) -> dict:
         "banditRan": tools.get("bandit") == "ran",
         "selfCheck": bool(result.extra.get("selfCheck", {}).get("ok")),
         "allPages": shown == expected,
+        **_packaging_checks(),
     }
     engine.deleteLater()
     app.processEvents()

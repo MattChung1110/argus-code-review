@@ -334,6 +334,9 @@ def qt_quick_3d_available() -> bool:
 
 
 def main() -> None:
+    from codereview.desktop import no_console
+
+    no_console.install()                  # 打包版沒有命令列視窗:叫出來的工具不要一個一個閃出 cmd 視窗
     if getattr(sys, "frozen", False) and not any(a.startswith("--multiprocessing") for a in sys.argv):
         from codereview.desktop import frozen_python
 

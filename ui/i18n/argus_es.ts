@@ -4946,489 +4946,489 @@ Ocultas: ninguno, salvo el que está bajo el ratón</translation>
 <context>
     <name>NeuroGraph</name>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1231" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1232" />
         <source>%1 個檔案</source>
         <translation>%1 archivos</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1322" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1323" />
         <source>正在檢查 %1</source>
         <translation>Comprobando %1</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1337" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1338" />
         <source>正在處理</source>
         <translation>Procesando</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1337" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1338" />
         <source>等待下一個檔案</source>
         <translation>Esperando el siguiente archivo</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1358" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1359" />
         <source>用到 %1 個檔案,被 %2 個檔案用到</source>
         <translation>Usa %1 archivos, usado por %2 archivos</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1375" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1376" />
         <source>搜尋檔案、資料夾或函式名稱</source>
         <translation>Buscar archivos, carpetas o nombres de funciones</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1384" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1385" />
         <source>全部</source>
         <translation>Todo</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1384" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1385" />
         <source>有問題</source>
         <translation>Tiene problemas</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1385" />
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2009" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1386" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2011" />
         <source>嚴重</source>
         <translation>Crítico</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1385" />
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2008" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1386" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2010" />
         <source>高</source>
         <translation>Alto</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1386" />
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2007" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1387" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2009" />
         <source>中</source>
         <translation>Medio</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1386" />
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2006" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1387" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2008" />
         <source>低</source>
         <translation>Bajo</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1387" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1388" />
         <source>核心檔案</source>
         <translation>Archivo central</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1433" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1434" />
         <source>沒有符合的檔案</source>
         <translation>No hay archivos coincidentes</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1434" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1435" />
         <source>符合的檔案很多,先列出 80 個</source>
         <translation>Coinciden muchos archivos; se muestran los 80 primeros</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1435" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1436" />
         <source>符合 %1 個檔案</source>
         <translation>%1 archivos coinciden</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1444" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1445" />
         <source>匯入</source>
         <translation>Importa</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1444" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1445" />
         <source>被匯入</source>
         <translation>Importado por</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1444" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1445" />
         <source>問題</source>
         <translation>Problemas</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1545" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1546" />
         <source>%1 的 %2 個函式與類別</source>
         <translation>%2 funciones y clases en %1</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1546" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1547" />
         <source>名稱符合的函式 %1 個</source>
         <translation>%1 funciones con nombres coincidentes</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1556" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1557" />
         <source>只顯示 %1:它呼叫 %2 個函式,被 %3 個函式呼叫。再點一次取消。</source>
         <translation>Mostrando solo %1: llama a %2 funciones y es llamada por %3. Haga clic de nuevo para cancelar.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1558" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1559" />
         <source>點一個函式,圖上只留它和跟它有呼叫關係的函式。</source>
         <translation>Haga clic en una función para dejar solo ella y las funciones con las que tiene relaciones de llamada.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1567" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1568" />
         <source>只散開這個檔案</source>
         <translation>Expandir solo este archivo</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1645" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1646" />
         <source>%1 個問題</source>
         <translation>%1 problemas</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1678" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1679" />
         <source>散開</source>
         <translation>Expandir</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1705" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1706" />
         <source>線</source>
         <translation>Líneas</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1705" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1706" />
         <source>(關了 %1 種)</source>
         <translation> (%1 tipos desactivados)</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1713" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1714" />
         <source>線少一點</source>
         <translation>Menos líneas</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1713" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1714" />
         <source>顯示全部的線</source>
         <translation>Mostrar todas las líneas</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1720" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1721" />
         <source>隱藏名稱</source>
         <translation>Ocultar nombres</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1720" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1721" />
         <source>顯示名稱</source>
         <translation>Mostrar nombres</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1727" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1728" />
         <source>關掉檔案顏色</source>
         <translation>Desactivar colores de archivo</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1727" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1728" />
         <source>顯示檔案顏色</source>
         <translation>Mostrar colores de archivo</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1734" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1735" />
         <source>只看檔案</source>
         <translation>Solo archivos</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1734" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1735" />
         <source>顯示函式</source>
         <translation>Mostrar funciones</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1751" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1752" />
         <source>鎖定檢測中:開</source>
         <translation>Seguir el análisis: activado</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1751" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1752" />
         <source>鎖定檢測中</source>
         <translation>Seguir el análisis</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1757" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1758" />
         <source>回到全景</source>
         <translation>Volver a la vista completa</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1765" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1766" />
         <source>依架構</source>
         <translation>Por arquitectura</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1766" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1767" />
         <source>依問題類型</source>
         <translation>Por tipo de problema</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1767" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1768" />
         <source>依嚴重度</source>
         <translation>Por gravedad</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1820" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1821" />
         <source>個檔案匯入它</source>
         <translation> archivos lo importan</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1821" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1822" />
         <source>個檔案被它匯入</source>
         <translation> archivos son importados por él</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1822" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1823" />
         <source>行</source>
         <translation> líneas</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1823" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1824" />
         <source>個問題</source>
         <translation> problemas</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1852" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1853" />
         <source>核心檔案:很多檔案依賴它,改它的影響範圍大。</source>
         <translation>Archivo central: muchos archivos dependen de él, así que cambiarlo tiene un impacto amplio.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1860" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1861" />
         <source>這個檔案的問題</source>
         <translation>Problemas en este archivo</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1896" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1898" />
         <source>%1(第 %2 行)</source>
         <translation>%1 (línea %2)</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1906" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1908" />
         <source>還有 %1 個。</source>
         <translation>%1 más.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1914" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1916" />
         <source>看這個檔案的全部問題</source>
         <translation>Ver todos los problemas de este archivo</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1914" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1916" />
         <source>這個檔案沒有問題</source>
         <translation>Este archivo no tiene problemas</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1931" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1933" />
         <source>收起圖例</source>
         <translation>Ocultar leyenda</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1931" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1933" />
         <source>展開圖例</source>
         <translation>Mostrar leyenda</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1942" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1944" />
         <source>圖例</source>
         <translation>Leyenda</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1969" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1971" />
         <source>節點顏色:被幾個檔案依賴</source>
         <translation>Color del nodo: cuántos archivos dependen de él</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2000" />
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2056" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2002" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2058" />
         <source>外環:檢查中發現問題</source>
         <translation>Anillos exteriores: problemas encontrados por las comprobaciones</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2000" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2002" />
         <source>外環:一個等級一圈</source>
         <translation>Anillos exteriores: un anillo por gravedad</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2005" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2007" />
         <source>發現問題</source>
         <translation>Encontraron problemas</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2010" />
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2055" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2012" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2057" />
         <source>沒有外環</source>
         <translation>Sin anillo exterior</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2019" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2021" />
         <source>線:</source>
         <translation>Líneas:</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2024" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2026" />
         <source>功能關聯</source>
         <translation>Enlace funcional</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2025" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2027" />
         <source>資料流關聯</source>
         <translation>Enlace de flujo de datos</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2026" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2028" />
         <source>兩種都有</source>
         <translation>Ambos</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2027" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2029" />
         <source>循環依賴</source>
         <translation>Dependencia circular</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2028" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2030" />
         <source>依賴到高風險的檔案</source>
         <translation>Depende de un archivo de alto riesgo</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2029" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2031" />
         <source>同一層的相鄰檔案</source>
         <translation>Archivos vecinos de la misma capa</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2030" />
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2050" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2032" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2052" />
         <source>節點</source>
         <translation>Nodos</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2037" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2039" />
         <source>點任何一項看說明。左鍵旋轉,右鍵移動,滾輪縮放,點節點選取。</source>
         <translation>Haga clic en cualquier elemento para ver una explicación. Arrastrar con el botón izquierdo para rotar, con el derecho para mover, desplazar para hacer zoom, clic en un nodo para seleccionarlo.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2044" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2046" />
         <source>功能關聯(藍色)</source>
         <translation>Enlace funcional (azul)</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2044" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2046" />
         <source>一個檔案用到另一個檔案的功能:它匯入了那個檔案,或它的函式呼叫了那個檔案的函式。這條線回答的是「改了這個檔案,誰可能跟著壞」。打開「顯示函式」時,線會從呼叫的函式畫到被呼叫的函式。只代表程式之間有相依,不代表有資料傳過去。</source>
         <translation>Un archivo usa la funcionalidad de otro archivo: importa ese archivo o sus funciones llaman a funciones de ese archivo. Esta línea responde a "si este archivo cambia, qué podría romperse con él". Con "Mostrar funciones" activado, las líneas van de la función que llama a la llamada. Significa que el código depende de él, no que se pasen datos.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2045" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2047" />
         <source>資料流關聯(綠色)</source>
         <translation>Enlace de flujo de datos (verde)</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2045" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2047" />
         <source>資料在這兩個檔案之間流動,但它們沒有直接匯入對方。最常見的情況:一個檔案把資料寫進某張資料表,另一個檔案從同一張表讀出來。這條線回答的是「這裡寫錯的資料,會在哪裡被讀到」。從程式裡的 SQL 與 ORM 模型推出來,執行時才組出來的資料表名稱看不到;只有 Python。</source>
         <translation>Fluyen datos entre estos dos archivos, pero ninguno importa al otro. Lo más habitual es que un archivo escriba datos en una tabla y otro los lea de la misma tabla. Esta línea responde a "dónde se leerán los datos erróneos escritos aquí". Se infiere del SQL y de los modelos ORM del código; los nombres de tabla construidos en tiempo de ejecución no son visibles; solo Python.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2046" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2048" />
         <source>兩種都有(紫色)</source>
         <translation>Ambos (morado)</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2046" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2048" />
         <source>這兩個檔案既有功能關聯、也有資料流關聯:一個檔案呼叫另一個檔案的函式,而且這些函式在處理外部來的資料或讀寫資料表。兩種線疊在一起會分不出來,所以用另一種顏色。這種線通常是專案裡最重要的路徑:外部的資料就是沿著它進到資料庫的。</source>
         <translation>Estos dos archivos tienen tanto un enlace funcional como uno de flujo de datos: uno llama a las funciones del otro, y esas funciones manejan datos externos o leen y escriben tablas. Las líneas superpuestas no se distinguirían, así que se usa otro color. Suelen ser las rutas más importantes del proyecto: los datos externos viajan por ellas hasta la base de datos.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2047" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2049" />
         <source>循環依賴(桃紅色)</source>
         <translation>Dependencia circular (rosa)</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2047" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2049" />
         <source>A 匯入 B,B 又(直接或繞一圈)匯入 A。這些檔案沒辦法分開測試、分開修改,改其中一個常常要一起改另一個,載入順序不對時也可能在啟動時出錯。</source>
         <translation>A importa B y B importa A (directamente o en un ciclo). Estos archivos no se pueden probar ni cambiar por separado; cambiar uno a menudo obliga a cambiar el otro, y un orden de carga incorrecto puede causar errores al iniciar.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2048" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2050" />
         <source>依賴到高風險的檔案(橘色)</source>
         <translation>Depende de un archivo de alto riesgo (naranja)</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2048" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2050" />
         <source>線的另一端是有「嚴重」或「高」等級問題的檔案。依賴它的檔案會間接受到影響:例如那個檔案有 SQL 注入,呼叫它的每個地方都要確認傳進去的值。</source>
         <translation>El otro extremo de la línea es un archivo con problemas críticos o altos. Los archivos que dependen de él se ven afectados indirectamente: por ejemplo, si ese archivo tiene inyección SQL, cada llamador debe comprobar los valores que pasa.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2049" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2051" />
         <source>同一層的相鄰檔案(青色的細線)</source>
         <translation>Archivos vecinos de la misma capa (líneas cian finas)</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2049" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2051" />
         <source>只是把球面上相鄰的節點連起來,讓人看得出這是一個球面、哪些檔案在同一層(被依賴的程度相近)。它不代表兩個檔案之間有任何關係。</source>
         <translation>Solo conectan nodos vecinos de la esfera para que se vea que es una esfera y qué archivos están en la misma capa (con un grado de dependencia similar). No significan que los dos archivos estén relacionados.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2050" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2052" />
         <source>一個節點是一個檔案。顏色:被越多檔案依賴越偏黃白,沒人依賴的偏藍。大小:行數越多越大。位置:越靠近球心,被越多檔案依賴。透明的球裡面的小點是這個檔案的函式與類別,橘色的小點是有問題的函式。</source>
         <translation>Cada nodo es un archivo. Color: cuantos más archivos dependen de él, más blanco amarillento; los archivos de los que nadie depende son más azules. Tamaño: más líneas, más grande. Posición: cuanto más cerca del centro, más archivos dependen de él. Los puntos pequeños dentro de la esfera transparente son las funciones y clases del archivo; los puntos naranjas son funciones con problemas.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2051" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2053" />
         <source>外環:低(灰白色,最裡面那一圈)</source>
         <translation>Anillo exterior: bajo (blanco grisáceo, anillo más interior)</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2051" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2053" />
         <source>這個檔案有「低」等級的問題:多半是寫法或維護性的問題,不會直接造成錯誤或漏洞。每一個等級是一圈,由內到外是低、中、高、嚴重;檔案有幾種等級的問題就有幾圈。</source>
         <translation>Este archivo tiene problemas de gravedad baja: sobre todo de estilo o mantenibilidad, que no causan errores ni vulnerabilidades directamente. Cada gravedad es un anillo, de dentro hacia fuera: baja, media, alta, crítica; un archivo tiene un anillo por cada gravedad en la que tiene problemas.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2052" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2054" />
         <source>外環:中(黃色,第二圈)</source>
         <translation>Anillo exterior: medio (amarillo, segundo anillo)</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2052" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2054" />
         <source>這個檔案有「中」等級的問題:在特定情況下會出錯,或是容易出錯的寫法,例如沒有時區的時間、吞掉例外、除以長度前沒有檢查是不是空的。</source>
         <translation>Este archivo tiene problemas de gravedad media: fallan en ciertas situaciones o son propensos a errores, como horas sin zona horaria, excepciones silenciadas o dividir por una longitud sin comprobar si está vacía.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2053" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2055" />
         <source>外環:高(橘色,第三圈)</source>
         <translation>Anillo exterior: alto (naranja, tercer anillo)</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2053" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2055" />
         <source>這個檔案有「高」等級的問題:很可能造成錯誤或被利用,例如使用了未定義的名稱、外部輸入直接當成檔案路徑、索引會超出範圍。</source>
         <translation>Este archivo tiene problemas de gravedad alta: es probable que causen errores o sean explotados, como usar un nombre no definido, entrada externa usada directamente como ruta de archivo o un índice fuera de rango.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2054" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2056" />
         <source>外環:嚴重(紅色,最外面那一圈)</source>
         <translation>Anillo exterior: crítico (rojo, anillo más exterior)</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2054" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2056" />
         <source>這個檔案有「嚴重」等級的問題:可以直接被利用,或一執行就會失敗,例如 SQL 注入、把外部輸入當成指令或程式碼執行、語法錯誤。應該最先處理。</source>
         <translation>Este archivo tiene problemas críticos: directamente explotables o que fallan en cuanto se ejecutan, como inyección SQL, entrada externa ejecutada como comando o código, o errores de sintaxis. Atiéndalos primero.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2055" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2057" />
         <source>這次檢測在這個檔案沒有發現問題。這不等於它沒有問題:只代表這次用的檢查都沒有報。可信度頁會列出這次的檢測方式查了什麼、沒查什麼。</source>
         <translation>Este análisis no encontró problemas en este archivo. Eso no significa que no los tenga: solo que ninguna de las comprobaciones usadas esta vez informó nada. La página Confianza lista lo que este tipo de análisis comprobó y lo que no.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2056" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2058" />
         <source>檢測還在進行。有外環的檔案是目前為止已經發現問題的;等級要等檢測結束才分得出來。</source>
         <translation>El análisis sigue en curso. Los archivos con anillos exteriores ya tienen problemas encontrados hasta ahora; las gravedades solo se conocen cuando termina el análisis.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2137" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2139" />
         <source>關閉</source>
         <translation>Cerrar</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2156" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2158" />
         <source>只畫出行數最多的 %1 個檔案,另外 %2 個沒有畫出來</source>
         <translation>Solo se dibujan los %1 archivos con más líneas; no se dibujan %2 más</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2162" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2164" />
         <source>正在找出專案裡的檔案…</source>
         <translation>Buscando los archivos del proyecto…</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2162" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2164" />
         <source>沒有可以畫的檔案。</source>
         <translation>No hay archivos que dibujar.</translation>
     </message>
@@ -11997,4 +11997,4 @@ Por ejemplo: NO-PRINT | low | %1 | usar logging en lugar de print en el código 
         <translation>Cancelar</translation>
     </message>
 </context>
-<context><name>Backend</name><message><source>嚴重</source><translation>Crítico</translation></message><message><source>高</source><translation>Alto</translation></message><message><source>中</source><translation>Medio</translation></message><message><source>低</source><translation>Bajo</translation></message><message><source>快速</source><translation>Rápido</translation></message><message><source>實測</source><translation>En ejecución</translation></message><message><source>標準</source><translation>Estándar</translation></message><message><source>深度</source><translation>Profundo</translation></message><message><source>完整</source><translation>Completo</translation></message><message><source>密碼與金鑰</source><translation>Contraseñas y claves</translation></message><message><source>電子郵件</source><translation>Direcciones de correo electrónico</translation></message><message><source>電話</source><translation>Números de teléfono</translation></message><message><source>身分證字號</source><translation>Números de documento nacional de identidad</translation></message><message><source>卡號</source><translation>Números de tarjeta</translation></message><message><source>複雜度分析</source><translation>Análisis de complejidad</translation></message><message><source>密碼外洩掃描</source><translation>Búsqueda de secretos expuestos</translation></message><message><source>資料流污點分析</source><translation>Análisis de contaminación del flujo de datos</translation></message><message><source>資料庫結構檢查</source><translation>Comprobación de la estructura de la base de datos</translation></message><message><source>pip-audit(套件漏洞)</source><translation>pip-audit (vulnerabilidades de paquetes)</translation></message><message><source>git 變更紀錄</source><translation>Historial de cambios de git</translation></message><message><source>專案自己的測試</source><translation>Pruebas propias del proyecto</translation></message><message><source>行為基準比對</source><translation>Comparación con la línea base de comportamiento</translation></message><message><source>邏輯檢查</source><translation>Comprobaciones lógicas</translation></message><message><source>結構檢查</source><translation>Comprobaciones estructurales</translation></message><message><source>套件宣告比對</source><translation>Comprobación de declaración de paquetes</translation></message><message><source>探索檔案</source><translation>Descubrir archivos</translation></message><message><source>解析程式</source><translation>Analizar código</translation></message><message><source>建立架構圖</source><translation>Construir mapa de arquitectura</translation></message><message><source>規則引擎檢測</source><translation>Comprobaciones del motor de reglas</translation></message><message><source>資料流與資料庫分析</source><translation>Análisis de flujo de datos y base de datos</translation></message><message><source>AI 審查</source><translation>Revisión con AI</translation></message><message><source>比較差異</source><translation>Comparar</translation></message><message><source>儲存結果</source><translation>Guardar resultados</translation></message><message><source>誤報</source><translation>Falsos positivos</translation></message><message><source>接受風險</source><translation>Riesgo aceptado</translation></message><message><source>不值得修改</source><translation>No vale la pena corregir</translation></message><message><source>第幾次檢測</source><translation>Número de análisis</translation></message><message><source>模式</source><translation>Modo</translation></message><message><source>檔案數</source><translation>Archivos</translation></message><message><source>問題數</source><translation>Problemas</translation></message><message><source>健康分數</source><translation>Puntuación de salud</translation></message><message><source>品質門檻</source><translation>Umbral de calidad</translation></message><message><source>門檻規則</source><translation>Reglas del umbral</translation></message><message><source>自我檢查通過</source><translation>Autocomprobación superada</translation></message><message><source>程式版本</source><translation>Versión del programa</translation></message><message><source>送到</source><translation>Enviado a</translation></message><message><source>模型</source><translation>Modelo</translation></message><message><source>位元組</source><translation>Bytes</translation></message><message><source>遮掉的資料</source><translation>Datos enmascarados</translation></message><message><source>沒有送出的檔案</source><translation>Archivos no enviados</translation></message><message><source>問題代號</source><translation>ID del problema</translation></message><message><source>標記</source><translation>Marca</translation></message><message><source>理由</source><translation>Motivo</translation></message><message><source>規則</source><translation>Regla</translation></message><message><source>位置</source><translation>Ubicación</translation></message><message><source>種類</source><translation>Tipo</translation></message><message><source>存到</source><translation>Guardado en</translation></message><message><source>案例數</source><translation>Casos</translation></message><message><source>召回率</source><translation>Exhaustividad</translation></message><message><source>精確率</source><translation>Precisión</translation></message><message><source>變更</source><translation>Cambios</translation></message><message><source>筆數</source><translation>Registros</translation></message><message><source>名稱</source><translation>Nombre</translation></message><message><source>植入</source><translation>Insertados</translation></message><message><source>抓到</source><translation>Detectados</translation></message><message><source>有反應</source><translation>Reaccionaron</translation></message><message><source>沒抓到</source><translation>No detectados</translation></message><message><source>資安</source><translation>Seguridad</translation></message><message><source>程式錯誤</source><translation>Errores</translation></message><message><source>邏輯錯誤</source><translation>Errores lógicos</translation></message><message><source>錯誤處理</source><translation>Manejo de errores</translation></message><message><source>資源管理</source><translation>Gestión de recursos</translation></message><message><source>並行</source><translation>Concurrencia</translation></message><message><source>資料一致性</source><translation>Consistencia de datos</translation></message><message><source>效能</source><translation>Rendimiento</translation></message><message><source>可維護性</source><translation>Mantenibilidad</translation></message><message><source>架構</source><translation>Arquitectura</translation></message><message><source>新增</source><translation>Añadir</translation></message><message><source>還沒處理</source><translation>Sin atender</translation></message><message><source>復發</source><translation>Recurrente</translation></message><message><source>已標記誤報</source><translation>Marcado como falso positivo</translation></message><message><source>已接受風險</source><translation>Riesgo aceptado</translation></message><message><source>不值得修改,已結案</source><translation>No vale la pena corregir, cerrado</translation></message><message><source>複雜度</source><translation>Complejidad</translation></message><message><source>解析器</source><translation>Analizador</translation></message><message><source>行為比對</source><translation>Comparación de comportamiento</translation></message><message><source>專案測試</source><translation>Pruebas del proyecto</translation></message><message><source>資料流分析</source><translation>Análisis de flujo de datos</translation></message><message><source>套件宣告</source><translation>Declaraciones de paquetes</translation></message><message><source>結構推測</source><translation>Inferencia estructural</translation></message><message><source>專案自訂規則</source><translation>Reglas personalizadas del proyecto</translation></message><message><source>匯入</source><translation>Importa</translation></message><message><source>待處理</source><translation>Pendiente</translation></message><message><source>修改中</source><translation>En corrección</translation></message><message><source>等重新檢測</source><translation>Esperando nuevo análisis</translation></message><message><source>已解決</source><translation>Resuelto</translation></message><message><source>已修好</source><translation>Corregido</translation></message><message><source>畫面</source><translation>Pantallas</translation></message><message><source>按鈕與選項</source><translation>Botones y opciones</translation></message><message><source>函式</source><translation>Funciones</translation></message><message><source>模組</source><translation>Módulos</translation></message><message><source>資料表</source><translation>Tablas</translation></message><message><source>資料來源與去向</source><translation>Orígenes y destinos de datos</translation></message><message><source>外部請求</source><translation>Solicitudes externas</translation></message><message><source>使用者輸入</source><translation>Entrada del usuario</translation></message><message><source>指令列參數</source><translation>Argumentos de línea de comandos</translation></message><message><source>環境變數</source><translation>Variables de entorno</translation></message><message><source>檔案</source><translation>Archivos</translation></message><message><source>資料庫</source><translation>Base de datos</translation></message><message><source>執行指令</source><translation>Ejecución de comandos</translation></message><message><source>網路</source><translation>Red</translation></message><message><source>網頁輸出</source><translation>Salida web</translation></message><message><source>回應</source><translation>Respuestas</translation></message><message><source>HTTP 請求</source><translation>Solicitudes HTTP</translation></message><message><source>命令列參數</source><translation>Argumentos de línea de comandos</translation></message><message><source>讀取檔案</source><translation>Lectura de archivos</translation></message><message><source>資料庫(看不出哪張表)</source><translation>Base de datos (tabla desconocida)</translation></message><message><source>寫入檔案</source><translation>Escritura de archivos</translation></message><message><source>回應與對外連線</source><translation>Respuestas y conexiones salientes</translation></message><message><source>系統指令</source><translation>Comandos del sistema</translation></message><message><source>執行程式碼</source><translation>Ejecución de código</translation></message><message><source>反序列化</source><translation>Deserialización</translation></message><message><source>HTML 輸出</source><translation>Salida HTML</translation></message><message><source>日誌</source><translation>Registros</translation></message><message><source>通過</source><translation>Aprobado</translation></message><message><source>警告</source><translation>Advertencias</translation></message><message><source>失敗</source><translation>Fallido</translation></message><message><source>這次新增了嚴重問題</source><translation>Nuevos problemas críticos esta vez</translation></message><message><source>只要還有嚴重問題</source><translation>Quedan problemas críticos</translation></message><message><source>這次新增了嚴重或高風險問題</source><translation>Nuevos problemas críticos o de alto riesgo esta vez</translation></message><message><source>單體:一個可以部署的單位</source><translation>Monolito: una unidad desplegable</translation></message><message><source>前後端分離:前端與後端是分開的單位</source><translation>Frontend y backend como unidades separadas</translation></message><message><source>多個服務:好幾個可以獨立部署的單位</source><translation>Varios servicios: varias unidades desplegables de forma independiente</translation></message><message><source>事件驅動:服務之間用訊息佇列溝通</source><translation>Orientado a eventos: los servicios se comunican mediante colas de mensajes</translation></message><message><source>函式庫或腳本:沒有找到可部署的單位</source><translation>Biblioteca o scripts: no se encontró ninguna unidad desplegable</translation></message><message><source>已採用</source><translation>Adoptado</translation></message><message><source>候選</source><translation>Candidato</translation></message><message><source>已停用</source><translation>Desactivado</translation></message><message><source>沒有採用</source><translation>No adoptado</translation></message><message><source>規則檢查</source><translation>Comprobaciones de reglas</translation></message><message><source>AI 檢測方法</source><translation>Métodos de detección con AI</translation></message><message><source>AI 審查的規則</source><translation>Reglas de revisión con AI</translation></message><message><source>AI 看的問題類別</source><translation>Categorías de problemas que revisa la AI</translation></message><message><source>提過但沒有採用</source><translation>Propuesto pero no adoptado</translation></message><message><source>審查做法</source><translation>Prácticas de revisión</translation></message><message><source>派工</source><translation>Asignado</translation></message><message><source>代理回答</source><translation>Respuesta del agente</translation></message><message><source>AI 答覆</source><translation>Respuesta de la AI</translation></message><message><source>確認結果</source><translation>Resultado de la revisión</translation></message><message><source>重新檢測</source><translation>Nuevo análisis</translation></message><message><source>延伸指示</source><translation>Instrucciones de seguimiento</translation></message><message><source>確認要處理</source><translation>Confirmado para atender</translation></message><message><source>擱置</source><translation>En espera</translation></message><message><source>修改中(還沒回報)</source><translation>En corrección (aún sin informar)</translation></message><message><source>已回報(還沒套用)</source><translation>Informado (aún sin aplicar)</translation></message><message><source>沒解決,需要延伸</source><translation>Sin resolver, requieren seguimiento</translation></message><message><source>這一輪解決</source><translation>Resueltos en esta ronda</translation></message><message><source>之前已解決</source><translation>Resueltos anteriormente</translation></message><message><source>這一輪沒有派工</source><translation>No asignado en esta ronda</translation></message><message><source>比較的邊界變了</source><translation>Límite de comparación cambiado</translation></message><message><source>條件反了</source><translation>Condición invertida</translation></message><message><source>計算變了</source><translation>Cálculo cambiado</translation></message><message><source>例外不再往外丟</source><translation>La excepción ya no se lanza</translation></message><message><source>回傳的常數變了</source><translation>Constante devuelta cambiada</translation></message><message><source>狀況良好</source><translation>Saludable</translation></message><message><source>沒有還沒解決的嚴重或高風險問題;剩下的是零星的小問題,或完全沒有。</source><translation>No hay problemas críticos ni de alto riesgo sin resolver; lo que queda son unos pocos problemas menores o ninguno.</translation></message><message><source>可以交付。維持現在的做法,每次修改後再檢測一次。</source><translation>Listo para publicar. Mantener la práctica actual y volver a analizar tras cada cambio.</translation></message><message><source>大致良好</source><translation>Mayormente bien</translation></message><message><source>沒有還沒解決的嚴重問題;有一些要排時間處理的問題。</source><translation>No hay problemas críticos sin resolver; algunos problemas deben planificarse.</translation></message><message><source>排進最近的工作處理,先處理高風險的。</source><translation>Planificarlos en el trabajo próximo, primero los de alto riesgo.</translation></message><message><source>需要留意</source><translation>Requiere atención</translation></message><message><source>有不少確定要處理的問題,或還有嚴重問題沒解決。</source><translation>Bastantes problemas confirmados necesitan atención, o quedan problemas críticos sin resolver.</translation></message><message><source>上線前先把嚴重與高風險的問題處理完。</source><translation>Atender los problemas críticos y de alto riesgo antes de publicar.</translation></message><message><source>風險偏高</source><translation>Riesgo elevado</translation></message><message><source>問題多,或有三個以上的嚴重問題沒解決。</source><translation>Muchos problemas, o tres o más problemas críticos sin resolver.</translation></message><message><source>先停下新功能,集中處理問題。</source><translation>Pausar las nuevas funciones y centrarse en los problemas.</translation></message><message><source>需要立刻處理</source><translation>Actuar ya</translation></message><message><source>問題的密度很高,程式的狀況不穩定。</source><translation>La densidad de problemas es muy alta; el código es inestable.</translation></message><message><source>不建議上線;從嚴重的問題開始一個一個處理。</source><translation>No se recomienda publicar; atender los problemas uno a uno, empezando por los críticos.</translation></message><message><source>已確認</source><translation>Confirmado</translation></message><message><source>很可能</source><translation>Probable</translation></message><message><source>需要人看</source><translation>Requiere revisión humana</translation></message><message><source>檢測紀錄</source><translation>Historial de análisis</translation></message><message><source>每一次檢測的結果、問題、標記、稽核紀錄</source><translation>Los resultados, problemas, marcas y el registro de auditoría de cada análisis</translation></message><message><source>HTML 報告</source><translation>Informe HTML</translation></message><message><source>每次檢測自動存一份;匯出的報表在你選的位置,不在這裡</source><translation>Se guarda uno por análisis; los informes exportados están donde se eligió, no aquí</translation></message><message><source>檢測前後的快照</source><translation>Instantáneas de antes y después</translation></message><message><source>確認原始碼沒有被修改用的雜湊</source><translation>Hashes usados para confirmar que el código fuente no se modificó</translation></message><message><source>功能地圖</source><translation>Mapa de funciones</translation></message><message><source>功能地圖的畫面截圖與結構</source><translation>Capturas y estructura del mapa de funciones</translation></message><message><source>介面截圖</source><translation>Capturas de la interfaz</translation></message><message><source>實際執行專案介面時的截圖</source><translation>Capturas tomadas al ejecutar la interfaz del proyecto</translation></message><message><source>快取</source><translation>Caché</translation></message><message><source>外部工具與 AI 回覆的暫存,可以重算</source><translation>Resultados temporales de herramientas externas y respuestas de la AI; se pueden recalcular</translation></message><message><source>紀錄檔</source><translation>Archivos de registro</translation></message><message><source>異常紀錄、每次檢測的執行紀錄</source><translation>Registro de incidentes y registro de ejecución de cada análisis</translation></message><message><source>必須修</source><translation>Debe corregirse</translation></message><message><source>應該修</source><translation>Debería corregirse</translation></message><message><source>可以考慮</source><translation>Opcional</translation></message><message><source>小地方</source><translation>Detalle menor</translation></message><message><source>參考</source><translation>Para su información</translation></message><message><source>做得好</source><translation>Bien</translation></message><message><source>驗證與權限</source><translation>autenticación y permisos</translation></message><message><source>加密與金鑰</source><translation>cifrado y claves</translation></message><message><source>對外連線或執行指令</source><translation>conexiones salientes o comandos</translation></message><message><source>金額</source><translation>Importe</translation></message><message><source>高風險</source><translation>Alto riesgo</translation></message><message><source>中風險</source><translation>Riesgo medio</translation></message><message><source>低風險</source><translation>Bajo riesgo</translation></message><message><source>快速檢測</source><translation>Análisis rápido</translation></message><message><source>實測檢測</source><translation>Análisis en ejecución</translation></message><message><source>標準檢測</source><translation>Análisis estándar</translation></message><message><source>深度檢測</source><translation>Análisis profundo</translation></message><message><source>完整檢測</source><translation>Análisis completo</translation></message><message><source>改過</source><translation>Modificado</translation></message><message><source>新加的</source><translation>Nuevo</translation></message><message><source>上一次之後改過的</source><translation>Modificado desde la última vez</translation></message><message><source>匯入了改過檔案的</source><translation>Importa archivos modificados</translation></message><message><source>需要延伸</source><translation>Requiere seguimiento</translation></message><message><source>已擱置</source><translation>En espera</translation></message><message><source>僅供參考</source><translation>Como referencia</translation></message><message><source>還沒派工</source><translation>Aún sin asignar</translation></message><message><source>等代理回報</source><translation>Esperando informe del agente</translation></message><message><source>等重新檢測(證據不足)</source><translation>Esperando nuevo análisis (evidencia débil)</translation></message><message><source>等套用</source><translation>Esperando aplicación</translation></message><message><source>已寫延伸指示,等匯出</source><translation>Seguimiento redactado, esperando exportación</translation></message><message><source>所有來源</source><translation>Todas las fuentes</translation></message><message><source>其他</source><translation>Otros</translation></message><message><source>設定、加密的 AI 金鑰、量測結果等小檔案</source><translation>Archivos pequeños: configuración, la clave de AI cifrada, mediciones</translation></message><message><source>每個專案保留完整紀錄的次數</source><translation>Registros completos guardados por proyecto</translation></message><message><source>HTML 報告保留天數</source><translation>Días para conservar los informes HTML</translation></message><message><source>檢測執行紀錄檔保留天數</source><translation>Días para conservar los registros de ejecución de análisis</translation></message><message><source>合併之前要處理</source><translation>Corregir antes de fusionar</translation></message><message><source>這次或下次處理</source><translation>Corregir ahora o la próxima vez</translation></message><message><source>可以不改,作者決定</source><translation>Opcional, decide el autor</translation></message><message><source>值得保留的寫法</source><translation>Vale la pena conservar</translation></message><message><source>好主意,不一定要做</source><translation>Una buena idea, no obligatoria</translation></message><message><source>這次不用處理,之後參考</source><translation>Nada que hacer ahora, para más adelante</translation></message><message><source>檔案改了自動檢測</source><translation>Análisis automático al cambiar archivos</translation></message><message><source>問答筆記</source><translation>Nota de preguntas y respuestas</translation></message><message><source>來源</source><translation>Origen</translation></message><message><source>處理(接收資料的檔案)</source><translation>Archivos receptores</translation></message><message><source>處理(被呼叫的檔案)</source><translation>Archivos llamados</translation></message><message><source>出口</source><translation>Salidas</translation></message><message><source>外部來源</source><translation>Orígenes externos</translation></message><message><source>讀取資料表</source><translation>Lee la tabla</translation></message><message><source>寫入資料表</source><translation>Escribe en la tabla</translation></message><message><source>呼叫</source><translation>Llamadas</translation></message><message><source>檢測範圍內的檔案都沒有改過;但有不在檢測範圍的檔案改了,見左邊的說明。</source><translation>Ningún archivo del alcance cambió, pero sí algunos fuera de él; consulte la nota de la izquierda.</translation></message><message><source>和上一次檢測比,沒有任何檔案改過,所以不會有新的問題。</source><translation>Ningún archivo cambió desde el análisis anterior, así que no puede haber problemas nuevos.</translation></message><message><source>和上一版比,只有檔案被刪除,沒有新的問題。</source><translation>Desde la versión anterior solo se eliminaron archivos; no hay problemas nuevos.</translation></message><message><source>這些檔案改過,但沒有出現新的問題。左邊寫了改過的行裡有幾行被實際執行過;沒有被執行到的行,邏輯錯誤(條件寫反、少算一筆)仍然可能藏在裡面。</source><translation>Estos archivos cambiaron, pero no aparecieron problemas nuevos. A la izquierda se ve cuántas líneas cambiadas se ejecutaron; en las que no se ejecutaron aún pueden esconderse errores de lógica (una condición invertida, un error por uno).</translation></message></context></TS>
+<context><name>Backend</name><message><source>嚴重</source><translation>Crítico</translation></message><message><source>高</source><translation>Alto</translation></message><message><source>中</source><translation>Medio</translation></message><message><source>低</source><translation>Bajo</translation></message><message><source>快速</source><translation>Rápido</translation></message><message><source>實測</source><translation>En ejecución</translation></message><message><source>標準</source><translation>Estándar</translation></message><message><source>深度</source><translation>Profundo</translation></message><message><source>完整</source><translation>Completo</translation></message><message><source>密碼與金鑰</source><translation>Contraseñas y claves</translation></message><message><source>電子郵件</source><translation>Direcciones de correo electrónico</translation></message><message><source>電話</source><translation>Números de teléfono</translation></message><message><source>身分證字號</source><translation>Números de documento nacional de identidad</translation></message><message><source>卡號</source><translation>Números de tarjeta</translation></message><message><source>複雜度分析</source><translation>Análisis de complejidad</translation></message><message><source>密碼外洩掃描</source><translation>Búsqueda de secretos expuestos</translation></message><message><source>資料流污點分析</source><translation>Análisis de contaminación del flujo de datos</translation></message><message><source>資料庫結構檢查</source><translation>Comprobación de la estructura de la base de datos</translation></message><message><source>pip-audit(套件漏洞)</source><translation>pip-audit (vulnerabilidades de paquetes)</translation></message><message><source>git 變更紀錄</source><translation>Historial de cambios de git</translation></message><message><source>專案自己的測試</source><translation>Pruebas propias del proyecto</translation></message><message><source>行為基準比對</source><translation>Comparación con la línea base de comportamiento</translation></message><message><source>邏輯檢查</source><translation>Comprobaciones lógicas</translation></message><message><source>結構檢查</source><translation>Comprobaciones estructurales</translation></message><message><source>套件宣告比對</source><translation>Comprobación de declaración de paquetes</translation></message><message><source>探索檔案</source><translation>Descubrir archivos</translation></message><message><source>解析程式</source><translation>Analizar código</translation></message><message><source>建立架構圖</source><translation>Construir mapa de arquitectura</translation></message><message><source>規則引擎檢測</source><translation>Comprobaciones del motor de reglas</translation></message><message><source>資料流與資料庫分析</source><translation>Análisis de flujo de datos y base de datos</translation></message><message><source>AI 審查</source><translation>Revisión con AI</translation></message><message><source>比較差異</source><translation>Comparar</translation></message><message><source>儲存結果</source><translation>Guardar resultados</translation></message><message><source>誤報</source><translation>Falsos positivos</translation></message><message><source>接受風險</source><translation>Riesgo aceptado</translation></message><message><source>不值得修改</source><translation>No vale la pena corregir</translation></message><message><source>第幾次檢測</source><translation>Número de análisis</translation></message><message><source>模式</source><translation>Modo</translation></message><message><source>檔案數</source><translation>Archivos</translation></message><message><source>問題數</source><translation>Problemas</translation></message><message><source>健康分數</source><translation>Puntuación de salud</translation></message><message><source>品質門檻</source><translation>Umbral de calidad</translation></message><message><source>門檻規則</source><translation>Reglas del umbral</translation></message><message><source>自我檢查通過</source><translation>Autocomprobación superada</translation></message><message><source>程式版本</source><translation>Versión del programa</translation></message><message><source>送到</source><translation>Enviado a</translation></message><message><source>模型</source><translation>Modelo</translation></message><message><source>位元組</source><translation>Bytes</translation></message><message><source>遮掉的資料</source><translation>Datos enmascarados</translation></message><message><source>沒有送出的檔案</source><translation>Archivos no enviados</translation></message><message><source>問題代號</source><translation>ID del problema</translation></message><message><source>標記</source><translation>Marca</translation></message><message><source>理由</source><translation>Motivo</translation></message><message><source>規則</source><translation>Regla</translation></message><message><source>位置</source><translation>Ubicación</translation></message><message><source>種類</source><translation>Tipo</translation></message><message><source>存到</source><translation>Guardado en</translation></message><message><source>案例數</source><translation>Casos</translation></message><message><source>召回率</source><translation>Exhaustividad</translation></message><message><source>精確率</source><translation>Precisión</translation></message><message><source>變更</source><translation>Cambios</translation></message><message><source>筆數</source><translation>Registros</translation></message><message><source>名稱</source><translation>Nombre</translation></message><message><source>植入</source><translation>Insertados</translation></message><message><source>抓到</source><translation>Detectados</translation></message><message><source>有反應</source><translation>Reaccionaron</translation></message><message><source>沒抓到</source><translation>No detectados</translation></message><message><source>資安</source><translation>Seguridad</translation></message><message><source>程式錯誤</source><translation>Errores</translation></message><message><source>邏輯錯誤</source><translation>Errores lógicos</translation></message><message><source>錯誤處理</source><translation>Manejo de errores</translation></message><message><source>資源管理</source><translation>Gestión de recursos</translation></message><message><source>並行</source><translation>Concurrencia</translation></message><message><source>資料一致性</source><translation>Consistencia de datos</translation></message><message><source>效能</source><translation>Rendimiento</translation></message><message><source>可維護性</source><translation>Mantenibilidad</translation></message><message><source>架構</source><translation>Arquitectura</translation></message><message><source>新增</source><translation>Añadir</translation></message><message><source>還沒處理</source><translation>Sin atender</translation></message><message><source>復發</source><translation>Recurrente</translation></message><message><source>已標記誤報</source><translation>Marcado como falso positivo</translation></message><message><source>已接受風險</source><translation>Riesgo aceptado</translation></message><message><source>不值得修改,已結案</source><translation>No vale la pena corregir, cerrado</translation></message><message><source>複雜度</source><translation>Complejidad</translation></message><message><source>解析器</source><translation>Analizador</translation></message><message><source>行為比對</source><translation>Comparación de comportamiento</translation></message><message><source>專案測試</source><translation>Pruebas del proyecto</translation></message><message><source>資料流分析</source><translation>Análisis de flujo de datos</translation></message><message><source>套件宣告</source><translation>Declaraciones de paquetes</translation></message><message><source>結構推測</source><translation>Inferencia estructural</translation></message><message><source>專案自訂規則</source><translation>Reglas personalizadas del proyecto</translation></message><message><source>匯入</source><translation>Importa</translation></message><message><source>待處理</source><translation>Pendiente</translation></message><message><source>修改中</source><translation>En corrección</translation></message><message><source>等重新檢測</source><translation>Esperando nuevo análisis</translation></message><message><source>已解決</source><translation>Resuelto</translation></message><message><source>已修好</source><translation>Corregido</translation></message><message><source>畫面</source><translation>Pantallas</translation></message><message><source>按鈕與選項</source><translation>Botones y opciones</translation></message><message><source>函式</source><translation>Funciones</translation></message><message><source>模組</source><translation>Módulos</translation></message><message><source>資料表</source><translation>Tablas</translation></message><message><source>資料來源與去向</source><translation>Orígenes y destinos de datos</translation></message><message><source>外部請求</source><translation>Solicitudes externas</translation></message><message><source>使用者輸入</source><translation>Entrada del usuario</translation></message><message><source>指令列參數</source><translation>Argumentos de línea de comandos</translation></message><message><source>環境變數</source><translation>Variables de entorno</translation></message><message><source>檔案</source><translation>Archivos</translation></message><message><source>資料庫</source><translation>Base de datos</translation></message><message><source>執行指令</source><translation>Ejecución de comandos</translation></message><message><source>網路</source><translation>Red</translation></message><message><source>網頁輸出</source><translation>Salida web</translation></message><message><source>回應</source><translation>Respuestas</translation></message><message><source>HTTP 請求</source><translation>Solicitudes HTTP</translation></message><message><source>命令列參數</source><translation>Argumentos de línea de comandos</translation></message><message><source>讀取檔案</source><translation>Lectura de archivos</translation></message><message><source>資料庫(看不出哪張表)</source><translation>Base de datos (tabla desconocida)</translation></message><message><source>寫入檔案</source><translation>Escritura de archivos</translation></message><message><source>回應與對外連線</source><translation>Respuestas y conexiones salientes</translation></message><message><source>系統指令</source><translation>Comandos del sistema</translation></message><message><source>執行程式碼</source><translation>Ejecución de código</translation></message><message><source>反序列化</source><translation>Deserialización</translation></message><message><source>HTML 輸出</source><translation>Salida HTML</translation></message><message><source>日誌</source><translation>Registros</translation></message><message><source>通過</source><translation>Aprobado</translation></message><message><source>警告</source><translation>Advertencias</translation></message><message><source>失敗</source><translation>Fallido</translation></message><message><source>這次新增了嚴重問題</source><translation>Nuevos problemas críticos esta vez</translation></message><message><source>只要還有嚴重問題</source><translation>Quedan problemas críticos</translation></message><message><source>這次新增了嚴重或高風險問題</source><translation>Nuevos problemas críticos o de alto riesgo esta vez</translation></message><message><source>單體:一個可以部署的單位</source><translation>Monolito: una unidad desplegable</translation></message><message><source>前後端分離:前端與後端是分開的單位</source><translation>Frontend y backend como unidades separadas</translation></message><message><source>多個服務:好幾個可以獨立部署的單位</source><translation>Varios servicios: varias unidades desplegables de forma independiente</translation></message><message><source>事件驅動:服務之間用訊息佇列溝通</source><translation>Orientado a eventos: los servicios se comunican mediante colas de mensajes</translation></message><message><source>函式庫或腳本:沒有找到可部署的單位</source><translation>Biblioteca o scripts: no se encontró ninguna unidad desplegable</translation></message><message><source>已採用</source><translation>Adoptado</translation></message><message><source>候選</source><translation>Candidato</translation></message><message><source>已停用</source><translation>Desactivado</translation></message><message><source>沒有採用</source><translation>No adoptado</translation></message><message><source>規則檢查</source><translation>Comprobaciones de reglas</translation></message><message><source>AI 檢測方法</source><translation>Métodos de detección con AI</translation></message><message><source>AI 審查的規則</source><translation>Reglas de revisión con AI</translation></message><message><source>AI 看的問題類別</source><translation>Categorías de problemas que revisa la AI</translation></message><message><source>提過但沒有採用</source><translation>Propuesto pero no adoptado</translation></message><message><source>審查做法</source><translation>Prácticas de revisión</translation></message><message><source>派工</source><translation>Asignado</translation></message><message><source>代理回答</source><translation>Respuesta del agente</translation></message><message><source>AI 答覆</source><translation>Respuesta de la AI</translation></message><message><source>確認結果</source><translation>Resultado de la revisión</translation></message><message><source>重新檢測</source><translation>Nuevo análisis</translation></message><message><source>延伸指示</source><translation>Instrucciones de seguimiento</translation></message><message><source>確認要處理</source><translation>Confirmado para atender</translation></message><message><source>擱置</source><translation>En espera</translation></message><message><source>修改中(還沒回報)</source><translation>En corrección (aún sin informar)</translation></message><message><source>已回報(還沒套用)</source><translation>Informado (aún sin aplicar)</translation></message><message><source>沒解決,需要延伸</source><translation>Sin resolver, requieren seguimiento</translation></message><message><source>這一輪解決</source><translation>Resueltos en esta ronda</translation></message><message><source>之前已解決</source><translation>Resueltos anteriormente</translation></message><message><source>這一輪沒有派工</source><translation>No asignado en esta ronda</translation></message><message><source>比較的邊界變了</source><translation>Límite de comparación cambiado</translation></message><message><source>條件反了</source><translation>Condición invertida</translation></message><message><source>計算變了</source><translation>Cálculo cambiado</translation></message><message><source>例外不再往外丟</source><translation>La excepción ya no se lanza</translation></message><message><source>回傳的常數變了</source><translation>Constante devuelta cambiada</translation></message><message><source>狀況良好</source><translation>Saludable</translation></message><message><source>沒有還沒解決的嚴重或高風險問題;剩下的是零星的小問題,或完全沒有。</source><translation>No hay problemas críticos ni de alto riesgo sin resolver; lo que queda son unos pocos problemas menores o ninguno.</translation></message><message><source>可以交付。維持現在的做法,每次修改後再檢測一次。</source><translation>Listo para publicar. Mantener la práctica actual y volver a analizar tras cada cambio.</translation></message><message><source>大致良好</source><translation>Mayormente bien</translation></message><message><source>沒有還沒解決的嚴重問題;有一些要排時間處理的問題。</source><translation>No hay problemas críticos sin resolver; algunos problemas deben planificarse.</translation></message><message><source>排進最近的工作處理,先處理高風險的。</source><translation>Planificarlos en el trabajo próximo, primero los de alto riesgo.</translation></message><message><source>需要留意</source><translation>Requiere atención</translation></message><message><source>有不少確定要處理的問題,或還有嚴重問題沒解決。</source><translation>Bastantes problemas confirmados necesitan atención, o quedan problemas críticos sin resolver.</translation></message><message><source>上線前先把嚴重與高風險的問題處理完。</source><translation>Atender los problemas críticos y de alto riesgo antes de publicar.</translation></message><message><source>風險偏高</source><translation>Riesgo elevado</translation></message><message><source>問題多,或有三個以上的嚴重問題沒解決。</source><translation>Muchos problemas, o tres o más problemas críticos sin resolver.</translation></message><message><source>先停下新功能,集中處理問題。</source><translation>Pausar las nuevas funciones y centrarse en los problemas.</translation></message><message><source>需要立刻處理</source><translation>Actuar ya</translation></message><message><source>問題的密度很高,程式的狀況不穩定。</source><translation>La densidad de problemas es muy alta; el código es inestable.</translation></message><message><source>不建議上線;從嚴重的問題開始一個一個處理。</source><translation>No se recomienda publicar; atender los problemas uno a uno, empezando por los críticos.</translation></message><message><source>已確認</source><translation>Confirmado</translation></message><message><source>很可能</source><translation>Probable</translation></message><message><source>需要人看</source><translation>Requiere revisión humana</translation></message><message><source>檢測紀錄</source><translation>Historial de análisis</translation></message><message><source>每一次檢測的結果、問題、標記、稽核紀錄</source><translation>Los resultados, problemas, marcas y el registro de auditoría de cada análisis</translation></message><message><source>HTML 報告</source><translation>Informe HTML</translation></message><message><source>每次檢測自動存一份;匯出的報表在你選的位置,不在這裡</source><translation>Se guarda uno por análisis; los informes exportados están donde se eligió, no aquí</translation></message><message><source>檢測前後的快照</source><translation>Instantáneas de antes y después</translation></message><message><source>確認原始碼沒有被修改用的雜湊</source><translation>Hashes usados para confirmar que el código fuente no se modificó</translation></message><message><source>功能地圖</source><translation>Mapa de funciones</translation></message><message><source>功能地圖的畫面截圖與結構</source><translation>Capturas y estructura del mapa de funciones</translation></message><message><source>介面截圖</source><translation>Capturas de la interfaz</translation></message><message><source>實際執行專案介面時的截圖</source><translation>Capturas tomadas al ejecutar la interfaz del proyecto</translation></message><message><source>快取</source><translation>Caché</translation></message><message><source>外部工具與 AI 回覆的暫存,可以重算</source><translation>Resultados temporales de herramientas externas y respuestas de la AI; se pueden recalcular</translation></message><message><source>紀錄檔</source><translation>Archivos de registro</translation></message><message><source>異常紀錄、每次檢測的執行紀錄</source><translation>Registro de incidentes y registro de ejecución de cada análisis</translation></message><message><source>必須修</source><translation>Debe corregirse</translation></message><message><source>應該修</source><translation>Debería corregirse</translation></message><message><source>可以考慮</source><translation>Opcional</translation></message><message><source>小地方</source><translation>Detalle menor</translation></message><message><source>參考</source><translation>Para su información</translation></message><message><source>做得好</source><translation>Bien</translation></message><message><source>驗證與權限</source><translation>autenticación y permisos</translation></message><message><source>加密與金鑰</source><translation>cifrado y claves</translation></message><message><source>對外連線或執行指令</source><translation>conexiones salientes o comandos</translation></message><message><source>金額</source><translation>Importe</translation></message><message><source>高風險</source><translation>Alto riesgo</translation></message><message><source>中風險</source><translation>Riesgo medio</translation></message><message><source>低風險</source><translation>Bajo riesgo</translation></message><message><source>快速檢測</source><translation>Análisis rápido</translation></message><message><source>實測檢測</source><translation>Análisis en ejecución</translation></message><message><source>標準檢測</source><translation>Análisis estándar</translation></message><message><source>深度檢測</source><translation>Análisis profundo</translation></message><message><source>完整檢測</source><translation>Análisis completo</translation></message><message><source>改過</source><translation>Modificado</translation></message><message><source>新加的</source><translation>Nuevo</translation></message><message><source>上一次之後改過的</source><translation>Modificado desde la última vez</translation></message><message><source>匯入了改過檔案的</source><translation>Importa archivos modificados</translation></message><message><source>需要延伸</source><translation>Requiere seguimiento</translation></message><message><source>已擱置</source><translation>En espera</translation></message><message><source>僅供參考</source><translation>Como referencia</translation></message><message><source>還沒派工</source><translation>Aún sin asignar</translation></message><message><source>等代理回報</source><translation>Esperando informe del agente</translation></message><message><source>等重新檢測(證據不足)</source><translation>Esperando nuevo análisis (evidencia débil)</translation></message><message><source>等套用</source><translation>Esperando aplicación</translation></message><message><source>已寫延伸指示,等匯出</source><translation>Seguimiento redactado, esperando exportación</translation></message><message><source>所有來源</source><translation>Todas las fuentes</translation></message><message><source>其他</source><translation>Otros</translation></message><message><source>設定、加密的 AI 金鑰、量測結果等小檔案</source><translation>Archivos pequeños: configuración, la clave de AI cifrada, mediciones</translation></message><message><source>每個專案保留完整紀錄的次數</source><translation>Registros completos guardados por proyecto</translation></message><message><source>HTML 報告保留天數</source><translation>Días para conservar los informes HTML</translation></message><message><source>檢測執行紀錄檔保留天數</source><translation>Días para conservar los registros de ejecución de análisis</translation></message><message><source>合併之前要處理</source><translation>Corregir antes de fusionar</translation></message><message><source>這次或下次處理</source><translation>Corregir ahora o la próxima vez</translation></message><message><source>可以不改,作者決定</source><translation>Opcional, decide el autor</translation></message><message><source>值得保留的寫法</source><translation>Vale la pena conservar</translation></message><message><source>好主意,不一定要做</source><translation>Una buena idea, no obligatoria</translation></message><message><source>這次不用處理,之後參考</source><translation>Nada que hacer ahora, para más adelante</translation></message><message><source>檔案改了自動檢測</source><translation>Análisis automático al cambiar archivos</translation></message><message><source>問答筆記</source><translation>Nota de preguntas y respuestas</translation></message><message><source>來源</source><translation>Origen</translation></message><message><source>處理(接收資料的檔案)</source><translation>Archivos receptores</translation></message><message><source>處理(被呼叫的檔案)</source><translation>Archivos llamados</translation></message><message><source>出口</source><translation>Salidas</translation></message><message><source>外部來源</source><translation>Orígenes externos</translation></message><message><source>讀取資料表</source><translation>Lee la tabla</translation></message><message><source>寫入資料表</source><translation>Escribe en la tabla</translation></message><message><source>呼叫</source><translation>Llamadas</translation></message><message><source>檢測範圍內的檔案都沒有改過;但有不在檢測範圍的檔案改了,見左邊的說明。</source><translation>Ningún archivo del alcance cambió, pero sí algunos fuera de él; consulte la nota de la izquierda.</translation></message><message><source>和上一次檢測比,沒有任何檔案改過,所以不會有新的問題。</source><translation>Ningún archivo cambió desde el análisis anterior, así que no puede haber problemas nuevos.</translation></message><message><source>和上一版比,只有檔案被刪除,沒有新的問題。</source><translation>Desde la versión anterior solo se eliminaron archivos; no hay problemas nuevos.</translation></message><message><source>這些檔案改過,但沒有出現新的問題。左邊寫了改過的行裡有幾行被實際執行過;沒有被執行到的行,邏輯錯誤(條件寫反、少算一筆)仍然可能藏在裡面。</source><translation>Estos archivos cambiaron, pero no aparecieron problemas nuevos. A la izquierda se ve cuántas líneas cambiadas se ejecutaron; en las que no se ejecutaron aún pueden esconderse errores de lógica (una condición invertida, un error por uno).</translation></message><message><source>沒有問題</source><translation>Sin problemas</translation></message></context></TS>

@@ -7,7 +7,7 @@ PySide6 與 Qt 以 LGPL-3.0 授權使用:Argus 以動態連結的方式使用它
 | 元件 | 版本 | 授權 | 網址 |
 |---|---|---|---|
 | annotated-types | 0.7.0 | MIT | https://github.com/annotated-types/annotated-types |
-| anthropic | 2.4.0 | Apache-2.0 | https://github.com/anthropics/anthropic-sdk-python |
+| anthropic | 2.16.0 | Apache-2.0 | https://github.com/anthropics/anthropic-sdk-python |
 | anyio | 4.14.2 | MIT | https://anyio.readthedocs.io/en/latest/ |
 | bandit | 1.9.4 | Apache-2.0 | https://bandit.readthedocs.io/ |
 | cffi | 2.1.1 | MIT | https://cffi.readthedocs.io |
@@ -48,7 +48,7 @@ PySide6 與 Qt 以 LGPL-3.0 授權使用:Argus 以動態連結的方式使用它
 | PyYAML | 6.0.3 | MIT | https://pyyaml.org/ |
 | radon | 6.0.1 | MIT | https://radon.readthedocs.org/ |
 | rich | 15.0.0 | MIT | https://rich.readthedocs.io/en/latest/ |
-| ruff | 0.17.5 | MIT | https://docs.astral.sh/ruff |
+| ruff | 0.17.6 | MIT | https://docs.astral.sh/ruff |
 | SecretStorage | 3.5.0 | BSD-3-Clause | https://github.com/mitya57/secretstorage |
 | shiboken6 | 6.11.2 | LGPL-3.0(Qt for Python) | https://pyside.org |
 | six | 1.17.0 | MIT | https://github.com/benjaminp/six |

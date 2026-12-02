@@ -6,8 +6,20 @@ The in-app version history (Settings → Release notes) lists every build in mor
 
 ## [Unreleased]
 
-Planned for 0.2.1:
-- Update dependencies together (PySide6 6.12, anthropic, ruff, mando, packaging) and the GitHub Actions versions, regenerate the third-party notices and run the full test suite on every platform.
+- PySide6 6.12 is not used yet: it pulls in Qt WebEngine (a much larger download) and needs macOS 14. mando 0.8 conflicts with radon.
+
+## [0.2.1] - 2026-12-02
+
+### Fixed
+- Installed version: the loading screen shows its crystal animation again, and Chinese loading text is no longer garbled (the packaged loading screen looked for its images in the wrong folder and read its text in the system encoding instead of UTF-8).
+- Installed version on Windows: scans and buttons no longer flash command-prompt windows. When Argus has no console of its own, every tool it starts runs without a window.
+
+### Added
+- The packaged smoke test also checks the loading screen's images and text, and that no console windows are opened, so these problems are caught before a release.
+- `tools/make_video.py` records the 2D and 3D tour video; the README shows a preview.
+
+### Changed
+- anthropic 2.16.0, ruff 0.17.6, packaging 26.4; GitHub Actions checkout v7, setup-python v7, upload-artifact v7, download-artifact v8. Third-party notices regenerated.
 
 ## [0.2.0] - 2026-12-02
 

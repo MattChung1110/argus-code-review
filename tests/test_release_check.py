@@ -58,10 +58,8 @@ def test_public_docs_have_no_internal_development_notes():
 
 
 def test_changelog_has_the_first_public_release_and_no_duplicates():
-    from codereview import __version__
-
     text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    section = text.split(f"## [{__version__}]", 1)[1].split("\n## [", 1)[0]
+    section = text.split("## [0.2.0]", 1)[1].split("\n## [", 1)[0]
     assert "First public release" in section and "macOS and Linux" in section
     assert text.count("- First version:") == 1
 

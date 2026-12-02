@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=69"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,8 +7,9 @@ name = "codereview"
 dynamic = ["version"]    # 版本號只寫在 src/codereview/__init__.py 的 __version__(見 docs/RELEASING.md)
 description = "Read-only code review desk: architecture, data flow and database maps in 2D and 3D, with rules, external tools and optional AI review"
 authors = [{ name = "Chung Chi Cheng", email = "mattchung1110@gmail.com" }]
-license = { text = "MIT" }
-classifiers = ["License :: OSI Approved :: MIT License", "Operating System :: Microsoft :: Windows",
+license = "MIT"
+license-files = ["LICENSE"]
+classifiers = ["Operating System :: Microsoft :: Windows",
                "Operating System :: MacOS", "Operating System :: POSIX :: Linux", "Programming Language :: Python :: 3",
                "Topic :: Software Development :: Quality Assurance"]
 requires-python = ">=3.11"

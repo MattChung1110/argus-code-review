@@ -31,7 +31,10 @@ from PySide6.QtWidgets import QApplication, QWidget
 
 from codereview.desktop import fonts
 
-IMAGES = Path(__file__).resolve().parents[3] / "ui" / "CodeReviewContent" / "images"
+# 打包後(PyInstaller)介面檔在 _internal 底下的 ui(sys._MEIPASS);從原始碼執行時在專案的 ui 資料夾。
+# 以前一律用原始碼的相對位置,打包版找不到動畫的圖,只剩背景(水晶不見)
+_BASE = Path(sys._MEIPASS) if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS") else Path(__file__).resolve().parents[3]
+IMAGES = _BASE / "ui" / "CodeReviewContent" / "images"
 WIDTH, HEIGHT = 880, 495
 FPS = 30                      # 動畫是 30 格一秒算出來的,180 格一圈(6 秒)
 SLOWEST, FASTEST = 0.45, 3.4  # 充能:進度 0 時用 0.45 倍的速度播,100% 時 3.4 倍
@@ -42,6 +45,11 @@ def charge_speed(progress: float) -> float:
     """進度(0 到 1)對應的播放倍數。前半段變化小,後半段加速得快,看起來像蓄力之後衝刺。"""
     progress = min(1.0, max(0.0, progress))
     return SLOWEST + (FASTEST - SLOWEST) * progress ** 1.7
+
+
+def assets_ok() -> bool:
+    """啟動畫面的圖(背景與水晶動畫)找得到嗎(冒煙測試用)。"""
+    return (IMAGES / "splash.png").is_file() and len(list((IMAGES / "splash").glob("f_*.jpg"))) > 10
 
 
 class Splash(QWidget):
@@ -414,9 +422,17 @@ def serve(version: str) -> int:
 
     bridge.received.connect(handle)
 
+    echo = os.environ.get("ARGUS_SPLASH_ECHO")       # 冒煙測試:把收到的文字寫到這個檔案,確認沒有變成亂碼
+
     def read() -> None:
-        for raw in sys.stdin:
-            bridge.received.emit(raw.rstrip("\n"))
+        # 主程式用 UTF-8 寫;一定要用 UTF-8 讀。打包版的 sys.stdin 用系統的編碼(繁中 Windows 是 Big5),中文會變亂碼
+        stream = sys.stdin.buffer if sys.stdin is not None else os.fdopen(0, "rb")
+        for raw in stream:
+            line = raw.decode("utf-8", "replace").rstrip("\r\n")
+            if echo:
+                with open(echo, "a", encoding="utf-8") as handle:
+                    handle.write(line + "\n")
+            bridge.received.emit(line)
         bridge.received.emit("")                   # 主程式關掉管線(結束或當掉):跟著關
 
     threading.Thread(target=read, daemon=True).start()

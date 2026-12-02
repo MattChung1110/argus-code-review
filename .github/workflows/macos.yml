@@ -41,9 +41,9 @@ jobs:
           ARCH: ${{ matrix.arch }}
         run: |
           if [ "$WANTED" = "both" ] || [ "$WANTED" = "$ARCH" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.want.outputs.run
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         if: steps.want.outputs.run
         with:
           python-version: "3.12"
@@ -69,14 +69,14 @@ jobs:
         run: python packaging/build.py
       - name: Upload screenshots of every page (fonts and icons on macOS)
         if: always() && steps.want.outputs.run
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: argus-macos-${{ matrix.arch }}-screens
           path: ${{ runner.temp }}/shots
           if-no-files-found: ignore
       - name: Upload the .dmg
         if: steps.want.outputs.run
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: argus-macos-${{ matrix.arch }}
           path: dist/Argus-*.dmg

@@ -296,7 +296,7 @@ def test_mit_license_everywhere():
 
     license_file = (ROOT / "LICENSE").read_text(encoding="utf-8")
     assert license_file.startswith("MIT License") and "Copyright (c) 2026 CHUNG CHI CHENG" in license_file
-    assert 'license = { text = "MIT" }' in (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert 'license = "MIT"' in (ROOT / "pyproject.toml").read_text(encoding="utf-8")              # SPDX 寫法(setuptools 77 起)
     assert "MIT 授權" in (ROOT / "README.zh-TW.md").read_text(encoding="utf-8")
     assert "MIT. See [LICENSE](LICENSE)" in (ROOT / "README.md").read_text(encoding="utf-8")
     assert legal.texts("en")["license"].startswith("MIT License") and "MIT" in legal.texts("zh_TW")["license"]

@@ -4946,489 +4946,489 @@ Python만 지원하며, 문자열이나 프레임워크를 통한 호출은 보�
 <context>
     <name>NeuroGraph</name>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1231" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1232" />
         <source>%1 個檔案</source>
         <translation>파일 %1개</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1322" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1323" />
         <source>正在檢查 %1</source>
         <translation>%1 검사 중</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1337" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1338" />
         <source>正在處理</source>
         <translation>처리 중</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1337" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1338" />
         <source>等待下一個檔案</source>
         <translation>다음 파일 대기 중</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1358" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1359" />
         <source>用到 %1 個檔案,被 %2 個檔案用到</source>
         <translation>파일 %1개 사용, 파일 %2개에서 사용됨</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1375" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1376" />
         <source>搜尋檔案、資料夾或函式名稱</source>
         <translation>파일, 폴더 또는 함수 이름 검색</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1384" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1385" />
         <source>全部</source>
         <translation>전체</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1384" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1385" />
         <source>有問題</source>
         <translation>이슈 있음</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1385" />
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2009" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1386" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2011" />
         <source>嚴重</source>
         <translation>치명</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1385" />
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2008" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1386" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2010" />
         <source>高</source>
         <translation>높음</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1386" />
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2007" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1387" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2009" />
         <source>中</source>
         <translation>중간</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1386" />
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2006" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1387" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2008" />
         <source>低</source>
         <translation>낮음</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1387" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1388" />
         <source>核心檔案</source>
         <translation>핵심 파일</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1433" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1434" />
         <source>沒有符合的檔案</source>
         <translation>일치하는 파일 없음</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1434" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1435" />
         <source>符合的檔案很多,先列出 80 個</source>
         <translation>일치하는 파일이 많아 처음 80개만 표시</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1435" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1436" />
         <source>符合 %1 個檔案</source>
         <translation>일치하는 파일 %1개</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1444" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1445" />
         <source>匯入</source>
         <translation>Import함</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1444" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1445" />
         <source>被匯入</source>
         <translation>Import됨</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1444" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1445" />
         <source>問題</source>
         <translation>이슈</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1545" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1546" />
         <source>%1 的 %2 個函式與類別</source>
         <translation>%1의 함수 및 클래스 %2개</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1546" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1547" />
         <source>名稱符合的函式 %1 個</source>
         <translation>이름이 일치하는 함수 %1개</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1556" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1557" />
         <source>只顯示 %1:它呼叫 %2 個函式,被 %3 個函式呼叫。再點一次取消。</source>
         <translation>%1만 표시: 함수 %2개를 호출하고 %3개에서 호출됩니다. 다시 클릭하면 취소됩니다.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1558" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1559" />
         <source>點一個函式,圖上只留它和跟它有呼叫關係的函式。</source>
         <translation>함수를 클릭하면 그 함수와 호출 관계가 있는 함수만 남깁니다.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1567" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1568" />
         <source>只散開這個檔案</source>
         <translation>이 파일만 펼치기</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1645" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1646" />
         <source>%1 個問題</source>
         <translation>이슈 %1개</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1678" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1679" />
         <source>散開</source>
         <translation>펼치기</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1705" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1706" />
         <source>線</source>
         <translation>선</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1705" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1706" />
         <source>(關了 %1 種)</source>
         <translation> (%1종류 꺼짐)</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1713" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1714" />
         <source>線少一點</source>
         <translation>선 줄이기</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1713" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1714" />
         <source>顯示全部的線</source>
         <translation>모든 선 표시</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1720" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1721" />
         <source>隱藏名稱</source>
         <translation>이름 숨기기</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1720" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1721" />
         <source>顯示名稱</source>
         <translation>이름 표시</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1727" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1728" />
         <source>關掉檔案顏色</source>
         <translation>파일 색상 끄기</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1727" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1728" />
         <source>顯示檔案顏色</source>
         <translation>파일 색상 표시</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1734" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1735" />
         <source>只看檔案</source>
         <translation>파일만</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1734" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1735" />
         <source>顯示函式</source>
         <translation>함수 표시</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1751" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1752" />
         <source>鎖定檢測中:開</source>
         <translation>스캔 중 고정: 켜짐</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1751" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1752" />
         <source>鎖定檢測中</source>
         <translation>스캔 중 고정</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1757" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1758" />
         <source>回到全景</source>
         <translation>전체 보기로 돌아가기</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1765" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1766" />
         <source>依架構</source>
         <translation>아키텍처별</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1766" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1767" />
         <source>依問題類型</source>
         <translation>이슈 유형별</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1767" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1768" />
         <source>依嚴重度</source>
         <translation>심각도별</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1820" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1821" />
         <source>個檔案匯入它</source>
         <translation>개 파일이 import함</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1821" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1822" />
         <source>個檔案被它匯入</source>
         <translation>개 파일을 import함</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1822" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1823" />
         <source>行</source>
         <translation> 줄</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1823" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1824" />
         <source>個問題</source>
         <translation> 이슈</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1852" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1853" />
         <source>核心檔案:很多檔案依賴它,改它的影響範圍大。</source>
         <translation>핵심 파일: 많은 파일이 의존하므로 변경 시 영향 범위가 넓습니다.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1860" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1861" />
         <source>這個檔案的問題</source>
         <translation>이 파일의 이슈</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1896" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1898" />
         <source>%1(第 %2 行)</source>
         <translation>%1 (%2번째 줄)</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1906" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1908" />
         <source>還有 %1 個。</source>
         <translation>외 %1개.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1914" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1916" />
         <source>看這個檔案的全部問題</source>
         <translation>이 파일의 모든 이슈 보기</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1914" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1916" />
         <source>這個檔案沒有問題</source>
         <translation>이 파일에는 이슈가 없습니다</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1931" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1933" />
         <source>收起圖例</source>
         <translation>범례 숨기기</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1931" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1933" />
         <source>展開圖例</source>
         <translation>범례 표시</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1942" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1944" />
         <source>圖例</source>
         <translation>범례</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1969" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="1971" />
         <source>節點顏色:被幾個檔案依賴</source>
         <translation>노드 색: 이에 의존하는 파일 수</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2000" />
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2056" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2002" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2058" />
         <source>外環:檢查中發現問題</source>
         <translation>바깥 고리: 검사로 발견된 이슈</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2000" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2002" />
         <source>外環:一個等級一圈</source>
         <translation>바깥 고리: 심각도별로 고리 하나</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2005" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2007" />
         <source>發現問題</source>
         <translation>이슈 발견</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2010" />
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2055" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2012" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2057" />
         <source>沒有外環</source>
         <translation>바깥 고리 없음</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2019" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2021" />
         <source>線:</source>
         <translation>선:</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2024" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2026" />
         <source>功能關聯</source>
         <translation>기능 연결</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2025" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2027" />
         <source>資料流關聯</source>
         <translation>데이터 흐름 연결</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2026" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2028" />
         <source>兩種都有</source>
         <translation>둘 다</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2027" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2029" />
         <source>循環依賴</source>
         <translation>순환 의존성</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2028" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2030" />
         <source>依賴到高風險的檔案</source>
         <translation>고위험 파일에 의존</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2029" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2031" />
         <source>同一層的相鄰檔案</source>
         <translation>같은 계층의 인접 파일</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2030" />
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2050" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2032" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2052" />
         <source>節點</source>
         <translation>노드</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2037" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2039" />
         <source>點任何一項看說明。左鍵旋轉,右鍵移動,滾輪縮放,點節點選取。</source>
         <translation>항목을 클릭하면 설명이 표시됩니다. 왼쪽 드래그로 회전, 오른쪽 드래그로 이동, 스크롤로 확대/축소, 노드를 클릭해 선택합니다.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2044" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2046" />
         <source>功能關聯(藍色)</source>
         <translation>기능 연결(파란색)</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2044" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2046" />
         <source>一個檔案用到另一個檔案的功能:它匯入了那個檔案,或它的函式呼叫了那個檔案的函式。這條線回答的是「改了這個檔案,誰可能跟著壞」。打開「顯示函式」時,線會從呼叫的函式畫到被呼叫的函式。只代表程式之間有相依,不代表有資料傳過去。</source>
         <translation>한 파일이 다른 파일의 기능을 사용합니다: 그 파일을 import하거나, 함수가 그 파일의 함수를 호출합니다. 이 선은 "이 파일이 바뀌면 무엇이 함께 깨질 수 있는가"에 답합니다. "함수 표시"를 켜면 선이 호출하는 함수에서 호출되는 함수로 이어집니다. 코드가 의존한다는 뜻이며, 데이터가 전달된다는 뜻은 아닙니다.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2045" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2047" />
         <source>資料流關聯(綠色)</source>
         <translation>데이터 흐름 연결(초록색)</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2045" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2047" />
         <source>資料在這兩個檔案之間流動,但它們沒有直接匯入對方。最常見的情況:一個檔案把資料寫進某張資料表,另一個檔案從同一張表讀出來。這條線回答的是「這裡寫錯的資料,會在哪裡被讀到」。從程式裡的 SQL 與 ORM 模型推出來,執行時才組出來的資料表名稱看不到;只有 Python。</source>
         <translation>두 파일 사이에 데이터가 흐르지만 서로 import하지는 않습니다. 대부분 한 파일이 테이블에 데이터를 쓰고 다른 파일이 같은 테이블에서 읽는 경우입니다. 이 선은 "여기서 쓴 잘못된 데이터를 어디서 읽게 되는가"에 답합니다. 코드의 SQL과 ORM 모델에서 추론하며, 실행 시점에 만들어지는 테이블 이름은 보이지 않고 Python만 지원합니다.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2046" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2048" />
         <source>兩種都有(紫色)</source>
         <translation>둘 다(보라색)</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2046" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2048" />
         <source>這兩個檔案既有功能關聯、也有資料流關聯:一個檔案呼叫另一個檔案的函式,而且這些函式在處理外部來的資料或讀寫資料表。兩種線疊在一起會分不出來,所以用另一種顏色。這種線通常是專案裡最重要的路徑:外部的資料就是沿著它進到資料庫的。</source>
         <translation>이 두 파일에는 기능 연결과 데이터 흐름 연결이 모두 있습니다: 한쪽이 다른 쪽의 함수를 호출하고, 그 함수가 외부 데이터를 처리하거나 테이블을 읽고 씁니다. 선이 겹치면 구분할 수 없으므로 다른 색을 사용합니다. 이런 선은 대개 프로젝트에서 가장 중요한 경로로, 외부 데이터가 이를 따라 데이터베이스로 들어갑니다.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2047" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2049" />
         <source>循環依賴(桃紅色)</source>
         <translation>순환 의존성(분홍색)</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2047" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2049" />
         <source>A 匯入 B,B 又(直接或繞一圈)匯入 A。這些檔案沒辦法分開測試、分開修改,改其中一個常常要一起改另一個,載入順序不對時也可能在啟動時出錯。</source>
         <translation>A가 B를 import하고 B가 A를 import합니다(직접 또는 순환으로). 이런 파일은 따로 테스트하거나 변경할 수 없으며, 하나를 바꾸면 다른 하나도 바꿔야 하는 경우가 많고, 로드 순서가 잘못되면 시작 시 오류가 날 수 있습니다.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2048" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2050" />
         <source>依賴到高風險的檔案(橘色)</source>
         <translation>고위험 파일에 의존(주황색)</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2048" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2050" />
         <source>線的另一端是有「嚴重」或「高」等級問題的檔案。依賴它的檔案會間接受到影響:例如那個檔案有 SQL 注入,呼叫它的每個地方都要確認傳進去的值。</source>
         <translation>선의 반대쪽 끝은 치명적 또는 높은 이슈가 있는 파일입니다. 이에 의존하는 파일은 간접적으로 영향을 받습니다. 예를 들어 그 파일에 SQL 인젝션이 있으면 모든 호출자가 전달하는 값을 확인해야 합니다.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2049" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2051" />
         <source>同一層的相鄰檔案(青色的細線)</source>
         <translation>같은 계층의 인접 파일(가는 청록색 선)</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2049" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2051" />
         <source>只是把球面上相鄰的節點連起來,讓人看得出這是一個球面、哪些檔案在同一層(被依賴的程度相近)。它不代表兩個檔案之間有任何關係。</source>
         <translation>구 위의 인접 노드를 이어서 구 모양과 같은 계층(비슷한 정도로 의존되는 파일)에 있는 파일을 보여 줄 뿐입니다. 두 파일이 관련 있다는 뜻은 아닙니다.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2050" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2052" />
         <source>一個節點是一個檔案。顏色:被越多檔案依賴越偏黃白,沒人依賴的偏藍。大小:行數越多越大。位置:越靠近球心,被越多檔案依賴。透明的球裡面的小點是這個檔案的函式與類別,橘色的小點是有問題的函式。</source>
         <translation>각 노드는 파일입니다. 색: 의존하는 파일이 많을수록 노란빛을 띤 흰색에 가깝고, 아무도 의존하지 않는 파일은 파란색에 가깝습니다. 크기: 줄이 많을수록 큽니다. 위치: 중심에 가까울수록 의존하는 파일이 많습니다. 투명한 공 안의 작은 점은 파일의 함수와 클래스이며, 주황색 점은 이슈가 있는 함수입니다.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2051" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2053" />
         <source>外環:低(灰白色,最裡面那一圈)</source>
         <translation>바깥 고리: 낮음(회백색, 가장 안쪽 고리)</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2051" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2053" />
         <source>這個檔案有「低」等級的問題:多半是寫法或維護性的問題,不會直接造成錯誤或漏洞。每一個等級是一圈,由內到外是低、中、高、嚴重;檔案有幾種等級的問題就有幾圈。</source>
         <translation>이 파일에는 심각도 낮음 이슈가 있습니다. 대부분 스타일이나 유지보수성 문제로, 직접 오류나 취약점을 일으키지는 않습니다. 심각도마다 고리 하나이며 안쪽부터 낮음, 중간, 높음, 치명 순입니다. 파일에는 이슈가 있는 심각도마다 고리가 하나씩 있습니다.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2052" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2054" />
         <source>外環:中(黃色,第二圈)</source>
         <translation>바깥 고리: 중간(노란색, 두 번째 고리)</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2052" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2054" />
         <source>這個檔案有「中」等級的問題:在特定情況下會出錯,或是容易出錯的寫法,例如沒有時區的時間、吞掉例外、除以長度前沒有檢查是不是空的。</source>
         <translation>이 파일에는 심각도 중간 이슈가 있습니다. 특정 상황에서 실패하거나 오류가 나기 쉬운 것으로, 시간대 없는 시간, 삼켜진 예외, 비어 있는지 확인하지 않고 길이로 나누기 등이 있습니다.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2053" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2055" />
         <source>外環:高(橘色,第三圈)</source>
         <translation>바깥 고리: 높음(주황색, 세 번째 고리)</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2053" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2055" />
         <source>這個檔案有「高」等級的問題:很可能造成錯誤或被利用,例如使用了未定義的名稱、外部輸入直接當成檔案路徑、索引會超出範圍。</source>
         <translation>이 파일에는 심각도 높음 이슈가 있습니다. 오류를 일으키거나 악용될 가능성이 높은 것으로, 정의되지 않은 이름 사용, 외부 입력을 파일 경로로 직접 사용, 범위를 벗어나는 인덱스 등이 있습니다.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2054" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2056" />
         <source>外環:嚴重(紅色,最外面那一圈)</source>
         <translation>바깥 고리: 치명(빨간색, 가장 바깥 고리)</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2054" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2056" />
         <source>這個檔案有「嚴重」等級的問題:可以直接被利用,或一執行就會失敗,例如 SQL 注入、把外部輸入當成指令或程式碼執行、語法錯誤。應該最先處理。</source>
         <translation>이 파일에는 치명적 이슈가 있습니다. 직접 악용할 수 있거나 실행하자마자 실패하는 것으로, SQL 인젝션, 외부 입력을 명령이나 코드로 실행, 구문 오류 등이 있습니다. 이것부터 처리하세요.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2055" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2057" />
         <source>這次檢測在這個檔案沒有發現問題。這不等於它沒有問題:只代表這次用的檢查都沒有報。可信度頁會列出這次的檢測方式查了什麼、沒查什麼。</source>
         <translation>이번 스캔에서 이 파일의 이슈를 찾지 못했습니다. 이슈가 없다는 뜻이 아니라, 이번에 사용한 검사 중 어느 것도 보고하지 않았다는 뜻입니다. 신뢰 페이지에 이 스캔 유형이 검사한 것과 검사하지 않은 것이 나와 있습니다.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2056" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2058" />
         <source>檢測還在進行。有外環的檔案是目前為止已經發現問題的;等級要等檢測結束才分得出來。</source>
         <translation>스캔이 아직 진행 중입니다. 바깥 고리가 있는 파일은 지금까지 이슈가 발견된 파일이며, 심각도는 스캔이 끝나야 알 수 있습니다.</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2137" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2139" />
         <source>關閉</source>
         <translation>닫기</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2156" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2158" />
         <source>只畫出行數最多的 %1 個檔案,另外 %2 個沒有畫出來</source>
         <translation>줄 수가 가장 많은 파일 %1개만 그렸습니다. %2개는 그리지 않았습니다</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2162" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2164" />
         <source>正在找出專案裡的檔案…</source>
         <translation>프로젝트의 파일을 찾는 중…</translation>
     </message>
     <message>
-        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2162" />
+        <location filename="../CodeReviewContent/NeuroGraph.qml" line="2164" />
         <source>沒有可以畫的檔案。</source>
         <translation>그릴 파일이 없습니다.</translation>
     </message>
@@ -11997,4 +11997,4 @@ Python만 지원하며, 문자열이나 프레임워크를 통한 호출은 보�
         <translation>취소</translation>
     </message>
 </context>
-<context><name>Backend</name><message><source>嚴重</source><translation>치명</translation></message><message><source>高</source><translation>높음</translation></message><message><source>中</source><translation>중간</translation></message><message><source>低</source><translation>낮음</translation></message><message><source>快速</source><translation>빠른</translation></message><message><source>實測</source><translation>런타임</translation></message><message><source>標準</source><translation>표준</translation></message><message><source>深度</source><translation>심층</translation></message><message><source>完整</source><translation>전체</translation></message><message><source>密碼與金鑰</source><translation>비밀번호 및 키</translation></message><message><source>電子郵件</source><translation>이메일 주소</translation></message><message><source>電話</source><translation>전화번호</translation></message><message><source>身分證字號</source><translation>주민등록번호</translation></message><message><source>卡號</source><translation>카드 번호</translation></message><message><source>複雜度分析</source><translation>복잡도 분석</translation></message><message><source>密碼外洩掃描</source><translation>비밀 정보 유출 스캔</translation></message><message><source>資料流污點分析</source><translation>데이터 흐름 오염 분석</translation></message><message><source>資料庫結構檢查</source><translation>데이터베이스 구조 검사</translation></message><message><source>pip-audit(套件漏洞)</source><translation>pip-audit(패키지 취약점)</translation></message><message><source>git 變更紀錄</source><translation>git 변경 기록</translation></message><message><source>專案自己的測試</source><translation>프로젝트 자체 테스트</translation></message><message><source>行為基準比對</source><translation>동작 기준선 비교</translation></message><message><source>邏輯檢查</source><translation>로직 검사</translation></message><message><source>結構檢查</source><translation>구조 검사</translation></message><message><source>套件宣告比對</source><translation>패키지 선언 검사</translation></message><message><source>探索檔案</source><translation>파일 탐색</translation></message><message><source>解析程式</source><translation>코드 파싱</translation></message><message><source>建立架構圖</source><translation>아키텍처 지도 작성</translation></message><message><source>規則引擎檢測</source><translation>규칙 엔진 검사</translation></message><message><source>資料流與資料庫分析</source><translation>데이터 흐름 및 데이터베이스 분석</translation></message><message><source>AI 審查</source><translation>AI 리뷰</translation></message><message><source>比較差異</source><translation>비교</translation></message><message><source>儲存結果</source><translation>결과 저장</translation></message><message><source>誤報</source><translation>오탐</translation></message><message><source>接受風險</source><translation>수용된 위험</translation></message><message><source>不值得修改</source><translation>수정할 가치 없음</translation></message><message><source>第幾次檢測</source><translation>스캔 번호</translation></message><message><source>模式</source><translation>모드</translation></message><message><source>檔案數</source><translation>파일</translation></message><message><source>問題數</source><translation>이슈</translation></message><message><source>健康分數</source><translation>건강 점수</translation></message><message><source>品質門檻</source><translation>품질 게이트</translation></message><message><source>門檻規則</source><translation>게이트 규칙</translation></message><message><source>自我檢查通過</source><translation>자가 점검 통과</translation></message><message><source>程式版本</source><translation>프로그램 버전</translation></message><message><source>送到</source><translation>전송 대상</translation></message><message><source>模型</source><translation>모델</translation></message><message><source>位元組</source><translation>바이트</translation></message><message><source>遮掉的資料</source><translation>마스킹된 데이터</translation></message><message><source>沒有送出的檔案</source><translation>전송하지 않은 파일</translation></message><message><source>問題代號</source><translation>이슈 ID</translation></message><message><source>標記</source><translation>표시</translation></message><message><source>理由</source><translation>이유</translation></message><message><source>規則</source><translation>규칙</translation></message><message><source>位置</source><translation>위치</translation></message><message><source>種類</source><translation>종류</translation></message><message><source>存到</source><translation>저장 위치</translation></message><message><source>案例數</source><translation>사례</translation></message><message><source>召回率</source><translation>재현율</translation></message><message><source>精確率</source><translation>정밀도</translation></message><message><source>變更</source><translation>변경</translation></message><message><source>筆數</source><translation>레코드</translation></message><message><source>名稱</source><translation>이름</translation></message><message><source>植入</source><translation>심은 버그</translation></message><message><source>抓到</source><translation>탐지됨</translation></message><message><source>有反應</source><translation>반응함</translation></message><message><source>沒抓到</source><translation>놓침</translation></message><message><source>資安</source><translation>보안</translation></message><message><source>程式錯誤</source><translation>버그</translation></message><message><source>邏輯錯誤</source><translation>로직 오류</translation></message><message><source>錯誤處理</source><translation>오류 처리</translation></message><message><source>資源管理</source><translation>리소스 관리</translation></message><message><source>並行</source><translation>동시성</translation></message><message><source>資料一致性</source><translation>데이터 일관성</translation></message><message><source>效能</source><translation>성능</translation></message><message><source>可維護性</source><translation>유지보수성</translation></message><message><source>架構</source><translation>아키텍처</translation></message><message><source>新增</source><translation>추가</translation></message><message><source>還沒處理</source><translation>미처리</translation></message><message><source>復發</source><translation>재발</translation></message><message><source>已標記誤報</source><translation>오탐으로 표시됨</translation></message><message><source>已接受風險</source><translation>위험 수용됨</translation></message><message><source>不值得修改,已結案</source><translation>수정할 가치 없음, 종료됨</translation></message><message><source>複雜度</source><translation>복잡도</translation></message><message><source>解析器</source><translation>파서</translation></message><message><source>行為比對</source><translation>동작 비교</translation></message><message><source>專案測試</source><translation>프로젝트 테스트</translation></message><message><source>資料流分析</source><translation>데이터 흐름 분석</translation></message><message><source>套件宣告</source><translation>패키지 선언</translation></message><message><source>結構推測</source><translation>구조 추론</translation></message><message><source>專案自訂規則</source><translation>프로젝트 사용자 정의 규칙</translation></message><message><source>匯入</source><translation>Import함</translation></message><message><source>待處理</source><translation>할 일</translation></message><message><source>修改中</source><translation>수정 중</translation></message><message><source>等重新檢測</source><translation>재스캔 대기</translation></message><message><source>已解決</source><translation>해결됨</translation></message><message><source>已修好</source><translation>수정됨</translation></message><message><source>畫面</source><translation>화면</translation></message><message><source>按鈕與選項</source><translation>버튼 및 옵션</translation></message><message><source>函式</source><translation>함수</translation></message><message><source>模組</source><translation>모듈</translation></message><message><source>資料表</source><translation>테이블</translation></message><message><source>資料來源與去向</source><translation>데이터 소스 및 목적지</translation></message><message><source>外部請求</source><translation>외부 요청</translation></message><message><source>使用者輸入</source><translation>사용자 입력</translation></message><message><source>指令列參數</source><translation>명령줄 인수</translation></message><message><source>環境變數</source><translation>환경 변수</translation></message><message><source>檔案</source><translation>파일</translation></message><message><source>資料庫</source><translation>데이터베이스</translation></message><message><source>執行指令</source><translation>명령 실행</translation></message><message><source>網路</source><translation>네트워크</translation></message><message><source>網頁輸出</source><translation>웹 출력</translation></message><message><source>回應</source><translation>응답</translation></message><message><source>HTTP 請求</source><translation>HTTP 요청</translation></message><message><source>命令列參數</source><translation>명령줄 인수</translation></message><message><source>讀取檔案</source><translation>파일 읽기</translation></message><message><source>資料庫(看不出哪張表)</source><translation>데이터베이스(테이블 알 수 없음)</translation></message><message><source>寫入檔案</source><translation>파일 쓰기</translation></message><message><source>回應與對外連線</source><translation>응답 및 외부 연결</translation></message><message><source>系統指令</source><translation>시스템 명령</translation></message><message><source>執行程式碼</source><translation>코드 실행</translation></message><message><source>反序列化</source><translation>역직렬화</translation></message><message><source>HTML 輸出</source><translation>HTML 출력</translation></message><message><source>日誌</source><translation>로그</translation></message><message><source>通過</source><translation>통과</translation></message><message><source>警告</source><translation>경고</translation></message><message><source>失敗</source><translation>실패</translation></message><message><source>這次新增了嚴重問題</source><translation>이번에 새 치명적 이슈 발생</translation></message><message><source>只要還有嚴重問題</source><translation>치명적 이슈가 하나라도 남아 있음</translation></message><message><source>這次新增了嚴重或高風險問題</source><translation>이번에 새 치명적 또는 고위험 이슈 발생</translation></message><message><source>單體:一個可以部署的單位</source><translation>모놀리스: 배포 가능한 단위 하나</translation></message><message><source>前後端分離:前端與後端是分開的單位</source><translation>프런트엔드와 백엔드가 분리된 단위</translation></message><message><source>多個服務:好幾個可以獨立部署的單位</source><translation>다중 서비스: 독립적으로 배포 가능한 여러 단위</translation></message><message><source>事件驅動:服務之間用訊息佇列溝通</source><translation>이벤트 기반: 서비스 간 메시지 큐로 통신</translation></message><message><source>函式庫或腳本:沒有找到可部署的單位</source><translation>라이브러리 또는 스크립트: 배포 가능한 단위를 찾지 못함</translation></message><message><source>已採用</source><translation>채택됨</translation></message><message><source>候選</source><translation>후보</translation></message><message><source>已停用</source><translation>비활성화됨</translation></message><message><source>沒有採用</source><translation>채택 안 됨</translation></message><message><source>規則檢查</source><translation>규칙 검사</translation></message><message><source>AI 檢測方法</source><translation>AI 탐지 방법</translation></message><message><source>AI 審查的規則</source><translation>AI 리뷰 규칙</translation></message><message><source>AI 看的問題類別</source><translation>AI가 보는 이슈 분류</translation></message><message><source>提過但沒有採用</source><translation>제안되었으나 채택 안 됨</translation></message><message><source>審查做法</source><translation>리뷰 관행</translation></message><message><source>派工</source><translation>배정</translation></message><message><source>代理回答</source><translation>에이전트 답변</translation></message><message><source>AI 答覆</source><translation>AI 회신</translation></message><message><source>確認結果</source><translation>검토 결과</translation></message><message><source>重新檢測</source><translation>재스캔</translation></message><message><source>延伸指示</source><translation>후속 지시</translation></message><message><source>確認要處理</source><translation>처리 확정</translation></message><message><source>擱置</source><translation>보류</translation></message><message><source>修改中(還沒回報)</source><translation>수정 중(아직 미보고)</translation></message><message><source>已回報(還沒套用)</source><translation>보고됨(아직 미적용)</translation></message><message><source>沒解決,需要延伸</source><translation>해결되지 않음, 후속 조치 필요</translation></message><message><source>這一輪解決</source><translation>이번 라운드에 해결</translation></message><message><source>之前已解決</source><translation>이전에 해결</translation></message><message><source>這一輪沒有派工</source><translation>이번 라운드에 배정 안 됨</translation></message><message><source>比較的邊界變了</source><translation>비교 경계가 바뀜</translation></message><message><source>條件反了</source><translation>조건이 뒤집힘</translation></message><message><source>計算變了</source><translation>계산이 바뀜</translation></message><message><source>例外不再往外丟</source><translation>예외를 더 이상 발생시키지 않음</translation></message><message><source>回傳的常數變了</source><translation>반환 상수가 바뀜</translation></message><message><source>狀況良好</source><translation>양호</translation></message><message><source>沒有還沒解決的嚴重或高風險問題;剩下的是零星的小問題,或完全沒有。</source><translation>미해결 치명적 또는 고위험 이슈가 없으며, 남은 것은 사소한 이슈 몇 개뿐이거나 전혀 없습니다.</translation></message><message><source>可以交付。維持現在的做法,每次修改後再檢測一次。</source><translation>출시할 수 있습니다. 현재 방식을 유지하고 변경할 때마다 다시 스캔하세요.</translation></message><message><source>大致良好</source><translation>대체로 양호</translation></message><message><source>沒有還沒解決的嚴重問題;有一些要排時間處理的問題。</source><translation>미해결 치명적 이슈는 없으며, 일정을 잡아 처리해야 할 이슈가 일부 있습니다.</translation></message><message><source>排進最近的工作處理,先處理高風險的。</source><translation>다가오는 작업 일정에 넣고 고위험 이슈부터 처리하세요.</translation></message><message><source>需要留意</source><translation>주의 필요</translation></message><message><source>有不少確定要處理的問題,或還有嚴重問題沒解決。</source><translation>처리해야 할 확정 이슈가 꽤 많거나, 치명적 이슈가 아직 해결되지 않았습니다.</translation></message><message><source>上線前先把嚴重與高風險的問題處理完。</source><translation>출시 전에 치명적 및 고위험 이슈를 처리하세요.</translation></message><message><source>風險偏高</source><translation>위험 상승</translation></message><message><source>問題多,或有三個以上的嚴重問題沒解決。</source><translation>이슈가 많거나, 미해결 치명적 이슈가 세 개 이상입니다.</translation></message><message><source>先停下新功能,集中處理問題。</source><translation>새 기능 개발을 멈추고 이슈 처리에 집중하세요.</translation></message><message><source>需要立刻處理</source><translation>즉시 조치</translation></message><message><source>問題的密度很高,程式的狀況不穩定。</source><translation>이슈 밀도가 매우 높아 코드가 불안정합니다.</translation></message><message><source>不建議上線;從嚴重的問題開始一個一個處理。</source><translation>출시를 권장하지 않습니다. 치명적 이슈부터 하나씩 처리하세요.</translation></message><message><source>已確認</source><translation>확정</translation></message><message><source>很可能</source><translation>가능성 높음</translation></message><message><source>需要人看</source><translation>사람의 확인 필요</translation></message><message><source>檢測紀錄</source><translation>스캔 기록</translation></message><message><source>每一次檢測的結果、問題、標記、稽核紀錄</source><translation>모든 스캔의 결과, 이슈, 표시, 감사 로그</translation></message><message><source>HTML 報告</source><translation>HTML 보고서</translation></message><message><source>每次檢測自動存一份;匯出的報表在你選的位置,不在這裡</source><translation>스캔마다 하나씩 저장. 내보낸 보고서는 여기가 아닌 선택한 위치에 있음</translation></message><message><source>檢測前後的快照</source><translation>스캔 전후 스냅샷</translation></message><message><source>確認原始碼沒有被修改用的雜湊</source><translation>소스 코드가 변경되지 않았음을 확인하는 데 쓰는 해시</translation></message><message><source>功能地圖</source><translation>기능 지도</translation></message><message><source>功能地圖的畫面截圖與結構</source><translation>기능 지도의 화면 스크린샷과 구조</translation></message><message><source>介面截圖</source><translation>UI 스크린샷</translation></message><message><source>實際執行專案介面時的截圖</source><translation>프로젝트 UI를 실행하는 동안 찍은 스크린샷</translation></message><message><source>快取</source><translation>캐시</translation></message><message><source>外部工具與 AI 回覆的暫存,可以重算</source><translation>외부 도구와 AI 회신의 임시 결과, 다시 계산 가능</translation></message><message><source>紀錄檔</source><translation>로그 파일</translation></message><message><source>異常紀錄、每次檢測的執行紀錄</source><translation>사고 기록과 각 스캔의 실행 로그</translation></message><message><source>必須修</source><translation>반드시 수정</translation></message><message><source>應該修</source><translation>수정 권장</translation></message><message><source>可以考慮</source><translation>선택 사항</translation></message><message><source>小地方</source><translation>사소함</translation></message><message><source>參考</source><translation>참고</translation></message><message><source>做得好</source><translation>좋음</translation></message><message><source>驗證與權限</source><translation>인증 및 권한</translation></message><message><source>加密與金鑰</source><translation>암호화 및 키</translation></message><message><source>對外連線或執行指令</source><translation>외부 연결 또는 명령</translation></message><message><source>金額</source><translation>금액</translation></message><message><source>高風險</source><translation>고위험</translation></message><message><source>中風險</source><translation>중위험</translation></message><message><source>低風險</source><translation>저위험</translation></message><message><source>快速檢測</source><translation>빠른 스캔</translation></message><message><source>實測檢測</source><translation>런타임 스캔</translation></message><message><source>標準檢測</source><translation>표준 스캔</translation></message><message><source>深度檢測</source><translation>심층 스캔</translation></message><message><source>完整檢測</source><translation>전체 스캔</translation></message><message><source>改過</source><translation>변경됨</translation></message><message><source>新加的</source><translation>신규</translation></message><message><source>上一次之後改過的</source><translation>지난번 이후 변경됨</translation></message><message><source>匯入了改過檔案的</source><translation>변경된 파일을 import함</translation></message><message><source>需要延伸</source><translation>후속 조치 필요</translation></message><message><source>已擱置</source><translation>보류</translation></message><message><source>僅供參考</source><translation>참고용</translation></message><message><source>還沒派工</source><translation>아직 배정 안 됨</translation></message><message><source>等代理回報</source><translation>에이전트 보고 대기</translation></message><message><source>等重新檢測(證據不足)</source><translation>재스캔 대기(근거 부족)</translation></message><message><source>等套用</source><translation>적용 대기</translation></message><message><source>已寫延伸指示,等匯出</source><translation>후속 지시 작성됨, 내보내기 대기</translation></message><message><source>所有來源</source><translation>모든 소스</translation></message><message><source>其他</source><translation>기타</translation></message><message><source>設定、加密的 AI 金鑰、量測結果等小檔案</source><translation>작은 파일: 설정, 암호화된 AI 키, 측정 결과</translation></message><message><source>每個專案保留完整紀錄的次數</source><translation>프로젝트별 전체 기록 보존</translation></message><message><source>HTML 報告保留天數</source><translation>HTML 보고서 보존 일수</translation></message><message><source>檢測執行紀錄檔保留天數</source><translation>스캔 실행 로그 보존 일수</translation></message><message><source>合併之前要處理</source><translation>병합 전에 수정</translation></message><message><source>這次或下次處理</source><translation>이번 또는 다음에 수정</translation></message><message><source>可以不改,作者決定</source><translation>선택 사항, 작성자가 결정</translation></message><message><source>值得保留的寫法</source><translation>유지할 가치가 있음</translation></message><message><source>好主意,不一定要做</source><translation>좋은 아이디어지만 필수는 아님</translation></message><message><source>這次不用處理,之後參考</source><translation>지금은 할 일 없음, 나중에 참고</translation></message><message><source>檔案改了自動檢測</source><translation>파일 변경 시 자동 스캔</translation></message><message><source>問答筆記</source><translation>질의응답 메모</translation></message><message><source>來源</source><translation>소스</translation></message><message><source>處理(接收資料的檔案)</source><translation>받는 파일</translation></message><message><source>處理(被呼叫的檔案)</source><translation>호출되는 파일</translation></message><message><source>出口</source><translation>출력</translation></message><message><source>外部來源</source><translation>외부 소스</translation></message><message><source>讀取資料表</source><translation>테이블 읽기</translation></message><message><source>寫入資料表</source><translation>테이블 쓰기</translation></message><message><source>呼叫</source><translation>호출</translation></message><message><source>檢測範圍內的檔案都沒有改過;但有不在檢測範圍的檔案改了,見左邊的說明。</source><translation>검사 범위 안의 파일은 바뀌지 않았지만 범위 밖의 파일이 바뀌었습니다. 왼쪽 설명을 보세요.</translation></message><message><source>和上一次檢測比,沒有任何檔案改過,所以不會有新的問題。</source><translation>지난 검사 이후 바뀐 파일이 없으므로 새 문제는 없습니다.</translation></message><message><source>和上一版比,只有檔案被刪除,沒有新的問題。</source><translation>이전 버전 이후 파일이 삭제되기만 했고 새 문제는 없습니다.</translation></message><message><source>這些檔案改過,但沒有出現新的問題。左邊寫了改過的行裡有幾行被實際執行過;沒有被執行到的行,邏輯錯誤(條件寫反、少算一筆)仍然可能藏在裡面。</source><translation>이 파일들은 바뀌었지만 새 문제는 나오지 않았습니다. 왼쪽에 바뀐 줄 중 실제로 실행된 줄 수가 있습니다. 실행되지 않은 줄에는 논리 오류(조건 반전, 하나 빠뜨리기)가 숨어 있을 수 있습니다.</translation></message></context></TS>
+<context><name>Backend</name><message><source>嚴重</source><translation>치명</translation></message><message><source>高</source><translation>높음</translation></message><message><source>中</source><translation>중간</translation></message><message><source>低</source><translation>낮음</translation></message><message><source>快速</source><translation>빠른</translation></message><message><source>實測</source><translation>런타임</translation></message><message><source>標準</source><translation>표준</translation></message><message><source>深度</source><translation>심층</translation></message><message><source>完整</source><translation>전체</translation></message><message><source>密碼與金鑰</source><translation>비밀번호 및 키</translation></message><message><source>電子郵件</source><translation>이메일 주소</translation></message><message><source>電話</source><translation>전화번호</translation></message><message><source>身分證字號</source><translation>주민등록번호</translation></message><message><source>卡號</source><translation>카드 번호</translation></message><message><source>複雜度分析</source><translation>복잡도 분석</translation></message><message><source>密碼外洩掃描</source><translation>비밀 정보 유출 스캔</translation></message><message><source>資料流污點分析</source><translation>데이터 흐름 오염 분석</translation></message><message><source>資料庫結構檢查</source><translation>데이터베이스 구조 검사</translation></message><message><source>pip-audit(套件漏洞)</source><translation>pip-audit(패키지 취약점)</translation></message><message><source>git 變更紀錄</source><translation>git 변경 기록</translation></message><message><source>專案自己的測試</source><translation>프로젝트 자체 테스트</translation></message><message><source>行為基準比對</source><translation>동작 기준선 비교</translation></message><message><source>邏輯檢查</source><translation>로직 검사</translation></message><message><source>結構檢查</source><translation>구조 검사</translation></message><message><source>套件宣告比對</source><translation>패키지 선언 검사</translation></message><message><source>探索檔案</source><translation>파일 탐색</translation></message><message><source>解析程式</source><translation>코드 파싱</translation></message><message><source>建立架構圖</source><translation>아키텍처 지도 작성</translation></message><message><source>規則引擎檢測</source><translation>규칙 엔진 검사</translation></message><message><source>資料流與資料庫分析</source><translation>데이터 흐름 및 데이터베이스 분석</translation></message><message><source>AI 審查</source><translation>AI 리뷰</translation></message><message><source>比較差異</source><translation>비교</translation></message><message><source>儲存結果</source><translation>결과 저장</translation></message><message><source>誤報</source><translation>오탐</translation></message><message><source>接受風險</source><translation>수용된 위험</translation></message><message><source>不值得修改</source><translation>수정할 가치 없음</translation></message><message><source>第幾次檢測</source><translation>스캔 번호</translation></message><message><source>模式</source><translation>모드</translation></message><message><source>檔案數</source><translation>파일</translation></message><message><source>問題數</source><translation>이슈</translation></message><message><source>健康分數</source><translation>건강 점수</translation></message><message><source>品質門檻</source><translation>품질 게이트</translation></message><message><source>門檻規則</source><translation>게이트 규칙</translation></message><message><source>自我檢查通過</source><translation>자가 점검 통과</translation></message><message><source>程式版本</source><translation>프로그램 버전</translation></message><message><source>送到</source><translation>전송 대상</translation></message><message><source>模型</source><translation>모델</translation></message><message><source>位元組</source><translation>바이트</translation></message><message><source>遮掉的資料</source><translation>마스킹된 데이터</translation></message><message><source>沒有送出的檔案</source><translation>전송하지 않은 파일</translation></message><message><source>問題代號</source><translation>이슈 ID</translation></message><message><source>標記</source><translation>표시</translation></message><message><source>理由</source><translation>이유</translation></message><message><source>規則</source><translation>규칙</translation></message><message><source>位置</source><translation>위치</translation></message><message><source>種類</source><translation>종류</translation></message><message><source>存到</source><translation>저장 위치</translation></message><message><source>案例數</source><translation>사례</translation></message><message><source>召回率</source><translation>재현율</translation></message><message><source>精確率</source><translation>정밀도</translation></message><message><source>變更</source><translation>변경</translation></message><message><source>筆數</source><translation>레코드</translation></message><message><source>名稱</source><translation>이름</translation></message><message><source>植入</source><translation>심은 버그</translation></message><message><source>抓到</source><translation>탐지됨</translation></message><message><source>有反應</source><translation>반응함</translation></message><message><source>沒抓到</source><translation>놓침</translation></message><message><source>資安</source><translation>보안</translation></message><message><source>程式錯誤</source><translation>버그</translation></message><message><source>邏輯錯誤</source><translation>로직 오류</translation></message><message><source>錯誤處理</source><translation>오류 처리</translation></message><message><source>資源管理</source><translation>리소스 관리</translation></message><message><source>並行</source><translation>동시성</translation></message><message><source>資料一致性</source><translation>데이터 일관성</translation></message><message><source>效能</source><translation>성능</translation></message><message><source>可維護性</source><translation>유지보수성</translation></message><message><source>架構</source><translation>아키텍처</translation></message><message><source>新增</source><translation>추가</translation></message><message><source>還沒處理</source><translation>미처리</translation></message><message><source>復發</source><translation>재발</translation></message><message><source>已標記誤報</source><translation>오탐으로 표시됨</translation></message><message><source>已接受風險</source><translation>위험 수용됨</translation></message><message><source>不值得修改,已結案</source><translation>수정할 가치 없음, 종료됨</translation></message><message><source>複雜度</source><translation>복잡도</translation></message><message><source>解析器</source><translation>파서</translation></message><message><source>行為比對</source><translation>동작 비교</translation></message><message><source>專案測試</source><translation>프로젝트 테스트</translation></message><message><source>資料流分析</source><translation>데이터 흐름 분석</translation></message><message><source>套件宣告</source><translation>패키지 선언</translation></message><message><source>結構推測</source><translation>구조 추론</translation></message><message><source>專案自訂規則</source><translation>프로젝트 사용자 정의 규칙</translation></message><message><source>匯入</source><translation>Import함</translation></message><message><source>待處理</source><translation>할 일</translation></message><message><source>修改中</source><translation>수정 중</translation></message><message><source>等重新檢測</source><translation>재스캔 대기</translation></message><message><source>已解決</source><translation>해결됨</translation></message><message><source>已修好</source><translation>수정됨</translation></message><message><source>畫面</source><translation>화면</translation></message><message><source>按鈕與選項</source><translation>버튼 및 옵션</translation></message><message><source>函式</source><translation>함수</translation></message><message><source>模組</source><translation>모듈</translation></message><message><source>資料表</source><translation>테이블</translation></message><message><source>資料來源與去向</source><translation>데이터 소스 및 목적지</translation></message><message><source>外部請求</source><translation>외부 요청</translation></message><message><source>使用者輸入</source><translation>사용자 입력</translation></message><message><source>指令列參數</source><translation>명령줄 인수</translation></message><message><source>環境變數</source><translation>환경 변수</translation></message><message><source>檔案</source><translation>파일</translation></message><message><source>資料庫</source><translation>데이터베이스</translation></message><message><source>執行指令</source><translation>명령 실행</translation></message><message><source>網路</source><translation>네트워크</translation></message><message><source>網頁輸出</source><translation>웹 출력</translation></message><message><source>回應</source><translation>응답</translation></message><message><source>HTTP 請求</source><translation>HTTP 요청</translation></message><message><source>命令列參數</source><translation>명령줄 인수</translation></message><message><source>讀取檔案</source><translation>파일 읽기</translation></message><message><source>資料庫(看不出哪張表)</source><translation>데이터베이스(테이블 알 수 없음)</translation></message><message><source>寫入檔案</source><translation>파일 쓰기</translation></message><message><source>回應與對外連線</source><translation>응답 및 외부 연결</translation></message><message><source>系統指令</source><translation>시스템 명령</translation></message><message><source>執行程式碼</source><translation>코드 실행</translation></message><message><source>反序列化</source><translation>역직렬화</translation></message><message><source>HTML 輸出</source><translation>HTML 출력</translation></message><message><source>日誌</source><translation>로그</translation></message><message><source>通過</source><translation>통과</translation></message><message><source>警告</source><translation>경고</translation></message><message><source>失敗</source><translation>실패</translation></message><message><source>這次新增了嚴重問題</source><translation>이번에 새 치명적 이슈 발생</translation></message><message><source>只要還有嚴重問題</source><translation>치명적 이슈가 하나라도 남아 있음</translation></message><message><source>這次新增了嚴重或高風險問題</source><translation>이번에 새 치명적 또는 고위험 이슈 발생</translation></message><message><source>單體:一個可以部署的單位</source><translation>모놀리스: 배포 가능한 단위 하나</translation></message><message><source>前後端分離:前端與後端是分開的單位</source><translation>프런트엔드와 백엔드가 분리된 단위</translation></message><message><source>多個服務:好幾個可以獨立部署的單位</source><translation>다중 서비스: 독립적으로 배포 가능한 여러 단위</translation></message><message><source>事件驅動:服務之間用訊息佇列溝通</source><translation>이벤트 기반: 서비스 간 메시지 큐로 통신</translation></message><message><source>函式庫或腳本:沒有找到可部署的單位</source><translation>라이브러리 또는 스크립트: 배포 가능한 단위를 찾지 못함</translation></message><message><source>已採用</source><translation>채택됨</translation></message><message><source>候選</source><translation>후보</translation></message><message><source>已停用</source><translation>비활성화됨</translation></message><message><source>沒有採用</source><translation>채택 안 됨</translation></message><message><source>規則檢查</source><translation>규칙 검사</translation></message><message><source>AI 檢測方法</source><translation>AI 탐지 방법</translation></message><message><source>AI 審查的規則</source><translation>AI 리뷰 규칙</translation></message><message><source>AI 看的問題類別</source><translation>AI가 보는 이슈 분류</translation></message><message><source>提過但沒有採用</source><translation>제안되었으나 채택 안 됨</translation></message><message><source>審查做法</source><translation>리뷰 관행</translation></message><message><source>派工</source><translation>배정</translation></message><message><source>代理回答</source><translation>에이전트 답변</translation></message><message><source>AI 答覆</source><translation>AI 회신</translation></message><message><source>確認結果</source><translation>검토 결과</translation></message><message><source>重新檢測</source><translation>재스캔</translation></message><message><source>延伸指示</source><translation>후속 지시</translation></message><message><source>確認要處理</source><translation>처리 확정</translation></message><message><source>擱置</source><translation>보류</translation></message><message><source>修改中(還沒回報)</source><translation>수정 중(아직 미보고)</translation></message><message><source>已回報(還沒套用)</source><translation>보고됨(아직 미적용)</translation></message><message><source>沒解決,需要延伸</source><translation>해결되지 않음, 후속 조치 필요</translation></message><message><source>這一輪解決</source><translation>이번 라운드에 해결</translation></message><message><source>之前已解決</source><translation>이전에 해결</translation></message><message><source>這一輪沒有派工</source><translation>이번 라운드에 배정 안 됨</translation></message><message><source>比較的邊界變了</source><translation>비교 경계가 바뀜</translation></message><message><source>條件反了</source><translation>조건이 뒤집힘</translation></message><message><source>計算變了</source><translation>계산이 바뀜</translation></message><message><source>例外不再往外丟</source><translation>예외를 더 이상 발생시키지 않음</translation></message><message><source>回傳的常數變了</source><translation>반환 상수가 바뀜</translation></message><message><source>狀況良好</source><translation>양호</translation></message><message><source>沒有還沒解決的嚴重或高風險問題;剩下的是零星的小問題,或完全沒有。</source><translation>미해결 치명적 또는 고위험 이슈가 없으며, 남은 것은 사소한 이슈 몇 개뿐이거나 전혀 없습니다.</translation></message><message><source>可以交付。維持現在的做法,每次修改後再檢測一次。</source><translation>출시할 수 있습니다. 현재 방식을 유지하고 변경할 때마다 다시 스캔하세요.</translation></message><message><source>大致良好</source><translation>대체로 양호</translation></message><message><source>沒有還沒解決的嚴重問題;有一些要排時間處理的問題。</source><translation>미해결 치명적 이슈는 없으며, 일정을 잡아 처리해야 할 이슈가 일부 있습니다.</translation></message><message><source>排進最近的工作處理,先處理高風險的。</source><translation>다가오는 작업 일정에 넣고 고위험 이슈부터 처리하세요.</translation></message><message><source>需要留意</source><translation>주의 필요</translation></message><message><source>有不少確定要處理的問題,或還有嚴重問題沒解決。</source><translation>처리해야 할 확정 이슈가 꽤 많거나, 치명적 이슈가 아직 해결되지 않았습니다.</translation></message><message><source>上線前先把嚴重與高風險的問題處理完。</source><translation>출시 전에 치명적 및 고위험 이슈를 처리하세요.</translation></message><message><source>風險偏高</source><translation>위험 상승</translation></message><message><source>問題多,或有三個以上的嚴重問題沒解決。</source><translation>이슈가 많거나, 미해결 치명적 이슈가 세 개 이상입니다.</translation></message><message><source>先停下新功能,集中處理問題。</source><translation>새 기능 개발을 멈추고 이슈 처리에 집중하세요.</translation></message><message><source>需要立刻處理</source><translation>즉시 조치</translation></message><message><source>問題的密度很高,程式的狀況不穩定。</source><translation>이슈 밀도가 매우 높아 코드가 불안정합니다.</translation></message><message><source>不建議上線;從嚴重的問題開始一個一個處理。</source><translation>출시를 권장하지 않습니다. 치명적 이슈부터 하나씩 처리하세요.</translation></message><message><source>已確認</source><translation>확정</translation></message><message><source>很可能</source><translation>가능성 높음</translation></message><message><source>需要人看</source><translation>사람의 확인 필요</translation></message><message><source>檢測紀錄</source><translation>스캔 기록</translation></message><message><source>每一次檢測的結果、問題、標記、稽核紀錄</source><translation>모든 스캔의 결과, 이슈, 표시, 감사 로그</translation></message><message><source>HTML 報告</source><translation>HTML 보고서</translation></message><message><source>每次檢測自動存一份;匯出的報表在你選的位置,不在這裡</source><translation>스캔마다 하나씩 저장. 내보낸 보고서는 여기가 아닌 선택한 위치에 있음</translation></message><message><source>檢測前後的快照</source><translation>스캔 전후 스냅샷</translation></message><message><source>確認原始碼沒有被修改用的雜湊</source><translation>소스 코드가 변경되지 않았음을 확인하는 데 쓰는 해시</translation></message><message><source>功能地圖</source><translation>기능 지도</translation></message><message><source>功能地圖的畫面截圖與結構</source><translation>기능 지도의 화면 스크린샷과 구조</translation></message><message><source>介面截圖</source><translation>UI 스크린샷</translation></message><message><source>實際執行專案介面時的截圖</source><translation>프로젝트 UI를 실행하는 동안 찍은 스크린샷</translation></message><message><source>快取</source><translation>캐시</translation></message><message><source>外部工具與 AI 回覆的暫存,可以重算</source><translation>외부 도구와 AI 회신의 임시 결과, 다시 계산 가능</translation></message><message><source>紀錄檔</source><translation>로그 파일</translation></message><message><source>異常紀錄、每次檢測的執行紀錄</source><translation>사고 기록과 각 스캔의 실행 로그</translation></message><message><source>必須修</source><translation>반드시 수정</translation></message><message><source>應該修</source><translation>수정 권장</translation></message><message><source>可以考慮</source><translation>선택 사항</translation></message><message><source>小地方</source><translation>사소함</translation></message><message><source>參考</source><translation>참고</translation></message><message><source>做得好</source><translation>좋음</translation></message><message><source>驗證與權限</source><translation>인증 및 권한</translation></message><message><source>加密與金鑰</source><translation>암호화 및 키</translation></message><message><source>對外連線或執行指令</source><translation>외부 연결 또는 명령</translation></message><message><source>金額</source><translation>금액</translation></message><message><source>高風險</source><translation>고위험</translation></message><message><source>中風險</source><translation>중위험</translation></message><message><source>低風險</source><translation>저위험</translation></message><message><source>快速檢測</source><translation>빠른 스캔</translation></message><message><source>實測檢測</source><translation>런타임 스캔</translation></message><message><source>標準檢測</source><translation>표준 스캔</translation></message><message><source>深度檢測</source><translation>심층 스캔</translation></message><message><source>完整檢測</source><translation>전체 스캔</translation></message><message><source>改過</source><translation>변경됨</translation></message><message><source>新加的</source><translation>신규</translation></message><message><source>上一次之後改過的</source><translation>지난번 이후 변경됨</translation></message><message><source>匯入了改過檔案的</source><translation>변경된 파일을 import함</translation></message><message><source>需要延伸</source><translation>후속 조치 필요</translation></message><message><source>已擱置</source><translation>보류</translation></message><message><source>僅供參考</source><translation>참고용</translation></message><message><source>還沒派工</source><translation>아직 배정 안 됨</translation></message><message><source>等代理回報</source><translation>에이전트 보고 대기</translation></message><message><source>等重新檢測(證據不足)</source><translation>재스캔 대기(근거 부족)</translation></message><message><source>等套用</source><translation>적용 대기</translation></message><message><source>已寫延伸指示,等匯出</source><translation>후속 지시 작성됨, 내보내기 대기</translation></message><message><source>所有來源</source><translation>모든 소스</translation></message><message><source>其他</source><translation>기타</translation></message><message><source>設定、加密的 AI 金鑰、量測結果等小檔案</source><translation>작은 파일: 설정, 암호화된 AI 키, 측정 결과</translation></message><message><source>每個專案保留完整紀錄的次數</source><translation>프로젝트별 전체 기록 보존</translation></message><message><source>HTML 報告保留天數</source><translation>HTML 보고서 보존 일수</translation></message><message><source>檢測執行紀錄檔保留天數</source><translation>스캔 실행 로그 보존 일수</translation></message><message><source>合併之前要處理</source><translation>병합 전에 수정</translation></message><message><source>這次或下次處理</source><translation>이번 또는 다음에 수정</translation></message><message><source>可以不改,作者決定</source><translation>선택 사항, 작성자가 결정</translation></message><message><source>值得保留的寫法</source><translation>유지할 가치가 있음</translation></message><message><source>好主意,不一定要做</source><translation>좋은 아이디어지만 필수는 아님</translation></message><message><source>這次不用處理,之後參考</source><translation>지금은 할 일 없음, 나중에 참고</translation></message><message><source>檔案改了自動檢測</source><translation>파일 변경 시 자동 스캔</translation></message><message><source>問答筆記</source><translation>질의응답 메모</translation></message><message><source>來源</source><translation>소스</translation></message><message><source>處理(接收資料的檔案)</source><translation>받는 파일</translation></message><message><source>處理(被呼叫的檔案)</source><translation>호출되는 파일</translation></message><message><source>出口</source><translation>출력</translation></message><message><source>外部來源</source><translation>외부 소스</translation></message><message><source>讀取資料表</source><translation>테이블 읽기</translation></message><message><source>寫入資料表</source><translation>테이블 쓰기</translation></message><message><source>呼叫</source><translation>호출</translation></message><message><source>檢測範圍內的檔案都沒有改過;但有不在檢測範圍的檔案改了,見左邊的說明。</source><translation>검사 범위 안의 파일은 바뀌지 않았지만 범위 밖의 파일이 바뀌었습니다. 왼쪽 설명을 보세요.</translation></message><message><source>和上一次檢測比,沒有任何檔案改過,所以不會有新的問題。</source><translation>지난 검사 이후 바뀐 파일이 없으므로 새 문제는 없습니다.</translation></message><message><source>和上一版比,只有檔案被刪除,沒有新的問題。</source><translation>이전 버전 이후 파일이 삭제되기만 했고 새 문제는 없습니다.</translation></message><message><source>這些檔案改過,但沒有出現新的問題。左邊寫了改過的行裡有幾行被實際執行過;沒有被執行到的行,邏輯錯誤(條件寫反、少算一筆)仍然可能藏在裡面。</source><translation>이 파일들은 바뀌었지만 새 문제는 나오지 않았습니다. 왼쪽에 바뀐 줄 중 실제로 실행된 줄 수가 있습니다. 실행되지 않은 줄에는 논리 오류(조건 반전, 하나 빠뜨리기)가 숨어 있을 수 있습니다.</translation></message><message><source>沒有問題</source><translation>이슈 없음</translation></message></context></TS>

@@ -11,17 +11,17 @@ jobs:
   scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0            # hotspot analysis needs the full git history
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install Argus
         # Pin a release tag for repeatable results, e.g. ...argus-code-review.git@v0.2.0
         run: pip install "codereview @ git+https://github.com/MattChung1110/argus-code-review.git"
       - name: Restore the previous scan (to compare what changed)
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/codereview
           key: codereview-${{ github.base_ref }}-${{ github.run_id }}
@@ -37,7 +37,7 @@ jobs:
           --json "${{ runner.temp }}/report/result.json"
       - name: Upload the report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: code-review-report
           path: ${{ runner.temp }}/report

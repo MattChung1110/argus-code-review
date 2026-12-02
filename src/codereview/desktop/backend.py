@@ -5768,8 +5768,10 @@ class Backend(QObject):
                   "summary": "", "returned": "", "error": "", "trace": "", "ops": [], "asked": "", "stdout": "",
                   "seconds": 0.0}
                  for case in trial_cases.generate_cases(function, flow, issues)]
+        from codereview.desktop.sentences import finding_title
+
         return {**function, "title": flowlabels.title_of(function["symbol"]),
-                "issues": [{"title": d["title"], "severity": d["severity"], "line": d["line_start"],
+                "issues": [{"title": finding_title(d["title"], self._lang()), "severity": d["severity"], "line": d["line_start"],
                             "severityLabel": SEVERITY_LABELS.get(d["severity"], d["severity"])} for d in issues],
                 "cases": cases}
 
@@ -6191,7 +6193,10 @@ class Backend(QObject):
         order = {"critical": 0, "high": 1, "medium": 2, "low": 3}
         rows = [d for d in self._rows if d["file_path"] == path and d["verified"] and not d["mark"]]
         rows.sort(key=lambda d: (order[d["severity"]], d["line_start"]))
-        return [{"fingerprint": d["fingerprint"], "title": d["title"], "severity": d["severity"],
+        from codereview.desktop.sentences import finding_title
+
+        language = self._lang()            # 標題換成介面語言(和問題清單一樣;以前網狀圖的卡片顯示中文原句)
+        return [{"fingerprint": d["fingerprint"], "title": finding_title(d["title"], language), "severity": d["severity"],
                  "severityLabel": SEVERITY_LABELS.get(d["severity"], d["severity"]), "line": d["line_start"]}
                 for d in rows]
 

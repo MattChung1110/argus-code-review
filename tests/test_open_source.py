@@ -260,7 +260,8 @@ def test_readme_gallery_shows_every_3d_and_2d_view():
     for name in shown:
         path = ROOT / "docs" / "showcase" / name
         assert path.is_file(), name
-        assert path.stat().st_size < (5_000_000 if name.endswith(".gif") else 1_000_000), name
+        limit = 25_000_000 if name.endswith(".mp4") else 5_000_000 if name.endswith(".gif") else 1_000_000
+        assert path.stat().st_size < limit, name
     files = public_files()
     assert "docs/showcase/network-3d.jpg" in files and "tools/make_showcase.py" in files
     assert "docs/showcase/network-3d-zh.jpg" in (ROOT / "README.zh-TW.md").read_text(encoding="utf-8")

@@ -250,5 +250,6 @@
  "檢測範圍內的檔案都沒有改過;但有不在檢測範圍的檔案改了,見左邊的說明。": "Nenhum arquivo do escopo mudou, mas alguns fora dele sim; veja a nota à esquerda.",
  "和上一次檢測比,沒有任何檔案改過,所以不會有新的問題。": "Nenhum arquivo mudou desde a análise anterior, então não pode haver problemas novos.",
  "和上一版比,只有檔案被刪除,沒有新的問題。": "Desde a versão anterior apenas arquivos foram excluídos; nenhum problema novo.",
- "這些檔案改過,但沒有出現新的問題。左邊寫了改過的行裡有幾行被實際執行過;沒有被執行到的行,邏輯錯誤(條件寫反、少算一筆)仍然可能藏在裡面。": "Esses arquivos mudaram, mas não surgiram problemas novos. À esquerda está quantas linhas alteradas de fato rodaram; erros de lógica (condição invertida, erro por um) ainda podem estar nas linhas que não rodaram."
+ "這些檔案改過,但沒有出現新的問題。左邊寫了改過的行裡有幾行被實際執行過;沒有被執行到的行,邏輯錯誤(條件寫反、少算一筆)仍然可能藏在裡面。": "Esses arquivos mudaram, mas não surgiram problemas novos. À esquerda está quantas linhas alteradas de fato rodaram; erros de lógica (condição invertida, erro por um) ainda podem estar nas linhas que não rodaram.",
+ "沒有問題": "Sem problemas"
 }

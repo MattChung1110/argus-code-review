@@ -1,16 +1,16 @@
-## Argus 0.2.0: first public release
+## Argus 0.2.1
 
 ### Download / 下載
 
 <!-- downloads:start -->
 | Your computer | Download (click to download) |
 | --- | --- |
-| Windows 10 (1809 or later) or 11, Intel or AMD | [Argus-0.2.0-windows-x64-Setup.exe](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-windows-x64-Setup.exe) (installer)<br>[Argus-0.2.0-windows-x64-portable.zip](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-windows-x64-portable.zip) (portable) |
-| Windows 11 on ARM (Snapdragon, Surface Pro X, Surface Pro 11) | [Argus-0.2.0-windows-arm64-Setup.exe](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-windows-arm64-Setup.exe) (installer)<br>[Argus-0.2.0-windows-arm64-portable.zip](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-windows-arm64-portable.zip) (portable) |
-| Mac with Apple silicon (M1 and later) | [Argus-0.2.0-macos-arm64.dmg](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-macos-arm64.dmg) (disk image) |
-| Mac with an Intel processor | [Argus-0.2.0-macos-x64.dmg](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-macos-x64.dmg) (disk image) |
-| Linux x64 (Ubuntu 22.04+, Debian 12+, Fedora 36+) | [Argus-0.2.0-linux-x64.AppImage](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-linux-x64.AppImage) (AppImage)<br>[Argus-0.2.0-linux-x64.deb](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-linux-x64.deb) (Debian/Ubuntu package)<br>[Argus-0.2.0-linux-x64.tar.gz](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-linux-x64.tar.gz) (archive) |
-| Linux ARM64 (Ubuntu 24.04+, Raspberry Pi 5 with a 64-bit OS) | [Argus-0.2.0-linux-arm64.AppImage](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-linux-arm64.AppImage) (AppImage)<br>[Argus-0.2.0-linux-arm64.deb](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-linux-arm64.deb) (Debian/Ubuntu package)<br>[Argus-0.2.0-linux-arm64.tar.gz](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-linux-arm64.tar.gz) (archive) |
+| Windows 10 (1809 or later) or 11, Intel or AMD | [Argus-0.2.1-windows-x64-Setup.exe](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-windows-x64-Setup.exe) (installer)<br>[Argus-0.2.1-windows-x64-portable.zip](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-windows-x64-portable.zip) (portable) |
+| Windows 11 on ARM (Snapdragon, Surface Pro X, Surface Pro 11) | [Argus-0.2.1-windows-arm64-Setup.exe](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-windows-arm64-Setup.exe) (installer)<br>[Argus-0.2.1-windows-arm64-portable.zip](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-windows-arm64-portable.zip) (portable) |
+| Mac with Apple silicon (M1 and later) | [Argus-0.2.1-macos-arm64.dmg](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-macos-arm64.dmg) (disk image) |
+| Mac with an Intel processor | [Argus-0.2.1-macos-x64.dmg](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-macos-x64.dmg) (disk image) |
+| Linux x64 (Ubuntu 22.04+, Debian 12+, Fedora 36+) | [Argus-0.2.1-linux-x64.AppImage](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-linux-x64.AppImage) (AppImage)<br>[Argus-0.2.1-linux-x64.deb](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-linux-x64.deb) (Debian/Ubuntu package)<br>[Argus-0.2.1-linux-x64.tar.gz](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-linux-x64.tar.gz) (archive) |
+| Linux ARM64 (Ubuntu 24.04+, Raspberry Pi 5 with a 64-bit OS) | [Argus-0.2.1-linux-arm64.AppImage](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-linux-arm64.AppImage) (AppImage)<br>[Argus-0.2.1-linux-arm64.deb](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-linux-arm64.deb) (Debian/Ubuntu package)<br>[Argus-0.2.1-linux-arm64.tar.gz](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-linux-arm64.tar.gz) (archive) |
 
 **Which one is my computer?**
 - **Windows:** Settings → System → About → *System type*. "x64-based processor" means x64; "ARM-based processor" means ARM64.
@@ -20,18 +20,18 @@
   - `aarch64` means ARM64.
 - 32-bit systems are not supported: Qt 6, which Argus is built on, has no 32-bit version.
 
-All files: [release page](https://github.com/MattChung1110/argus-code-review/releases/tag/v0.2.0). Newer versions: [latest release](https://github.com/MattChung1110/argus-code-review/releases/latest).
+All files: [release page](https://github.com/MattChung1110/argus-code-review/releases/tag/v0.2.1). Newer versions: [latest release](https://github.com/MattChung1110/argus-code-review/releases/latest).
 <!-- downloads:end -->
 
 <!-- downloads:start -->
 | 你的電腦 | 下載(點檔名直接下載) |
 | --- | --- |
-| Windows 10(1809 以上)或 11,Intel 或 AMD | [Argus-0.2.0-windows-x64-Setup.exe](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-windows-x64-Setup.exe)(安裝程式)<br>[Argus-0.2.0-windows-x64-portable.zip](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-windows-x64-portable.zip)(免安裝版) |
-| ARM 的 Windows 11(Snapdragon、Surface Pro X、Surface Pro 11) | [Argus-0.2.0-windows-arm64-Setup.exe](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-windows-arm64-Setup.exe)(安裝程式)<br>[Argus-0.2.0-windows-arm64-portable.zip](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-windows-arm64-portable.zip)(免安裝版) |
-| Apple 晶片的 Mac(M1 以後) | [Argus-0.2.0-macos-arm64.dmg](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-macos-arm64.dmg)(磁碟映像檔) |
-| Intel 處理器的 Mac | [Argus-0.2.0-macos-x64.dmg](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-macos-x64.dmg)(磁碟映像檔) |
-| Linux x64(Ubuntu 22.04 以上、Debian 12 以上、Fedora 36 以上) | [Argus-0.2.0-linux-x64.AppImage](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-linux-x64.AppImage)(AppImage)<br>[Argus-0.2.0-linux-x64.deb](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-linux-x64.deb)(Debian/Ubuntu 套件)<br>[Argus-0.2.0-linux-x64.tar.gz](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-linux-x64.tar.gz)(壓縮檔) |
-| Linux ARM64(Ubuntu 24.04 以上、裝 64 位元系統的 Raspberry Pi 5) | [Argus-0.2.0-linux-arm64.AppImage](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-linux-arm64.AppImage)(AppImage)<br>[Argus-0.2.0-linux-arm64.deb](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-linux-arm64.deb)(Debian/Ubuntu 套件)<br>[Argus-0.2.0-linux-arm64.tar.gz](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.0/Argus-0.2.0-linux-arm64.tar.gz)(壓縮檔) |
+| Windows 10(1809 以上)或 11,Intel 或 AMD | [Argus-0.2.1-windows-x64-Setup.exe](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-windows-x64-Setup.exe)(安裝程式)<br>[Argus-0.2.1-windows-x64-portable.zip](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-windows-x64-portable.zip)(免安裝版) |
+| ARM 的 Windows 11(Snapdragon、Surface Pro X、Surface Pro 11) | [Argus-0.2.1-windows-arm64-Setup.exe](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-windows-arm64-Setup.exe)(安裝程式)<br>[Argus-0.2.1-windows-arm64-portable.zip](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-windows-arm64-portable.zip)(免安裝版) |
+| Apple 晶片的 Mac(M1 以後) | [Argus-0.2.1-macos-arm64.dmg](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-macos-arm64.dmg)(磁碟映像檔) |
+| Intel 處理器的 Mac | [Argus-0.2.1-macos-x64.dmg](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-macos-x64.dmg)(磁碟映像檔) |
+| Linux x64(Ubuntu 22.04 以上、Debian 12 以上、Fedora 36 以上) | [Argus-0.2.1-linux-x64.AppImage](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-linux-x64.AppImage)(AppImage)<br>[Argus-0.2.1-linux-x64.deb](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-linux-x64.deb)(Debian/Ubuntu 套件)<br>[Argus-0.2.1-linux-x64.tar.gz](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-linux-x64.tar.gz)(壓縮檔) |
+| Linux ARM64(Ubuntu 24.04 以上、裝 64 位元系統的 Raspberry Pi 5) | [Argus-0.2.1-linux-arm64.AppImage](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-linux-arm64.AppImage)(AppImage)<br>[Argus-0.2.1-linux-arm64.deb](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-linux-arm64.deb)(Debian/Ubuntu 套件)<br>[Argus-0.2.1-linux-arm64.tar.gz](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-linux-arm64.tar.gz)(壓縮檔) |
 
 **怎麼看自己的電腦是哪一種?**
 - **Windows:**設定 → 系統 → 關於 →「系統類型」。「x64 型處理器」是 x64;「ARM 型處理器」是 ARM64。
@@ -41,10 +41,22 @@ All files: [release page](https://github.com/MattChung1110/argus-code-review/rel
   - 顯示 `aarch64` 是 ARM64。
 - 不支援 32 位元的系統:Argus 用的 Qt 6 沒有 32 位元版。
 
-全部檔案:[發行頁](https://github.com/MattChung1110/argus-code-review/releases/tag/v0.2.0)。之後的新版本:[最新版](https://github.com/MattChung1110/argus-code-review/releases/latest)。
+全部檔案:[發行頁](https://github.com/MattChung1110/argus-code-review/releases/tag/v0.2.1)。之後的新版本:[最新版](https://github.com/MattChung1110/argus-code-review/releases/latest)。
 <!-- downloads:end -->
 
 ---
+
+### What's new in 0.2.1
+
+- **Installed version fixes.** The loading screen shows its crystal animation again and Chinese text is no longer garbled; scans and buttons no longer flash command-prompt windows on Windows.
+- **Update notice.** Argus 0.2.0 tells you about this version at the bottom right; download the file for your computer below, install it over the old one, and your scan history and settings are kept.
+- Updated packages (anthropic, ruff) and build tools.
+
+### 0.2.1 更新內容
+
+- **安裝版修正**:載入畫面的水晶動畫回來了,中文不再變亂碼;Windows 上檢測與按按鈕時不再一直閃出 cmd 視窗。
+- **更新提示**:0.2.0 會在畫面右下角提示這一版;下載適合你電腦的檔案直接安裝在舊版上,檢測紀錄與設定都會保留。
+- 套件與打包工具更新。
 
 Argus is a read-only code review desk for Windows, macOS and Linux. It maps your project in 2D and 3D: architecture, the data flow of every function and the database schema. It finds bugs and security risks with built-in rules, optional external tools and optional AI review. It never changes your files.
 

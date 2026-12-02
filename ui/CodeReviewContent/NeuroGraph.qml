@@ -1217,7 +1217,8 @@ sourceComponent: Node {
             Behavior on opacity { NumberAnimation { duration: Backend.reduceMotion ? 0 : Constants.quick } }
             Txt {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: tag.modelData.label
+                // 依功能、依嚴重度的群組名稱是後端給的中文標籤:換成介面語言(依結構時是資料夾名稱,原樣)
+                text: graph.layoutMode === "structure" ? tag.modelData.label : Constants.tx(tag.modelData.label)
                 font.pixelSize: graph.layoutMode === "structure" ? Constants.sizeTiny : Constants.sizeSmall
                 font.weight: graph.layoutMode === "structure" ? Font.Normal : Font.Bold
                 font.family: graph.layoutMode === "structure" ? Constants.codeFamily : Constants.textFamily
@@ -1877,8 +1878,9 @@ sourceComponent: Node {
                         }
                         contentItem: Item {
                             Txt {
+                                id: severityText
                                 y: 4
-                                width: 30
+                                width: Math.max(30, implicitWidth)       // 英文的 Medium 比兩個中文字寬:不能固定 30,會壓到標題
                                 text: Constants.tx(issueRow.modelData.severityLabel)
                                 font.pixelSize: Constants.sizeTiny
                                 font.weight: Font.Bold
@@ -1886,9 +1888,9 @@ sourceComponent: Node {
                             }
                             Txt {
                                 id: issueText
-                                x: 36
+                                x: severityText.width + 6
                                 y: 4
-                                width: parent.width - 36
+                                width: parent.width - x
                                 wrapMode: Text.WordWrap
                                 maximumLineCount: 2
                                 elide: Text.ElideRight
