@@ -1,0 +1,43 @@
+# Template: copy to .github/workflows/codereview.yml in the project you want to check.
+# Runs a quick scan on every pull request; the check fails when the quality gate fails (new serious issues).
+# The scan only reads the code; the report and the database are written outside the project folder.
+# 範本:放到被檢測專案的 .github/workflows/codereview.yml。每個 Pull Request 跑一次快速檢測,品質門檻失敗時這個檢查會失敗。
+name: code-review
+
+on:
+  pull_request:
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0            # hotspot analysis needs the full git history
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Argus
+        # Pin a release tag for repeatable results, e.g. ...argus-code-review.git@v0.2.0
+        run: pip install "codereview @ git+https://github.com/MattChung1110/argus-code-review.git"
+      - name: Restore the previous scan (to compare what changed)
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/codereview
+          key: codereview-${{ github.base_ref }}-${{ github.run_id }}
+          restore-keys: codereview-${{ github.base_ref }}-
+      - name: Scan
+        env:
+          CODEREVIEW_HOME: ${{ runner.temp }}/codereview
+          # For a standard or deep scan, add ANTHROPIC_API_KEY and change --mode to standard or deep
+          # ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: >
+          codereview scan . --mode quick --gate
+          --out "${{ runner.temp }}/report/report.html"
+          --json "${{ runner.temp }}/report/result.json"
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: code-review-report
+          path: ${{ runner.temp }}/report

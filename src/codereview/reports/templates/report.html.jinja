@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>程式碼檢測報告 #{{ scan.id }}</title>
+<style>
+  :root { --bg:#000; --card:#0D0E10; --text:#F2F3F5; --muted:#9AA0A8; --border:#24272C;
+          --critical:#FF5148; --high:#FF9838; --medium:#F2C230; --low:#7F97B5; --ok:#3DD68C; }
+  a { color:#4FD8EB; }
+  #city { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:8px; text-align:center; }
+  #city { background:#04060A; }
+  #city g:hover circle { stroke:#F2F3F5; stroke-width:1.5; }
+  .key.line { height:2px; width:16px; vertical-align:middle; }
+  .key { display:inline-block; width:10px; height:10px; border-radius:2px; margin:0 4px 0 12px; }
+  body { margin:0; font-family:"Microsoft JhengHei", system-ui, sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+  main { max-width:1200px; margin:0 auto; padding:16px; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:12px; }
+  .big { font-size:1.8rem; font-weight:700; }
+  #arch { background:var(--card); border:1px solid var(--border); border-radius:8px; overflow:auto; padding:8px; max-height:640px; }
+  table { width:100%; border-collapse:collapse; background:var(--card); }
+  th, td { border-bottom:1px solid var(--border); padding:6px 8px; text-align:left; vertical-align:top; font-size:.9rem; }
+  .sev { font-weight:700; }
+  .sev-critical { color:var(--critical); } .sev-high { color:var(--high); }
+  .sev-medium { color:var(--medium); } .sev-low { color:var(--low); }
+  .gate-pass { color:var(--ok); } .gate-warn { color:var(--medium); } .gate-fail { color:var(--critical); }
+  pre { background:#050506; border:1px solid var(--border); color:#f8f8f2; padding:8px; overflow-x:auto; border-radius:6px; white-space:pre-wrap; }
+  .pending { opacity:.55; }
+  small { color:var(--muted); }
+</style>
+</head>
+<body>
+<main>
+<h1>程式碼檢測報告</h1>
+<p>專案:<code>{{ scan.root_path }}</code><br>第 {{ scan.id }} 次檢測,{{ scan.finished_at }} 完成,檢測方式:{{ scan.mode }}</p>
+
+<section class="cards">
+  <div class="card"><div>健康分數</div><div class="big">{{ scan.health_score }}</div></div>
+  {% if gate %}<div class="card"><div>品質門檻</div><div class="big gate-{{ gate.result }}">{{ gate.label }}</div></div>{% endif %}
+  {% for key, label in severity_labels.items() %}
+  <div class="card"><div>{{ label }}</div><div class="big sev sev-{{ key }}">{{ counts.get(key, 0) }}</div></div>
+  {% endfor %}
+  <div class="card"><div>檔案 / 行數</div><div class="big">{{ scan.file_count }} / {{ scan.loc }}</div></div>
+  <div class="card"><div>原始碼未被修改</div>
+    <div class="big" style="color:{{ 'var(--ok)' if scan.readonly_ok else 'var(--critical)' }}">{{ '是' if scan.readonly_ok else '否' }}</div></div>
+</section>
+{% if not scan.readonly_ok %}
+<p>以下檔案在檢測期間被其他程式修改:{{ scan.changed_files | join('、') }}</p>
+{% endif %}
+
+{% if gate %}
+<h2>品質門檻:<span class="gate-{{ gate.result }}">{{ gate.label }}</span></h2>
+<ul>{% for r in gate.reasons %}<li>{{ r.text }}</li>{% endfor %}</ul>
+{% endif %}
+
+{% if summary and summary.summary %}
+<h2>摘要{% if summary.by_ai %} <small>(AI 撰寫)</small>{% endif %}</h2>
+<p>{{ summary.summary }}</p>
+{% if summary.diff_note %}<p>{{ summary.diff_note }}</p>{% endif %}
+{% if summary.priorities %}<p><b>建議優先處理</b></p><ol>{% for p in summary.priorities %}<li>{{ p }}</li>{% endfor %}</ol>{% endif %}
+{% endif %}
+
+<h2>與上一次檢測比較</h2>
+{% if diff %}
+<p>新增 {{ diff.summary.new }},還沒處理 {{ diff.summary.persisting }},復發 {{ diff.summary.reappeared }},已修好 {{ diff.summary.fixed }}</p>
+{% if diff.fixed %}
+<details><summary>已修好的問題({{ diff.fixed | length }})</summary><ul>
+{% for f in diff.fixed %}<li>[{{ f.rule_id }}] {{ f.title }},{{ f.file_path }}:{{ f.line_start }}</li>{% endfor %}
+</ul></details>
+{% endif %}
+{% else %}
+<p>這是此專案的第一次檢測。</p>
+{% endif %}
+
+{% if stale %}
+<h2>拖了三次以上還沒處理的高風險問題</h2>
+<ul>{% for s in stale %}<li class="sev-{{ s.severity }}">{{ s.title }} <small>{{ s.location }},連續 {{ s.streak }} 次</small></li>{% endfor %}</ul>
+{% endif %}
+
+<h2>專案的網狀圖</h2>
+<p><small>每個節點是一個檔案,同一個資料夾的聚在一起;連線是匯入關係。節點越大行數越多,有光暈的是很多檔案依賴的核心檔案,顏色是這個檔案最嚴重的問題;滑鼠停在節點上會顯示檔案名稱與問題數。{% if neuro_hidden %}只畫出行數最多的檔案,另外 {{ neuro_hidden }} 個沒有畫出來。{% endif %}
+<br><span class="key" style="background:#2F93A6;margin-left:0"></span>沒有問題<span class="key" style="background:var(--low)"></span>低<span class="key" style="background:var(--medium)"></span>中<span class="key" style="background:var(--high)"></span>高<span class="key" style="background:var(--critical)"></span>嚴重<span class="key line" style="background:#3FB6CC"></span>匯入關係<span class="key line" style="background:#FF4FB6"></span>循環依賴<span class="key line" style="background:#A98BFF"></span>依賴到高風險的檔案</small></p>
+<div id="city">{{ neuro_svg }}</div>
+
+<h2>整體架構圖</h2>
+<p><small>左邊是入口模組,越往右越底層;箭頭指向被匯入的模組。左側色條代表風險(綠到紅),紅色箭頭代表循環依賴。</small></p>
+<div id="arch">{{ graph_svg }}</div>
+
+{% if tainted_flows %}
+<h2>未經驗證就到達危險操作的資料流</h2>
+<table><thead><tr><th>函式</th><th>外部輸入</th><th>危險出口</th></tr></thead><tbody>
+{% for flow in tainted_flows %}
+<tr><td>{{ flow.symbol }}<br><small>{{ flow.path }}:{{ flow.line }}</small></td>
+    <td>{{ flow.inputs | selectattr('tainted') | map(attribute='label') | join('、') }}</td>
+    <td class="sev-critical">{{ flow.outputs | selectattr('tainted') | map(attribute='label') | join('、') }}</td></tr>
+{% endfor %}
+</tbody></table>
+{% endif %}
+
+{% if schema.tables %}
+<h2>資料庫結構</h2>
+<table><thead><tr><th>資料表</th><th>欄位</th><th>讀取它的函式</th><th>寫入它的函式</th></tr></thead><tbody>
+{% for t in schema.tables %}
+<tr><td><b>{{ t.name }}</b><br><small>{{ t.source }},{{ '有主鍵' if t.hasPk else '沒有主鍵' }}</small></td>
+    <td>{% for c in t.columns %}{{ c.name }}{% if c.pk %}(主鍵){% endif %}{% if c.fk %} → {{ c.fk }}{% endif %}{% if not loop.last %}、{% endif %}{% endfor %}</td>
+    <td>{{ t.readers | join('、') or '無' }}</td><td>{{ t.writers | join('、') or '無' }}</td></tr>
+{% endfor %}
+</tbody></table>
+{% endif %}
+
+<h2>問題清單</h2>
+<input id="filter" placeholder="輸入檔案路徑或關鍵字篩選" style="width:100%;padding:6px;box-sizing:border-box">
+<table id="findings">
+<thead><tr><th>嚴重度</th><th>問題</th><th>位置</th><th>來源</th><th>狀態</th></tr></thead>
+<tbody>
+{% for f in findings %}
+<tr class="{{ '' if f.verified and not f.mark else 'pending' }}">
+  <td class="sev sev-{{ f.severity }}">{{ severity_labels[f.severity] }}{% if review_labels.get(f.fingerprint) %}<br><small>{{ review_labels.get(f.fingerprint) }}</small>{% endif %}</td>
+  <td><details><summary>[{{ f.rule_id }}] {{ f.title }}</summary>
+    <p>{{ f.message }}</p>
+    {% if f.risk %}<p><b>為什麼危險:</b>{{ f.risk }}</p>{% endif %}
+    {% if f.suggestion %}<p><b>修正建議(僅供參考,系統不會修改程式碼):</b>{{ f.suggestion }}</p>{% endif %}
+    {% if f.cwe %}<p><small>參考:{{ f.cwe }}</small></p>{% endif %}
+    <pre>{{ f.snippet }}</pre>
+  </details></td>
+  <td>{{ f.file_path }}:{{ f.line_start }}<br><small>{{ f.symbol }}</small>{% set p = people.get(f.fingerprint) if people else None %}{% if p and p.owner %}<br><small>負責人:{{ p.owner }}</small>{% endif %}{% if p and p.days > 0 %}<br><small>已放 {{ people[f.fingerprint].days }} 天{% if p.overdue %},<b>超過期限</b>{% endif %}</small>{% endif %}</td>
+  <td>{% if tiers.get(f.fingerprint) %}<b>{{ tiers.get(f.fingerprint) }}</b><br>{% endif %}{{ f.source }}{% if f.source == 'ai' %}<br><small>信心 {{ '%.2f' | format(f.confidence) }}</small>{% endif %}</td>
+  <td>{{ status_labels.get(f.status, f.status) }}{% if f.mark %}<br><small>{{ mark_labels.get(f.mark, f.mark) }}</small>{% endif %}</td>
+</tr>
+{% else %}
+<tr><td colspan="5">沒有發現問題。</td></tr>
+{% endfor %}
+</tbody>
+</table>
+
+<h2>檢測歷史</h2>
+<table><thead><tr><th>檢測</th><th>完成時間</th><th>健康分數</th><th>問題數</th></tr></thead><tbody>
+{% for h in history %}<tr><td>#{{ h.id }}</td><td>{{ h.finished_at }}</td><td>{{ h.health_score }}</td><td>{{ h.finding_count }}</td></tr>{% endfor %}
+</tbody></table>
+
+{% if trust %}
+<h2>這份結果可以相信到什麼程度</h2>
+<p><b>每個問題的把握:</b>已確認 {{ trust.counts.confirmed }} 個、很可能 {{ trust.counts.likely }} 個、需要人看 {{ trust.counts.review }} 個。
+<small>分級看的是證據的種類(幾個獨立來源、是不是結構上的事實、有沒有實際重現過),不是 AI 自己報的信心。</small></p>
+<p><b>檢測前的自我檢查:</b>{{ trust.self_check.total }} 個內建的已知問題樣本,{{ trust.self_check.passed }} 個符合預期。
+{% if not trust.self_check.ok %}<b>有檢查引擎沒有正常運作,這次的結果可能不完整。</b>{% endif %}</p>
+<p><b>品質門檻的規則:</b>{{ trust.policy }}</p>
+{% if trust.score %}<p><b>健康分數的算法:</b>{{ trust.score.formula }}
+這次:計入 {{ trust.score.counted }} 個問題(加權 {{ trust.score.weighted }}),{{ trust.score.kloc }} 千行,依問題密度得 {{ trust.score.densityScore }} 分,再打架構折扣(循環依賴 {{ trust.score.cyclePenalty }}%、複雜函式 {{ trust.score.complexityPenalty }}%)。</p>{% endif %}
+<p><b>程式碼送去了哪裡:</b>
+{% if trust.egress.files %}{{ trust.egress.destination }}。送出 {{ trust.egress.files }} 個檔案(約 {{ (trust.egress.bytes / 1024) | round | int }} KB){% if trust.masked %},送出前遮掉:{{ trust.masked }}{% endif %}{% if trust.egress.withheldTotal %};依專案設定有 {{ trust.egress.withheldTotal }} 個檔案沒有送出{% endif %}。
+{% else %}這次沒有送出任何程式碼。{% endif %}</p>
+{% if trust.disabled %}<p><b>這個專案停用的規則:</b>{% for d in trust.disabled %}{{ d.rule }}(略過 {{ d.skipped }} 個;理由:{{ d.reason }}){% if not loop.last %}、{% endif %}{% endfor %}</p>{% endif %}
+{% if trust.units.limits %}<p><b>架構圖沒有涵蓋的範圍({{ trust.units.styleLabel }}):</b>{% for limit in trust.units.limits %}{{ limit }}{% endfor %}</p>{% endif %}
+<table><thead><tr><th>OWASP Top 10</th><th>有沒有檢查</th><th>怎麼檢查</th><th>沒有涵蓋</th></tr></thead><tbody>
+{% for row in trust.coverage %}<tr><td>{{ row.id }} {{ row.name }}</td><td>{{ row.levelLabel }}</td><td>{{ row.how }} {{ row.note }}</td><td>{{ row.gap }}</td></tr>
+{% endfor %}</tbody></table>
+<p><small>檢測環境:程式版本 {{ trust.provenance.app }},Python {{ trust.provenance.python }},{{ trust.provenance.platform }};檢查規則 {{ trust.provenance.catalogSize }} 項(識別碼 {{ trust.provenance.catalogHash }}),設定識別碼 {{ trust.provenance.settingsHash }}{% if trust.provenance.aiModel %},AI 模型 {{ trust.provenance.aiModel }}{% endif %}。
+工具版本:{% for name, version in trust.tool_versions %}{{ name }} {{ version }}{% if not loop.last %}、{% endif %}{% endfor %}。
+{% for note in trust.provenance_diff %}和上次不同:{{ note }}{% endfor %}</small></p>
+{% endif %}
+
+{% if skipped_tools %}
+<h2>這次沒有執行的檢測</h2>
+<p>{{ skipped_tools | join('、') }}。<small>工具沒有安裝或不適用於這個專案時會自動跳過。</small></p>
+{% endif %}
+
+<p><small>健康分數 = 100 × 12.5 ÷ (12.5 + 每千行加權問題數) × (1 − 架構折扣 ÷ 100);權重:嚴重 10、高 5、中 2、低 0.5;只計已驗證、信心 ≥ 0.6 且未被標記的問題。架構扣分:每個循環依賴 2 分(上限 10)、複雜度 &gt; 20 的函式每個 0.5 分(上限 10)。
+AI 用量:輸入 {{ scan.ai_input_tokens }} / 輸出 {{ scan.ai_output_tokens }} tokens,約 US${{ '%.2f' | format(scan.cost_usd) }}。</small></p>
+</main>
+<script>
+const filter = document.getElementById('filter');
+filter.addEventListener('input', () => {
+  const q = filter.value.toLowerCase();
+  document.querySelectorAll('#findings tbody tr').forEach(tr => {
+    tr.style.display = tr.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+});
+</script>
+</body>
+</html>

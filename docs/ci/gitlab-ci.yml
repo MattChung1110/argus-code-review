@@ -1,0 +1,25 @@
+# Template: add this job to .gitlab-ci.yml in the project you want to check.
+# Runs a quick scan on every merge request; the job fails (exit code 2) when the quality gate fails.
+# 範本:把這一段加進被檢測專案的 .gitlab-ci.yml。每個 Merge Request 跑一次快速檢測,品質門檻失敗時這個工作會失敗。
+code-review:
+  image: python:3.12
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  variables:
+    GIT_DEPTH: 0                              # hotspot analysis needs the full git history
+    CODEREVIEW_HOME: $CI_BUILDS_DIR/.codereview   # scan history lives outside the project folder
+  cache:
+    key: codereview-$CI_MERGE_REQUEST_TARGET_BRANCH_NAME
+    paths:
+      - $CI_BUILDS_DIR/.codereview
+  script:
+    # Pin a release tag for repeatable results, e.g. ...argus-code-review.git@v0.2.0
+    - pip install "codereview @ git+https://github.com/MattChung1110/argus-code-review.git"
+    - mkdir -p "$CI_BUILDS_DIR/report"
+    - codereview scan . --mode quick --gate --out "$CI_BUILDS_DIR/report/report.html" --json "$CI_BUILDS_DIR/report/result.json"
+  after_script:
+    - mkdir -p report && cp -r "$CI_BUILDS_DIR/report/." report/ || true
+  artifacts:
+    when: always
+    paths:
+      - report

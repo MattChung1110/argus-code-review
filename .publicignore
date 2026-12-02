@@ -1,0 +1,67 @@
+# 公開版(放上 GitHub 的版本)不包含的檔案:內部的進化紀錄、量測、報告、研究與早期計畫。
+# 這些檔案留在私人的開發儲存庫;scripts/release/export_public.py 照這份清單匯出公開版。
+# 一行一個路徑前綴(相對於專案根目錄,用 / 分隔);# 開頭是註解。
+docs/evolution/
+docs/fix-reports/
+docs/trust/
+docs/release/
+docs/superpowers/
+scripts/evolve/
+.idea/
+# 下面這些截圖不放進公開版(內部用,或畫面裡有不該公開的內容)
+docs/screenshots/trust-1-overview.png
+docs/screenshots/trust-2-coverage.png
+docs/screenshots/trust-3-rules-environment.png
+docs/screenshots/trust-4-audit.png
+docs/screenshots/trust-5-finding.png
+docs/screenshots/challenge-1-changes.png
+docs/screenshots/resolve-changes.png
+docs/screenshots/modules-v20_start_scope.png
+docs/screenshots/modules-v20_module_picker.png
+docs/screenshots/modules-v20_error_detail.png
+docs/screenshots/modules-v20_history_runs.png
+docs/screenshots/scope-v21_map_2d.png
+docs/screenshots/scope-v21_map_3d.png
+docs/screenshots/scope-v21_db_3d.png
+docs/screenshots/scan-graph-before-after.png
+# 舊版介面的截圖,公開文件沒有用到
+docs/screenshots/architecture.png
+docs/screenshots/ask.png
+docs/screenshots/challenge-2-scanning.png
+docs/screenshots/challenge-3-graph.png
+docs/screenshots/challenge-4-seeded.png
+docs/screenshots/checks.png
+docs/screenshots/database.png
+docs/screenshots/dataflow.png
+docs/screenshots/dialog.png
+docs/screenshots/en/architecture.png
+docs/screenshots/en/checks.png
+docs/screenshots/en/database.png
+docs/screenshots/en/dataflow.png
+docs/screenshots/en/findings.png
+docs/screenshots/findings.png
+docs/screenshots/five-scan-modes.png
+docs/screenshots/graph-background-overview.png
+docs/screenshots/graph-background-scanning.png
+docs/screenshots/graph-default-5x.png
+docs/screenshots/graph-fewer-lines.png
+docs/screenshots/graph-file-colour-off.png
+docs/screenshots/graph-function-nodes-close.png
+docs/screenshots/graph-function-nodes.png
+docs/screenshots/graph-functions-inside.png
+docs/screenshots/graph-one-function.png
+docs/screenshots/graph-spread-names.png
+docs/screenshots/graph-spread-slider.png
+docs/screenshots/history-new-findings.png
+docs/screenshots/history.png
+docs/screenshots/mark-while-blocked.png
+docs/screenshots/overview-by-category.png
+docs/screenshots/overview-graph.png
+docs/screenshots/overview-select.png
+docs/screenshots/resolve-dynamic-checks.png
+docs/screenshots/scan-graph.png
+docs/screenshots/scanning.png
+docs/screenshots/trial-reproduced.png
+docs/screenshots/trial.png
+docs/screenshots/trust-by-mode.png
+docs/screenshots/versions.png

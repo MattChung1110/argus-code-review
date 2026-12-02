@@ -1,0 +1,35 @@
+name: Wrong finding (false positive or missed issue)
+description: Argus reported something that is not a problem, or missed a real one
+labels: ["detection"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options: ["False positive: reported, but not a problem", "Missed issue: a real problem was not reported"]
+    validations:
+      required: true
+  - type: input
+    id: rule
+    attributes:
+      label: Check or rule ID
+      description: Shown on the finding (for example TAINT-SQL, SEC001, B602), or the check name on the Checks page.
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language
+      options: ["Python", "JavaScript / TypeScript", "Java / Kotlin", "C#", "Go", "PHP", "Ruby", "C / C++", "Rust", "Other"]
+  - type: textarea
+    id: code
+    attributes:
+      label: Minimal code that shows it
+      description: The smallest snippet that triggers (or should trigger) the finding. Rename anything private.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true

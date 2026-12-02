@@ -1,0 +1,55 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "codereview"
+dynamic = ["version"]    # 版本號只寫在 src/codereview/__init__.py 的 __version__(見 docs/RELEASING.md)
+description = "Read-only code review desk: architecture, data flow and database maps in 2D and 3D, with rules, external tools and optional AI review"
+authors = [{ name = "Chung Chi Cheng", email = "mattchung1110@gmail.com" }]
+license = { text = "MIT" }
+classifiers = ["License :: OSI Approved :: MIT License", "Operating System :: Microsoft :: Windows",
+               "Operating System :: MacOS", "Operating System :: POSIX :: Linux", "Programming Language :: Python :: 3",
+               "Topic :: Software Development :: Quality Assurance"]
+requires-python = ">=3.11"
+dependencies = [
+    "PySide6>=6.8",           # 需要 Qt Quick 3D(在 Addons 裡)
+    "jinja2>=3.1",
+    "markupsafe>=2.1",        # reports/html.py 直接匯入它(原本靠 jinja2 順便裝進來)
+    "sqlalchemy>=2.0",
+    "networkx>=3.3",
+    "radon>=6.0",
+    "ruff>=0.6",
+    "bandit>=1.7.9",
+    "anthropic",
+    "openpyxl>=3.1",
+    "psutil>=5.9",            # 記憶體的安全值:看系統還剩多少記憶體(沒有它時不做保護,檢測照常)
+    "keyring>=25; sys_platform != 'win32'",   # macOS、Linux 把 AI 金鑰存在系統鑰匙圈(Windows 用 DPAPI)
+]
+
+[project.urls]
+Homepage = "https://github.com/MattChung1110/argus-code-review"
+Issues = "https://github.com/MattChung1110/argus-code-review/issues"
+Changelog = "https://github.com/MattChung1110/argus-code-review/blob/main/CHANGELOG.md"
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "opencc-python-reimplemented>=0.1.7"]   # tools/i18n.py 產生簡體中文用
+
+[project.scripts]
+codereview = "codereview.cli:main"
+
+[project.gui-scripts]
+codereview-gui = "codereview.desktop.app:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "codereview.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+codereview = ["reports/templates/*.jinja", "knowledge/*.json", "sample/*.zip"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["real_trust: 不自動信任測試專案,測信任確認本身"]

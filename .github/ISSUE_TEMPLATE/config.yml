@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Ask a question / 提問
+    url: https://github.com/MattChung1110/argus-code-review/discussions/new?category=q-a
+    about: How do I…? Questions go to Discussions (Q&A), where answers can be marked and found by others.
+  - name: Suggest an idea / 提出建議
+    url: https://github.com/MattChung1110/argus-code-review/discussions/new?category=ideas
+    about: Ideas and wishes go to Discussions (Ideas), where others can vote and join in.
+  - name: Report a security vulnerability / 回報資安漏洞
+    url: https://github.com/MattChung1110/argus-code-review/security/policy
+    about: Please report vulnerabilities privately as described in SECURITY.md, not in a public issue.

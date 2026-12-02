@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code review report #{{ scan.id }}</title>
+<style>
+  :root { --bg:#000; --card:#0D0E10; --text:#F2F3F5; --muted:#9AA0A8; --border:#24272C;
+          --critical:#FF5148; --high:#FF9838; --medium:#F2C230; --low:#7F97B5; --ok:#3DD68C; }
+  a { color:#4FD8EB; }
+  #city { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:8px; text-align:center; }
+  #city { background:#04060A; }
+  #city g:hover circle { stroke:#F2F3F5; stroke-width:1.5; }
+  .key.line { height:2px; width:16px; vertical-align:middle; }
+  .key { display:inline-block; width:10px; height:10px; border-radius:2px; margin:0 4px 0 12px; }
+  body { margin:0; font-family:system-ui, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+  main { max-width:1200px; margin:0 auto; padding:16px; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:12px; }
+  .big { font-size:1.8rem; font-weight:700; }
+  #arch { background:var(--card); border:1px solid var(--border); border-radius:8px; overflow:auto; padding:8px; max-height:640px; }
+  table { width:100%; border-collapse:collapse; background:var(--card); }
+  th, td { border-bottom:1px solid var(--border); padding:6px 8px; text-align:left; vertical-align:top; font-size:.9rem; }
+  .sev { font-weight:700; }
+  .sev-critical { color:var(--critical); } .sev-high { color:var(--high); }
+  .sev-medium { color:var(--medium); } .sev-low { color:var(--low); }
+  .gate-pass { color:var(--ok); } .gate-warn { color:var(--medium); } .gate-fail { color:var(--critical); }
+  pre { background:#050506; border:1px solid var(--border); color:#f8f8f2; padding:8px; overflow-x:auto; border-radius:6px; white-space:pre-wrap; }
+  .pending { opacity:.55; }
+  small { color:var(--muted); }
+</style>
+</head>
+<body>
+<main>
+<h1>Code review report</h1>
+<p>Project: <code>{{ scan.root_path }}</code><br>Scan #{{ scan.id }}, finished {{ scan.finished_at }}, mode: {{ scan.mode }}</p>
+
+<section class="cards">
+  <div class="card"><div>Health score</div><div class="big">{{ scan.health_score }}</div></div>
+  {% if gate %}<div class="card"><div>Quality gate</div><div class="big gate-{{ gate.result }}">{{ gate.label }}</div></div>{% endif %}
+  {% for key, label in severity_labels.items() %}
+  <div class="card"><div>{{ label }}</div><div class="big sev sev-{{ key }}">{{ counts.get(key, 0) }}</div></div>
+  {% endfor %}
+  <div class="card"><div>Files / lines</div><div class="big">{{ scan.file_count }} / {{ scan.loc }}</div></div>
+  <div class="card"><div>Source left unchanged</div>
+    <div class="big" style="color:{{ 'var(--ok)' if scan.readonly_ok else 'var(--critical)' }}">{{ 'Yes' if scan.readonly_ok else 'No' }}</div></div>
+</section>
+{% if not scan.readonly_ok %}
+<p>These files were changed by another program during the scan: {{ scan.changed_files | join(', ') }}</p>
+{% endif %}
+
+{% if gate %}
+<h2>Quality gate: <span class="gate-{{ gate.result }}">{{ gate.label }}</span></h2>
+<ul>{% for r in gate.reasons %}<li>{{ r.text }}</li>{% endfor %}</ul>
+{% endif %}
+
+{% if summary and summary.summary %}
+<h2>Summary{% if summary.by_ai %} <small>(written by AI)</small>{% endif %}</h2>
+<p>{{ summary.summary }}</p>
+{% if summary.diff_note %}<p>{{ summary.diff_note }}</p>{% endif %}
+{% if summary.priorities %}<p><b>Deal with these first</b></p><ol>{% for p in summary.priorities %}<li>{{ p }}</li>{% endfor %}</ol>{% endif %}
+{% endif %}
+
+<h2>Compared with the previous scan</h2>
+{% if diff %}
+<p>{{ diff.summary.new }} new, {{ diff.summary.persisting }} still open, {{ diff.summary.reappeared }} reappeared, {{ diff.summary.fixed }} fixed</p>
+{% if diff.fixed %}
+<details><summary>Fixed findings ({{ diff.fixed | length }})</summary><ul>
+{% for f in diff.fixed %}<li>[{{ f.rule_id }}] {{ f.title }}, {{ f.file_path }}:{{ f.line_start }}</li>{% endfor %}
+</ul></details>
+{% endif %}
+{% else %}
+<p>This is the first scan of this project.</p>
+{% endif %}
+
+{% if stale %}
+<h2>High-risk findings open for three scans or more</h2>
+<ul>{% for s in stale %}<li class="sev-{{ s.severity }}">{{ s.title }} <small>{{ s.location }}, {{ s.streak }} scans in a row</small></li>{% endfor %}</ul>
+{% endif %}
+
+<h2>Project network</h2>
+<p><small>Each node is a file, grouped by folder; lines are imports. Bigger nodes have more lines, a glow marks core files many others depend on, and the colour is the file's most severe finding; hover a node for the file name and finding count.{% if neuro_hidden %} Only the largest files are drawn; {{ neuro_hidden }} more are not shown.{% endif %}
+<br><span class="key" style="background:#2F93A6;margin-left:0"></span>No findings<span class="key" style="background:var(--low)"></span>Low<span class="key" style="background:var(--medium)"></span>Medium<span class="key" style="background:var(--high)"></span>High<span class="key" style="background:var(--critical)"></span>Critical<span class="key line" style="background:#3FB6CC"></span>Import<span class="key line" style="background:#FF4FB6"></span>Circular dependency<span class="key line" style="background:#A98BFF"></span>Depends on a high-risk file</small></p>
+<div id="city">{{ neuro_svg }}</div>
+
+<h2>Architecture</h2>
+<p><small>Entry modules are on the left, lower layers further right; arrows point to the imported module. The colour bar on the left shows risk (green to red); red arrows are circular dependencies.</small></p>
+<div id="arch">{{ graph_svg }}</div>
+
+{% if tainted_flows %}
+<h2>Data flows that reach a dangerous operation without validation</h2>
+<table><thead><tr><th>Function</th><th>External input</th><th>Dangerous sink</th></tr></thead><tbody>
+{% for flow in tainted_flows %}
+<tr><td>{{ flow.symbol }}<br><small>{{ flow.path }}:{{ flow.line }}</small></td>
+    <td>{{ flow.inputs | selectattr('tainted') | map(attribute='label') | join(', ') }}</td>
+    <td class="sev-critical">{{ flow.outputs | selectattr('tainted') | map(attribute='label') | join(', ') }}</td></tr>
+{% endfor %}
+</tbody></table>
+{% endif %}
+
+{% if schema.tables %}
+<h2>Database structure</h2>
+<table><thead><tr><th>Table</th><th>Columns</th><th>Functions that read it</th><th>Functions that write it</th></tr></thead><tbody>
+{% for t in schema.tables %}
+<tr><td><b>{{ t.name }}</b><br><small>{{ t.source }}, {{ 'has a primary key' if t.hasPk else 'no primary key' }}</small></td>
+    <td>{% for c in t.columns %}{{ c.name }}{% if c.pk %} (primary key){% endif %}{% if c.fk %} → {{ c.fk }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+    <td>{{ t.readers | join(', ') or 'None' }}</td><td>{{ t.writers | join(', ') or 'None' }}</td></tr>
+{% endfor %}
+</tbody></table>
+{% endif %}
+
+<h2>Findings</h2>
+<input id="filter" placeholder="Type a file path or keyword to filter" style="width:100%;padding:6px;box-sizing:border-box">
+<table id="findings">
+<thead><tr><th>Severity</th><th>Finding</th><th>Location</th><th>Source</th><th>Status</th></tr></thead>
+<tbody>
+{% for f in findings %}
+<tr class="{{ '' if f.verified and not f.mark else 'pending' }}">
+  <td class="sev sev-{{ f.severity }}">{{ severity_labels[f.severity] }}{% if review_labels.get(f.fingerprint) %}<br><small>{{ review_labels.get(f.fingerprint) }}</small>{% endif %}</td>
+  <td><details><summary>[{{ f.rule_id }}] {{ f.title }}</summary>
+    <p>{{ f.message }}</p>
+    {% if f.risk %}<p><b>Why it is risky: </b>{{ f.risk }}</p>{% endif %}
+    {% if f.suggestion %}<p><b>Suggested fix (for reference only; Argus never changes your code): </b>{{ f.suggestion }}</p>{% endif %}
+    {% if f.cwe %}<p><small>Reference: {{ f.cwe }}</small></p>{% endif %}
+    <pre>{{ f.snippet }}</pre>
+  </details></td>
+  <td>{{ f.file_path }}:{{ f.line_start }}<br><small>{{ f.symbol }}</small>{% set p = people.get(f.fingerprint) if people else None %}{% if p and p.owner %}<br><small>Owner: {{ p.owner }}</small>{% endif %}{% if p and p.days > 0 %}<br><small>Open {{ people[f.fingerprint].days }} days{% if p.overdue %},<b>overdue</b>{% endif %}</small>{% endif %}</td>
+  <td>{% if tiers.get(f.fingerprint) %}<b>{{ tiers.get(f.fingerprint) }}</b><br>{% endif %}{{ f.source }}{% if f.source == 'ai' %}<br><small>confidence {{ '%.2f' | format(f.confidence) }}</small>{% endif %}</td>
+  <td>{{ status_labels.get(f.status, f.status) }}{% if f.mark %}<br><small>{{ mark_labels.get(f.mark, f.mark) }}</small>{% endif %}</td>
+</tr>
+{% else %}
+<tr><td colspan="5">No findings.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+
+<h2>Scan history</h2>
+<table><thead><tr><th>Scan</th><th>Finished</th><th>Health score</th><th>Findings</th></tr></thead><tbody>
+{% for h in history %}<tr><td>#{{ h.id }}</td><td>{{ h.finished_at }}</td><td>{{ h.health_score }}</td><td>{{ h.finding_count }}</td></tr>{% endfor %}
+</tbody></table>
+
+{% if trust %}
+<h2>How far you can trust these results</h2>
+<p><b>Confidence per finding: </b>{{ trust.counts.confirmed }} confirmed, {{ trust.counts.likely }} likely, {{ trust.counts.review }} need a human look.
+<small>Tiers are based on the kind of evidence (how many independent sources, whether it is a structural fact, whether it was reproduced), not on the AI's own confidence.</small></p>
+<p><b>Self-check before the scan: </b>{{ trust.self_check.passed }} of {{ trust.self_check.total }} built-in known-problem samples behaved as expected.
+{% if not trust.self_check.ok %}<b>Some engines did not work, so these results may be incomplete.</b>{% endif %}</p>
+<p><b>Quality gate rules: </b>{{ trust.policy }}</p>
+{% if trust.score %}<p><b>How the health score is computed: </b>{{ trust.score.formula }}
+This time: {{ trust.score.counted }} findings counted (weighted {{ trust.score.weighted }}), {{ trust.score.kloc }} thousand lines, {{ trust.score.densityScore }} points from finding density, then architecture discounts (circular dependencies {{ trust.score.cyclePenalty }}%, complex functions {{ trust.score.complexityPenalty }}%).</p>{% endif %}
+<p><b>Where the code was sent: </b>
+{% if trust.egress.files %}{{ trust.egress.destination }}. {{ trust.egress.files }} file(s) sent (about {{ (trust.egress.bytes / 1024) | round | int }} KB){% if trust.masked %}; masked before sending: {{ trust.masked }}{% endif %}{% if trust.egress.withheldTotal %}; {{ trust.egress.withheldTotal }} file(s) withheld by project settings{% endif %}.
+{% else %}No code was sent this time.{% endif %}</p>
+{% if trust.disabled %}<p><b>Rules disabled for this project: </b>{% for d in trust.disabled %}{{ d.rule }} ({{ d.skipped }} skipped; reason: {{ d.reason }}){% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+{% if trust.units.limits %}<p><b>What the architecture view does not cover ({{ trust.units.styleLabel }}): </b>{% for limit in trust.units.limits %}{{ limit }}{% endfor %}</p>{% endif %}
+<table><thead><tr><th>OWASP Top 10</th><th>Checked?</th><th>How</th><th>Not covered</th></tr></thead><tbody>
+{% for row in trust.coverage %}<tr><td>{{ row.id }} {{ row.name }}</td><td>{{ row.levelLabel }}</td><td>{{ row.how }} {{ row.note }}</td><td>{{ row.gap }}</td></tr>
+{% endfor %}</tbody></table>
+<p><small>Environment: app {{ trust.provenance.app }}, Python {{ trust.provenance.python }}, {{ trust.provenance.platform }}; {{ trust.provenance.catalogSize }} checks (id {{ trust.provenance.catalogHash }}), settings id {{ trust.provenance.settingsHash }}{% if trust.provenance.aiModel %}, AI model {{ trust.provenance.aiModel }}{% endif %}.
+Tool versions: {% for name, version in trust.tool_versions %}{{ name }} {{ version }}{% if not loop.last %}, {% endif %}{% endfor %}.
+{% for note in trust.provenance_diff %}Different from last time: {{ note }}{% endfor %}</small></p>
+{% endif %}
+
+{% if skipped_tools %}
+<h2>Checks that did not run</h2>
+<p>{{ skipped_tools | join(', ') }}. <small>Tools are skipped automatically when they are not installed or do not apply to this project.</small></p>
+{% endif %}
+
+<p><small>Health score = 100 × 12.5 ÷ (12.5 + weighted findings per thousand lines) × (1 − architecture discount ÷ 100); weights: critical 10, high 5, medium 2, low 0.5; only verified findings with confidence ≥ 0.6 that are not marked count. Architecture discount: 2 points per circular dependency (up to 10), 0.5 per function with complexity &gt; 20 (up to 10).
+AI usage: {{ scan.ai_input_tokens }} input / {{ scan.ai_output_tokens }} output tokens, about US${{ '%.2f' | format(scan.cost_usd) }}.</small></p>
+</main>
+<script>
+const filter = document.getElementById('filter');
+filter.addEventListener('input', () => {
+  const q = filter.value.toLowerCase();
+  document.querySelectorAll('#findings tbody tr').forEach(tr => {
+    tr.style.display = tr.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+});
+</script>
+</body>
+</html>

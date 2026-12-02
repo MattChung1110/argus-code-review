@@ -1,0 +1,142 @@
+name: Release
+
+# 推一個 v 開頭的標籤(例如 v0.2.0)時:在 GitHub 的各平台主機上打包,冒煙測試通過後放到 GitHub Releases。
+#   Windows x64 / ARM64:Setup.exe(安裝程式)與 portable.zip(免安裝)
+#   Linux x64 / ARM64:AppImage、tar.gz、.deb
+#   macOS Apple 晶片 / Intel:.dmg(裡面是 Argus.app)
+# ARM 的 Windows 與 Linux 主機(windows-11-arm、ubuntu-24.04-arm)只有公開儲存庫能用:私人期間略過。
+# 說明取自 docs/releases/<標籤>.md。
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to (re)build, e.g. v0.2.0"
+        required: true
+
+permissions:
+  contents: read          # 只有發布的那一步需要寫入(見 publish)
+
+env:
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: utf-8
+  CODEREVIEW_OFFLINE: "1"
+  QSG_RHI_PREFER_SOFTWARE_RENDERER: "1"
+
+jobs:
+  plan:
+    name: Choose the platforms
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - id: plan
+        env:
+          PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          python3 - <<'EOF'
+          import json, os
+          targets = [
+              {"tag": "windows-x64", "os": "windows-latest"},
+              {"tag": "windows-arm64", "os": "windows-11-arm", "public_only": True},
+              {"tag": "linux-x64", "os": "ubuntu-22.04"},
+              {"tag": "linux-arm64", "os": "ubuntu-24.04-arm", "public_only": True},
+              {"tag": "macos-arm64", "os": "macos-15"},
+              {"tag": "macos-x64", "os": "macos-15-intel"},
+          ]
+          private = os.environ["PRIVATE"] == "true"
+          chosen = [t for t in targets if not (private and t.get("public_only"))]
+          skipped = [t["tag"] for t in targets if t not in chosen]
+          if skipped:
+              print("Skipped while the repository is private:", ", ".join(skipped))
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write("matrix=" + json.dumps({"include": chosen}) + "\n")
+          EOF
+
+  build:
+    name: Build ${{ matrix.tag }}
+    needs: plan
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - name: The tag must match the version in the code
+        shell: bash
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          python -c "import os, sys; sys.path.insert(0, 'src'); from codereview import __version__ as v; t = os.environ['TAG'].lstrip('v'); sys.exit(0 if t == v else f'Tag {t} does not match __version__ {v}: update src/codereview/__init__.py (see docs/RELEASING.md)')"
+      - name: Qt runtime libraries, a virtual display and appimagetool
+        if: runner.os == 'Linux'
+        run: bash packaging/linux/ci-deps.sh --appimagetool
+      - name: Install pinned dependencies
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+          python -m pip install --no-deps -e .
+          if [ "$RUNNER_OS" = "macOS" ]; then python -m pip install pillow==12.3.0; fi   # app icon -> .icns
+      - name: Build, smoke-test and package
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            xvfb-run -a -s "-screen 0 1920x1080x24" python packaging/build.py
+          else
+            python packaging/build.py
+          fi
+      - name: Upload the packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: argus-${{ matrix.tag }}
+          path: |
+            dist/Argus-*-Setup.exe
+            dist/Argus-*-portable.zip
+            dist/Argus-*.AppImage
+            dist/Argus-*.tar.gz
+            dist/Argus-*.deb
+            dist/Argus-*.dmg
+          if-no-files-found: error
+
+  publish:
+    name: Publish the release
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+      - uses: actions/download-artifact@v4
+        with:
+          path: packages
+          merge-multiple: true
+      - name: Publish (whatever platforms were built; a failed platform is listed in the job summary)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          ls -l packages
+          ls packages/Argus-*-windows-x64-Setup.exe > /dev/null    # the main download must be there
+          notes="docs/releases/$TAG.md"
+          [ -f "$notes" ] || notes="docs/releases/latest.md"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" packages/* --clobber
+          else
+            gh release create "$TAG" packages/* --title "Argus $TAG" --notes-file "$notes" --draft
+          fi
+          echo "Uploaded: $(ls packages | tr '\n' ' ')" >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,9 @@
+# 給 pre-commit 用(https://pre-commit.com):提交前只檢查和上一次檢測比改過的檔案,
+# 有新的嚴重問題(品質門檻沒過)就擋下這次提交。需要先裝好 Argus 的命令列(pip install 這個專案)。
+- id: argus-changed
+  name: Argus(只檢查異動)
+  description: 和上一次檢測比,只檢查改過、新增的檔案與匯入了它們的檔案;品質門檻沒過就擋下提交。
+  entry: codereview scan . --mode quick --changed --gate
+  language: system
+  pass_filenames: false
+  always_run: true

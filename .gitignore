@@ -1,0 +1,47 @@
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+.idea/
+*.iml
+.vscode/
+
+# 打包時產生的檔案
+src/codereview/desktop/system_map.json
+packaging/version_info.txt
+# 進化量測的暫存輸出
+docs/evolution/.cache/
+
+# 個人電腦上的資料:不要提交(使用者資料夾、檢測紀錄、資料庫、金鑰)
+samples/
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.log
+logs/
+.env
+.env.*
+!.env.example
+!tests/fixtures/**/.env
+!tests/fixtures/**/.env.*
+*.pem
+*.pfx
+*.p12
+key_*.bin
+claude_key.bin
+.coverage
+coverage.xml
+htmlcov/
+# 系統與編輯器的暫存
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.swp
+*~
+# 公開版匯出的資料夾
+public-export/

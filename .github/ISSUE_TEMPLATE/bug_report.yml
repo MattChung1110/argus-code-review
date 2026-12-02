@@ -1,0 +1,55 @@
+name: Bug report
+description: Something in Argus does not work as it should
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please do **not** paste API keys, passwords or code you are not allowed to share.
+        Security problems go to the address in SECURITY.md, not here.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Add a project with ...
+        2. Run a Quick scan
+        3. Open the Issues page ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Argus version
+      description: Settings → About and maintenance (for example 0.2.0 build 20), or the commit you run from. Filled in for you when you use Report a problem in Argus.
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Scan mode
+      options: ["Quick", "Runtime", "Standard", "Deep", "Full", "Not related to a scan"]
+  - type: input
+    id: windows
+    attributes:
+      label: Operating system (Windows / macOS / Linux, version, x64 or ARM) and interface language
+      placeholder: Windows 11 23H2 x64, English  /  macOS 15 (Apple Silicon)  /  Ubuntu 24.04 x64
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: Optional. Drag images here. Please crop out anything private (paths, project names, code).
+  - type: textarea
+    id: logs
+    attributes:
+      label: Diagnostics
+      description: |
+        Optional. Settings → About and maintenance → Export diagnostics creates a zip with the version, settings (no keys) and incident records — no code.
+        Attach it or paste the relevant part.

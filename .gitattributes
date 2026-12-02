@@ -1,0 +1,10 @@
+# 文字檔在儲存庫裡一律用 LF(Windows 上 Python 的 write_text 預設寫 CRLF,會讓整個檔案看起來全改了)
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.png binary
+*.jpg binary
+*.ico binary
+*.qm binary
+*.db binary
+*.ttf binary
+*.sh text eol=lf

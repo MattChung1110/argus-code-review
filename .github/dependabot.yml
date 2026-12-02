@@ -1,0 +1,15 @@
+# Dependabot:每週檢查一次套件與 GitHub Actions 的新版本,有更新就開 PR(安全性更新另外即時通知)。
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      qt:
+        patterns: ["pyside6*", "shiboken6"]
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly
