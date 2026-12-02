@@ -19,7 +19,7 @@ dependencies = [
     "sqlalchemy>=2.0",
     "networkx>=3.3",
     "radon>=6.0",
-    "ruff>=0.6",
+    "ruff>=0.17.6",
     "bandit>=1.7.9",
     "anthropic",
     "openpyxl>=3.1",
