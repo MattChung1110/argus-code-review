@@ -6,7 +6,8 @@ The in-app version history (Settings → Release notes) lists every build in mor
 
 ## [Unreleased]
 
-Nothing yet.
+Planned for 0.2.1:
+- Update dependencies together (PySide6 6.12, anthropic, ruff, mando, packaging) and the GitHub Actions versions, regenerate the third-party notices and run the full test suite on every platform.
 
 ## [0.2.0] - 2026-12-02
 
