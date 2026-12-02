@@ -13,7 +13,7 @@ classifiers = ["License :: OSI Approved :: MIT License", "Operating System :: Mi
                "Topic :: Software Development :: Quality Assurance"]
 requires-python = ">=3.11"
 dependencies = [
-    "PySide6>=6.8",           # 需要 Qt Quick 3D(在 Addons 裡)
+    "PySide6>=6.12.0",           # 需要 Qt Quick 3D(在 Addons 裡)
     "jinja2>=3.1",
     "markupsafe>=2.1",        # reports/html.py 直接匯入它(原本靠 jinja2 順便裝進來)
     "sqlalchemy>=2.0",
