@@ -41,7 +41,7 @@ jobs:
           ARCH: ${{ matrix.arch }}
         run: |
           if [ "$WANTED" = "both" ] || [ "$WANTED" = "$ARCH" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.want.outputs.run
       - uses: actions/setup-python@v5
         if: steps.want.outputs.run
