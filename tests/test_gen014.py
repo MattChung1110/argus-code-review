@@ -105,7 +105,15 @@ def test_export_all_batches_slot_asks_for_a_folder(store, tmp_path, monkeypatch)
     out = tmp_path / "out"
     out.mkdir()
     monkeypatch.setattr(QFileDialog, "getExistingDirectory", staticmethod(lambda *a, **k: str(out)))
-    backend.exportAllBatches()
+    backend.exportAllBatches()                                             # 第 38 代起在背景做
+    import time
+
+    from PySide6.QtCore import QCoreApplication
+
+    deadline = time.monotonic() + 30
+    while backend._job is not None and time.monotonic() < deadline:
+        QCoreApplication.processEvents()
+        time.sleep(0.02)
     assert len(list(out.glob("*_回報範本.md"))) == backend._store.fix_batches(backend._project_path).__len__() >= 2
 
 

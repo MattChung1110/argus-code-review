@@ -370,8 +370,8 @@ Item {
                 wrapMode: Text.WordWrap
                 color: Constants.inkMuted
                 lineHeight: 1.45
-                text: qsTr("會刪除它在這個工具裡的 %1 次檢測紀錄和所有標記,刪除後無法復原。專案資料夾裡的檔案不會被更動。")
-                          .arg(page.pending.scanCount || 0)
+                text: Constants.plural(qsTr("會刪除它在這個工具裡的 %1 次檢測紀錄和所有標記,刪除後無法復原。專案資料夾裡的檔案不會被更動。")
+                          .arg(page.pending.scanCount || 0))
             }
             Row {
                 anchors.right: parent.right

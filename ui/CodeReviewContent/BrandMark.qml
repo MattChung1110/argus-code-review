@@ -93,7 +93,8 @@ Item {
     ToolTip.delay: 500
     ToolTip.text: qsTr("%1。青色是待命,按按鈕時閃白光,運算時金色快轉,算完閃一次結果的顏色。").arg(stateText)
     SequentialAnimation on breath {
-        loops: Animation.Infinite; running: mark.moving
+        // 光暈的亮度是 power 乘上去的:待命時 power 是 0,呼吸看不到,就不要讓整個視窗每一格重畫(R5-1)
+        loops: Animation.Infinite; running: mark.moving && mark.power > 0
         NumberAnimation { from: 0; to: 1; duration: 1600; easing.type: Easing.InOutSine }
         NumberAnimation { from: 1; to: 0; duration: 1600; easing.type: Easing.InOutSine }
     }

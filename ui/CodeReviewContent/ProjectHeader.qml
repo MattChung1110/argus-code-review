@@ -14,6 +14,18 @@ Item {
     height: Constants.headerHeight
 
     readonly property bool scanning: Backend.state === "scanning"
+    // 右上的按鈕字長(德文、法文)、視窗窄時(R7-1):專案名稱(加上一小段路徑)至少留 nameRoom;放不下時「說明」「HTML 報告」「複製摘要」
+    // 只留圖示(滑過去看字),主要動作照樣寫字
+    readonly property real nameRoom: Math.min(name.implicitWidth, 220) + 70
+    readonly property real actionsFull: {
+        var total = 0, shown = 0
+        for (var i = 0; i < actions.children.length; i++) {
+            var child = actions.children[i]
+            if (child.visible && child.fullWidth !== undefined) { total += child.fullWidth; shown++ }
+        }
+        return total + Math.max(0, shown - 1) * actions.spacing
+    }
+    readonly property bool compactActions: width - Constants.side * 2 - actionsFull - versionChip.width - 28 < nameRoom
     readonly property var tabs: [
         { "page": "launch", "label": qsTr("檢測台"), "glyph": Constants.icoTabLaunch, "count": -1, "alert": false, "needsScan": false },
         { "page": "overview", "label": qsTr("總覽"), "glyph": Constants.icoTabOverview, "count": -1, "alert": false, "needsScan": false },
@@ -114,6 +126,7 @@ Item {
 
         ActionButton {
             glyph: Constants.icoInfo
+            iconOnly: header.compactActions
             text: qsTr("說明")
             Accessible.name: qsTr("這一頁的說明與快捷鍵(F1)")
             ToolTip.visible: hovered
@@ -124,12 +137,17 @@ Item {
         ActionButton {
             visible: Backend.hasResults && !header.scanning
             glyph: Constants.icoReport
+            iconOnly: header.compactActions
+            ToolTip.visible: hovered && iconOnly
+            ToolTip.delay: 400
+            ToolTip.text: text
             text: qsTr("HTML 報告")
             onClicked: Backend.openReport()
         }
         ActionButton {
             visible: Backend.hasResults && !header.scanning
             glyph: Constants.icoCopy
+            iconOnly: header.compactActions
             text: qsTr("複製摘要")
             Accessible.name: qsTr("複製 Markdown 摘要")
             ToolTip.visible: hovered
@@ -161,9 +179,12 @@ Item {
 
         property real markX: 0
         property real markW: 0
-        // 分頁多、視窗窄的時候:先縮小間距,再收掉圖示,一排還是放得下
+        // 分頁多、視窗窄的時候:先縮小間距,再收掉圖示,一排還是放得下;字長的語言(日文、德文)
+        // 收掉圖示還放不下時,放不下的頁籤收進最右邊的「更多」選單(R7-1),不會被切掉或跑出視窗
         property real natural: 0
         readonly property int level: natural <= 0 ? 0 : natural <= width ? 0 : natural * 0.86 <= width ? 1 : 2
+        readonly property bool overflow: level === 2 && tabRow.implicitWidth > width
+        readonly property real room: overflow ? width - more.width - 8 : width      // more 的寬度固定(圖示加「更多」),不跟著內容變
         property bool markShown: false
 
         Rectangle {
@@ -179,7 +200,7 @@ Item {
             height: 2
             radius: 1
             color: Constants.ink
-            visible: tabBar.markShown && !header.scanning
+            visible: tabBar.markShown && !header.scanning && tabBar.markX + tabBar.markW <= tabBar.room
             Behavior on x {
                 NumberAnimation {
                     duration: Backend.reduceMotion ? 0 : Constants.travel - 60
@@ -201,6 +222,7 @@ Item {
             onImplicitWidthChanged: if (tabBar.level === 0) tabBar.natural = implicitWidth
 
             Repeater {
+                id: tabRepeater
                 model: header.tabs
 
                 delegate: AbstractButton {
@@ -210,8 +232,14 @@ Item {
                     required property int index
                     readonly property bool current: Backend.page === modelData.page && !header.scanning
                     readonly property bool usable: !header.scanning && (!modelData.needsScan || Backend.hasResults)
+                    // 放不下的頁籤不畫(位置照留,前面的頁籤不會跟著移動),改從「更多」選單開
+                    readonly property bool folded: x + width > tabBar.room
 
+                    objectName: "tab-" + modelData.page
                     height: tabRow.height
+                    opacity: folded ? 0 : 1
+                    focusPolicy: folded ? Qt.NoFocus : Qt.StrongFocus
+                    Accessible.ignored: folded
                     leftPadding: tabBar.level === 0 ? 9 : 5
                     rightPadding: tabBar.level === 0 ? 9 : 5
                     hoverEnabled: true
@@ -219,7 +247,7 @@ Item {
                     Accessible.name: modelData.label
                     ToolTip.visible: hovered
                     ToolTip.delay: 500
-                    ToolTip.text: index < 9 ? qsTr("%1(Ctrl+%2)").arg(modelData.label).arg(index + 1) : modelData.label
+                    ToolTip.text: index < 9 ? Backend.keyText(qsTr("%1(Ctrl+%2)").arg(modelData.label).arg(index + 1)) : modelData.label   // macOS 寫成 ⌘
 
                     function mark() {
                         tabBar.markX = tab.x + 10
@@ -267,8 +295,86 @@ Item {
                             color: tab.modelData.alert ? Constants.critical : Constants.inkFaint
                         }
                     }
-                    onClicked: Backend.setPage(modelData.page)
+                    onClicked: if (!folded) Backend.setPage(modelData.page)
                 }
+            }
+        }
+
+        // 放不下的頁籤:收進這個選單;目前所在的頁籤收在裡面時,按鈕用目前頁籤的顏色並寫出它的名字
+        AbstractButton {
+            id: more
+            objectName: "tabMore"
+            readonly property var hidden: {
+                var out = []
+                for (var i = 0; i < tabRepeater.count; i++) {
+                    var item = tabRepeater.itemAt(i)
+                    if (item && item.folded)
+                        out.push(header.tabs[i])
+                }
+                return out
+            }
+            readonly property var currentHidden: {
+                for (var i = 0; i < hidden.length; i++)
+                    if (hidden[i].page === Backend.page && !header.scanning)
+                        return hidden[i]
+                return null
+            }
+            visible: tabBar.overflow
+            anchors.right: parent.right
+            height: parent.height
+            width: moreRow.implicitWidth + 18
+            hoverEnabled: true
+            Accessible.role: Accessible.Button
+            Accessible.name: qsTr("更多頁籤")
+            ToolTip.visible: hovered
+            ToolTip.delay: 400
+            ToolTip.text: currentHidden ? qsTr("目前在「%1」;其他放不下的頁籤在這裡").arg(currentHidden.label)
+                                        : qsTr("放不下的頁籤:%1").arg(hidden.map(function(t) { return t.label }).join(", "))
+            background: Rectangle {
+                y: 4
+                height: parent.height - 10
+                radius: 6
+                color: more.hovered || moreMenu.visible ? Constants.hover : "transparent"
+                border.width: more.visualFocus ? 2 : 0
+                border.color: Constants.focus
+            }
+            contentItem: Item {
+                Row {
+                    id: moreRow
+                    anchors.centerIn: parent
+                    spacing: 6
+                    Icon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        glyph: Constants.icoMore
+                        size: 15
+                        color: more.currentHidden ? Constants.primary : Constants.inkFaint
+                    }
+                    Txt {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: qsTr("更多")
+                        font.weight: more.currentHidden ? Font.Bold : Font.Normal
+                        color: more.currentHidden ? Constants.ink : Constants.inkMuted
+                    }
+                }
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: -more.bottomPadding
+                    x: 10
+                    width: parent.width - 20
+                    height: 2
+                    radius: 1
+                    color: Constants.ink
+                    visible: more.currentHidden !== null
+                }
+            }
+            onClicked: moreMenu.popup(more, 0, more.height)
+            ActionMenu {
+                id: moreMenu
+                width: 240
+                items: more.hidden.map(function(t) {
+                    return { "text": t.label, "glyph": t.glyph,
+                             "action": function() { if (!header.scanning) Backend.setPage(t.page) } }
+                })
             }
         }
     }

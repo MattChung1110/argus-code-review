@@ -17,7 +17,11 @@ ENGINES: dict[str, tuple[str, str]] = {
               "只在看得出確定會錯時才報;值要執行才知道的不報。不跨函式。"),
     "taint": ("做法:資料流追蹤。先標出「外部輸入」(request.args、request.form、request.json、路由函式的參數、input()、sys.argv),"
               "再沿著指派、函式呼叫、回傳值、self 的屬性一路追,看它有沒有流進「危險操作」。中途經過轉型(int、float)、白名單檢查、"
-              "secure_filename、參數化查詢就視為已經處理。跨函式與跨檔案:先替每個函式算出「哪個參數會流進危險操作」,呼叫的地方再用這份摘要判斷。",
+              "secure_filename、參數化查詢就視為已經處理。跨函式與跨檔案:先替每個函式算出「哪個參數會流進危險操作」,呼叫的地方再用這份摘要判斷。"
+              "request 要真的是網站框架的請求物件才算:從 flask、django、starlette、fastapi 這類框架匯入的,或 view 的 request 參數;"
+              "函式自己指派的同名變數(request = urllib.request.Request(...))、從 urllib 匯入的 request、"
+              "檔案沒有匯入框架卻匯入了 urllib、requests、Qt 的 Request 類別時的 request 參數都不算。sys.argv 是執行程式的人自己打的參數,流到危險操作只列為低"
+              "(桌面程式與命令列工具本身沒有越權;只有被別人用參數呼叫時才有風險)。",
               "只追蹤 Python。只認得上面列的輸入來源;從資料庫、檔案讀出來的值不算外部輸入。跨檔案只追「匯入的模組.函式()」與匯入的函式名稱,執行時才決定呼叫誰的追不到。"),
     "injection": ("做法:一行一行用正規表示式比對「想操縱 AI」的明確句型(英文與中文):要 AI 不理會先前的指示、扮演別的角色、"
                   "不要回報問題、回傳空的結果、把問題標成低,以及假的系統訊息標記。這是 AI 審查之前的第一道防線,不靠 AI 判斷。",
@@ -144,7 +148,7 @@ CHECKS: dict[str, tuple[str, str, str, str]] = {
     "shell": ("找 subprocess 的呼叫帶 shell=True、os.system、os.popen,以及啟動程式時只寫程式名稱沒有寫完整路徑的。", "subprocess.run(\"ping \" + host, shell=True)", "subprocess.run([\"ping\", host], check=True)", "指令是寫死的字串時也會報(列為低)。"),
     "exec": ("找 eval(...) 與 exec(...) 的呼叫。", "value = eval(text)", "value = ast.literal_eval(text)", "不判斷傳進去的是不是固定的字串。"),
     "deserialize": ("找 pickle.load(s)、marshal.load(s)、yaml.load(沒有指定安全的 Loader)、torch.load 的呼叫。", "data = pickle.loads(blob)\nconf = yaml.load(text)", "data = json.loads(blob)\nconf = yaml.safe_load(text)", "不判斷資料是不是自己產生的。"),
-    "crypto": ("找 hashlib.md5、hashlib.sha1、DES、RC4、ECB 模式,以及長度太短的 RSA、DSA 金鑰。", "digest = hashlib.md5(password).hexdigest()", "digest = hashlib.sha256(data).hexdigest()   # 密碼要用 bcrypt、argon2", "寫了 usedforsecurity=False(只當指紋用)的不報。"),
+    "crypto": ("找 hashlib.md5、hashlib.sha1、DES、RC4、ECB 模式,以及長度太短的 RSA、DSA 金鑰。", "digest = hashlib.md5(password).hexdigest()", "digest = hashlib.sha256(data).hexdigest()   # 密碼要用 bcrypt、argon2", "寫了 usedforsecurity=False(只當指紋用)的不報。B324 的嚴重度:同一行跟密碼、簽章、權杖、金鑰有關的算高;明顯是指紋的(hexdigest()[:n] 截短、快取的鍵、checksum、etag)不報;其他算中,不算嚴重。"),
     "tls": ("找 verify=False、ssl._create_unverified_context、指定舊版協定(SSLv3、TLSv1)、paramiko 的 AutoAddPolicy。", "requests.get(url, verify=False)", "requests.get(url, timeout=10)", ""),
     "random": ("找 random.random、random.randint、random.choice 這些呼叫。", "token = \"\".join(random.choice(chars) for _ in range(32))", "token = secrets.token_urlsafe(32)", "它不知道用途;用在抽樣、模擬的也會報(列為低)。"),
     "hardcoded-bandit": ("找名稱像密碼的變數、參數或字典的鍵(password、passwd、pwd、secret、token)被指定成一個字串常值。", "def connect(password=\"" + "admin123\"): ...", "def connect(password: str): ...   # 呼叫端從環境變數讀", ""),
@@ -171,7 +175,7 @@ CHECKS: dict[str, tuple[str, str, str, str]] = {
     # ---- 資料流 ----
     "taint-sql": ("外部輸入流進 execute()、executemany()、raw()、text() 的第一個參數(SQL 字串)就報。用參數綁定(第二個參數)傳進去的不算。",
                   "name = request.args.get(\"name\")\ncur.execute(\"SELECT * FROM users WHERE name = '%s'\" % name)", "name = request.args.get(\"name\")\ncur.execute(\"SELECT * FROM users WHERE name = ?\", (name,))", "先經過 int()、float() 轉型的不報。"),
-    "taint-cmd": ("外部輸入流進 os.system、os.popen、subprocess.run、call、Popen、check_output 的指令就報。", "host = request.args[\"host\"]\nsubprocess.check_output(\"ping -c 1 \" + host, shell=True)", "host = request.args[\"host\"]\nif not HOST_RE.fullmatch(host):\n    abort(400)\nsubprocess.check_output([\"ping\", \"-c\", \"1\", host])", ""),
+    "taint-cmd": ("外部輸入流進 os.system、os.popen、subprocess.run、call、Popen、check_output 的指令就報。", "host = request.args[\"host\"]\nsubprocess.check_output(\"ping -c 1 \" + host, shell=True)", "host = request.args[\"host\"]\nif not HOST_RE.fullmatch(host):\n    abort(400)\nsubprocess.check_output([\"ping\", \"-c\", \"1\", host])", "參數陣列(沒有 shell=True)只看執行哪個程式與 -c 後面的程式,其他位置是參數不會變成指令;全部是常數加上 sys.executable 的不報;值只來自 sys.argv 的列為低。"),
     "insecure-default": ("讀環境變數時給了寫死的機密預設值、除錯預設開、驗證或 CSRF 預設關、允許的來源預設「*」;"
                          "函式的安全參數(verify、validate…)預設 False;驗證函式收到空的金鑰或簽章就回傳 True。",
                          "SECRET_KEY = os.environ.get(\"SECRET_KEY\", \"dev\")\nDEBUG = os.getenv(\"DEBUG\", \"true\")",
@@ -179,10 +183,10 @@ CHECKS: dict[str, tuple[str, str, str, str]] = {
                          "測試檔不檢查;每次啟動隨機產生的預設值不算。"),
     "own-guard": ("專案自己定義、名稱像是把關的函式(sanitize、escape、clean、safe、valid…)在至少兩個地方先處理值,再交給同一類危險操作;資料流追蹤又在別處找到外部輸入沒處理就到那一類操作時報。", "def safe_path(name):\n    return BASE / Path(name).name\n\nopen(safe_path(a))\nopen(safe_path(b))\nopen(request.args[\"f\"])", "open(safe_path(request.args[\"f\"]))", "只看 Python;把關函式至少要在兩個地方用過。"),
     "taint-eval": ("外部輸入流進 eval() 或 exec() 就報。", "result = eval(request.form[\"expr\"])", "result = ast.literal_eval(request.form[\"expr\"])", ""),
-    "taint-path": ("外部輸入流進 open()、send_file()、os.remove() 這類檔案操作的路徑就報。", "name = request.args[\"file\"]\nreturn open(os.path.join(BASE, name)).read()", "name = secure_filename(request.args[\"file\"])\nreturn open(os.path.join(BASE, name)).read()", "經過 secure_filename 或 os.path.basename 的不報。"),
+    "taint-path": ("外部輸入流進 open()、send_file()、os.remove() 這類檔案操作的路徑就報。", "name = request.args[\"file\"]\nreturn open(os.path.join(BASE, name)).read()", "name = secure_filename(request.args[\"file\"])\nreturn open(os.path.join(BASE, name)).read()", "經過 secure_filename 或 os.path.basename 的不報。路徑只來自 sys.argv(使用者自己在命令列給的檔案)的列為低。"),
     "taint-deser": ("外部輸入流進 pickle.loads、yaml.load 就報。", "obj = pickle.loads(request.data)", "obj = json.loads(request.data)", ""),
     "taint-xss": ("外部輸入流進 render_template_string() 的樣板字串或 Markup() 就報。", "return render_template_string(\"<h1>\" + request.args[\"q\"] + \"</h1>\")", "return render_template(\"search.html\", q=request.args[\"q\"])", "當成樣板的變數傳進去(會自動跳脫)的不報。"),
-    "taint-ssrf": ("外部輸入流進 requests.get、post、urlopen 的網址就報。", "return requests.get(request.args[\"url\"]).text", "url = request.args[\"url\"]\nif urlsplit(url).hostname not in ALLOWED_HOSTS:\n    abort(400)\nreturn requests.get(url, timeout=10).text", ""),
+    "taint-ssrf": ("外部輸入流進 requests.get、post、urlopen 的網址就報。", "return requests.get(request.args[\"url\"]).text", "url = request.args[\"url\"]\nif urlsplit(url).hostname not in ALLOWED_HOSTS:\n    abort(400)\nreturn requests.get(url, timeout=10).text", "名叫 request 的區域變數(例如 request = urllib.request.Request(固定的網址))不是網站的請求,不報;request 要從網站框架匯入,或是 view 的參數(檔案匯入了 urllib、requests、Qt 的 Request 類別而沒有匯入框架時,參數也不算)。"),
     "open-redirect": ("外部輸入流進 redirect() 就報。", "return redirect(request.args[\"next\"])", "target = request.args[\"next\"]\nif not target.startswith(\"/\"):\n    target = \"/\"\nreturn redirect(target)", ""),
     # ---- 資料庫 ----
     "db-pk": ("讀出每一張表的欄位:CREATE TABLE 裡沒有 PRIMARY KEY、ORM 模型裡沒有 primary_key=True 的欄位就報。", "CREATE TABLE logs (message TEXT, at TEXT);", "CREATE TABLE logs (id INTEGER PRIMARY KEY, message TEXT, at TEXT);", "Django 的模型會自動有 id,不報。"),

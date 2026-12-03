@@ -544,7 +544,7 @@ Flickable {
                 palette.windowText: Constants.ink
                 font.family: Constants.textFamily
                 font.pixelSize: Constants.sizeBody
-                text: qsTr("同時送出 %1 個檔案給 AI(比較快)").arg(Backend.aiParallelFiles)
+                text: Constants.plural(qsTr("同時送出 %1 個檔案給 AI(比較快)").arg(Backend.aiParallelFiles))
                 onToggled: Backend.setAiParallel(checked)
             }
             Txt {
@@ -685,7 +685,7 @@ Flickable {
         anchors.top: dataCard.bottom
         anchors.topMargin: Constants.gutter
         width: page.column
-        height: usageColumn.implicitHeight + 78
+        height: usageColumn.implicitHeight + noteBelow + 78
         title: qsTr("資料去向")
         note: page.usage.loading ? qsTr("正在計算…") : qsTr("共 %1").arg(page.usage.totalText || "")
 
@@ -702,8 +702,9 @@ Flickable {
                     required property int index
                     readonly property real share: page.usage.total > 0 ? modelData.bytes / page.usage.total : 0
                     width: usageColumn.width
-                    height: 44
-                    Txt { width: 130; text: Constants.tx(areaRow.modelData.label); font.pixelSize: Constants.sizeSmall }
+                    height: Math.max(44, areaLabel.implicitHeight + 10)
+                    // 名稱太長(德文「Vorher-Nachher-Snapshots」)時折行,不蓋到長條(R7-1)
+                    Txt { id: areaLabel; width: 130; wrapMode: Text.Wrap; text: Constants.tx(areaRow.modelData.label); font.pixelSize: Constants.sizeSmall }
                     Rectangle {
                         x: 140
                         y: 6
@@ -744,7 +745,7 @@ Flickable {
         anchors.top: usageCard.bottom
         anchors.topMargin: Constants.gutter
         width: page.column
-        height: retentionColumn.implicitHeight + 78
+        height: retentionColumn.implicitHeight + noteBelow + 78
         title: qsTr("保存規則與清理")
         note: qsTr("0 表示不清理;預設全部不清理")
 
@@ -761,11 +762,12 @@ Flickable {
                     { "key": "keep_reports_days", "label": qsTr("自動存的 HTML 報告保留"), "unit": qsTr("天") },
                     { "key": "keep_logs_days", "label": qsTr("每次檢測的執行紀錄檔保留"), "unit": qsTr("天") }
                 ]
+                // 名稱與單位都可以折行:德文、日文的字比較長,不會蓋到輸入框或跑出卡片(R7-1)
                 delegate: Row {
                     id: rule
                     required property var modelData
                     spacing: 12
-                    Txt { width: 230; anchors.verticalCenter: parent.verticalCenter; text: rule.modelData.label; font.pixelSize: Constants.sizeSmall }
+                    Txt { width: 230; anchors.verticalCenter: parent.verticalCenter; wrapMode: Text.WordWrap; text: rule.modelData.label; font.pixelSize: Constants.sizeSmall }
                     Field {
                         width: 90
                         objectName: "retention_" + rule.modelData.key
@@ -774,7 +776,14 @@ Flickable {
                         validator: IntValidator { bottom: 0; top: 3650 }
                         onEditingFinished: Backend.setRetention(rule.modelData.key, parseInt(text || "0"))
                     }
-                    Txt { anchors.verticalCenter: parent.verticalCenter; text: rule.modelData.unit; muted: true; font.pixelSize: Constants.sizeSmall }
+                    Txt {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.min(implicitWidth, retentionColumn.width - 230 - 90 - 24)
+                        wrapMode: Text.WordWrap
+                        text: rule.modelData.unit
+                        muted: true
+                        font.pixelSize: Constants.sizeSmall
+                    }
                 }
             }
             Rectangle { width: parent.width; height: 1; color: Constants.line }
@@ -785,8 +794,8 @@ Flickable {
                 lineHeight: 1.4
                 text: page.usage.loading ? qsTr("正在計算照現在的規則會清掉什麼…")
                     : retentionCard.plan.empty ? qsTr("照現在的規則,沒有要清理的東西。")
-                    : qsTr("照現在的規則會清掉:%1 次檢測改成只留摘要(共 %2 個問題)、%3 個舊檔案,大約空出 %4。修改流程用到的檢測與畫面上正在看的這一次不會清。")
-                        .arg(retentionCard.plan.scans).arg(retentionCard.plan.findings).arg(retentionCard.plan.files).arg(retentionCard.plan.totalText)
+                    : Constants.plural(qsTr("照現在的規則會清掉:%1 次檢測改成只留摘要(共 %2 個問題)、%3 個舊檔案,大約空出 %4。修改流程用到的檢測與畫面上正在看的這一次不會清。")
+                        .arg(retentionCard.plan.scans).arg(retentionCard.plan.findings).arg(retentionCard.plan.files).arg(retentionCard.plan.totalText))
             }
             Repeater {
                 model: retentionCard.plan.rows || []
@@ -795,7 +804,7 @@ Flickable {
                     spacing: 14
                     Txt { width: 260; elide: Text.ElideRight; text: modelData.name; font.pixelSize: Constants.sizeSmall; muted: true }
                     Txt { width: 150; text: modelData.finishedAt; font.pixelSize: Constants.sizeSmall; muted: true }
-                    Txt { width: 110; text: qsTr("%1 個問題").arg(modelData.findings); font.pixelSize: Constants.sizeSmall; muted: true }
+                    Txt { width: 110; text: Constants.plural(qsTr("%1 個問題").arg(modelData.findings)); font.pixelSize: Constants.sizeSmall; muted: true }
                     Txt { text: modelData.text; font.pixelSize: Constants.sizeSmall; muted: true }
                 }
             }
@@ -906,7 +915,7 @@ Flickable {
         height: 760
         title: qsTr("系統架構")
         note: page.systemView === "components" ? qsTr("實線是呼叫,虛線是資料")
-            : qsTr("共 %1 個程式檔").arg(page.arch.total || 0)
+            : Constants.plural(qsTr("共 %1 個程式檔").arg(page.arch.total || 0))
         readonly property var archGroups: (page.arch.groups || [])
 
         Segmented {
@@ -946,9 +955,11 @@ Flickable {
         }
 
         Diagram {
+            objectName: "systemDiagram"
             visible: page.systemView === "components"
             anchors.fill: parent
             anchors.bottomMargin: 40
+            wrapText: true              // 方塊夠高:每一行都折行顯示完整(第 37 代)
             cols: 5
             rows: 3
             nodes: [
@@ -1117,7 +1128,7 @@ Flickable {
         anchors.top: flowCard.bottom
         anchors.topMargin: 16
         width: page.wide
-        height: stepsColumn.implicitHeight + 78
+        height: stepsColumn.implicitHeight + noteBelow + 78
         title: qsTr("每一步怎麼做")
         note: qsTr("做什麼、怎麼做、產出什麼、做不到什麼")
 
@@ -1125,6 +1136,18 @@ Flickable {
             id: stepsColumn
             width: parent.width
             spacing: 22
+            // 左邊的小標(產出、怎麼做、做不到…)照最長的那個排寬度:法文「Ce qu'elle fait」以前會蓋到說明(R7-1)
+            FontMetrics { id: tagMetrics; font.family: Constants.textFamily; font.pixelSize: Constants.sizeSmall }
+            readonly property real tagWidth: {
+                var widest = 0
+                if (!(tagMetrics.font.pixelSize > 0))
+                    return 64
+                var steps = page.flowSteps || []
+                for (var i = 0; i < steps.length; i++)
+                    for (var j = 0; j < steps[i].rows.length; j++)
+                        widest = Math.max(widest, tagMetrics.advanceWidth(steps[i].rows[j][0]))
+                return Math.min(140, Math.max(64, Math.ceil(widest) + 4))
+            }
             Repeater {
                 model: page.flowSteps
                 delegate: Column {
@@ -1142,15 +1165,16 @@ Flickable {
                             height: Math.max(tag.implicitHeight, body.implicitHeight)
                             Txt {
                                 id: tag
-                                width: 64
+                                width: stepsColumn.tagWidth
+                                wrapMode: Text.WordWrap
                                 text: line.modelData[0]
                                 font.pixelSize: Constants.sizeSmall
                                 color: line.modelData[0] === qsTr("做不到") ? Constants.high : Constants.inkMuted
                             }
                             Txt {
                                 id: body
-                                x: 76
-                                width: line.width - 76
+                                x: stepsColumn.tagWidth + 12
+                                width: line.width - x
                                 wrapMode: Text.WordWrap
                                 lineHeight: 1.45
                                 text: line.modelData[1]
@@ -1174,7 +1198,7 @@ Flickable {
         anchors.top: title.bottom
         anchors.topMargin: 16
         width: page.column
-        height: aboutColumn.implicitHeight + 78
+        height: aboutColumn.implicitHeight + noteBelow + 78
         title: qsTr("Argus %1 · 版次 %2").arg(Backend.versionInfo.version).arg(Backend.versionInfo.build)
         note: Backend.versionInfo.date || ""
         Column {
@@ -1326,7 +1350,7 @@ Flickable {
         anchors.top: aboutCard.bottom
         anchors.topMargin: 16
         width: page.column
-        height: legalColumn.implicitHeight + 78
+        height: legalColumn.implicitHeight + noteBelow + 78
         title: qsTr("授權條款、隱私說明、第三方授權")
         note: qsTr("docs/legal 有同樣內容的文件")
         Column {
@@ -1382,6 +1406,7 @@ Flickable {
     // ---- 版本紀錄:每個版次更新了什麼(新的在上面)----
     Card {
         id: releaseCard
+        objectName: "releaseCard"
         opacity: page.reveal
         transform: Translate { y: (1 - page.reveal) * 8 }
         visible: page.section === "releases"
@@ -1389,7 +1414,7 @@ Flickable {
         anchors.top: title.bottom
         anchors.topMargin: 16
         width: page.column
-        height: releaseColumn.implicitHeight + 78
+        height: releaseColumn.implicitHeight + noteBelow + 78
         title: qsTr("版本紀錄")
         note: qsTr("目前是 Argus %1,版次 %2(%3)。版本號改的是分數、規則這類會影響結果的東西;版次是每一次的更新")
               .arg(Backend.versionInfo.version).arg(Backend.versionInfo.build).arg(Backend.versionInfo.date)
@@ -1483,7 +1508,9 @@ Flickable {
                 font.pixelSize: Constants.sizeSmall
                 text: qsTr("程式當掉的那一刻沒辦法寫東西,所以 Argus 會在下一次啟動時檢查:上次沒有正常結束,就記一筆「當機」,附上當時 Python 在做什麼,以及 Windows 記下的出錯模組與例外代碼。回報問題時,把那一筆複製給我就可以。")
             }
-            Row {
+            // 篩選與按鈕放不進一行時換行(德文、日文的按鈕比較長,以前會跑出卡片)(R7-1)
+            Flow {
+                width: parent.width
                 spacing: 10
                 Segmented {
                     segmentWidth: 92

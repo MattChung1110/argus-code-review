@@ -37,7 +37,10 @@ def manifests(root: Path) -> list[Path]:
     """專案裡的宣告檔(最多 MAX_MANIFESTS 個,淺的先)。"""
     names = {name for name, *_rest in ECOSYSTEMS}
     found: list[Path] = []
+    from codereview.discovery import prune_default
+
     for dirpath, dirnames, filenames in os.walk(root):          # 不走進 node_modules 這類資料夾(可能有幾十萬個檔案)
+        prune_default(dirpath, dirnames)                        # 第 38 代:和檢測同一套預設略過的資料夾
         dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS and not d.startswith(".") or d in (".circleci",))
         found += [Path(dirpath) / name for name in sorted(filenames) if name in names]
         if len(found) >= MAX_MANIFESTS:
@@ -221,8 +224,11 @@ KNOWN_BAD = {
 
 def _files_named(root: Path, name: str) -> list[Path]:
     """專案裡叫這個名字的檔案(不走進 node_modules 這類資料夾;最多 50 個)。"""
+    from codereview.discovery import prune_default
+
     found = []
     for dirpath, dirnames, filenames in os.walk(root):
+        prune_default(dirpath, dirnames)
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS and not d.startswith(".")]
         if name in filenames:
             found.append(Path(dirpath) / name)

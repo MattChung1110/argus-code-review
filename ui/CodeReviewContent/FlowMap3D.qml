@@ -5,6 +5,7 @@ import QtQuick3D.Helpers
 import QtQuick.Shapes
 import CodeReview
 import CodeReviewBackend
+import "Declutter.js" as Declutter
 
 // 資料流向圖(3D):和總覽的網狀圖同一種畫法,一顆半透明、發光的球。
 //
@@ -23,7 +24,14 @@ Item {
     readonly property var edges: graph.edges || []
     readonly property var columns: graph.columns || []
     readonly property string chosen: Backend.flowNode.id || ""
-    readonly property bool alive: visible && !Backend.reduceMotion
+    // 動畫只在醒著的時候跑:停手幾秒後睡著,不再一直重畫(R5-1)
+    readonly property bool alive: visible && !Backend.reduceMotion && wake.awake
+    IdleWake { id: wake }
+    onVisibleChanged: if (visible) wake.poke()
+    onChosenChanged: wake.poke()
+    onSearchTextChanged: wake.poke()
+    onNodeFilterChanged: wake.poke()
+    onLineFilterChanged: wake.poke()
     property int hovered: -1
     // 搜尋與篩選:不符合的節點變暗,只畫兩端都符合、種類也符合的線
     property string searchText: ""
@@ -77,6 +85,17 @@ Item {
     readonly property real outerR: 640
 
     Component.onCompleted: { ready = true; rev++ }
+    // ---- 第一次建立分段(R10-1)----
+    // 一次全部建好的話,第一格要畫的東西太多(發光效果的畫布、幾百個球、幾百條線、箭頭與名稱),
+    // 繪圖執行緒那一格要半秒,畫面停住。分成三格:先只有背景、星塵與發光效果,下一格加上節點,
+    // 再下一格才加上連線、箭頭、外環與名稱。每一格畫完(frameSwapped)才進下一段;看不到這張圖時不往下建
+    property int stage: 0
+    readonly property bool built: stage >= 2
+    Connections {
+        target: map.Window.window
+        enabled: map.stage < 2
+        function onFrameSwapped() { if (map.visible) map.stage++ }
+    }
     NumberAnimation on flowT { from: 0; to: 1; duration: 2800; loops: Animation.Infinite; running: map.alive }
     SequentialAnimation on beat {
         loops: Animation.Infinite; running: map.alive
@@ -89,8 +108,8 @@ Item {
         running: map.alive && map.chosen === "" && !turnDrag.active && !panDrag.active
     }
     onSpinAngleChanged: rev++
-    onZoomChanged: rev++
-    onPanChanged: rev++
+    onZoomChanged: { rev++; wake.poke() }
+    onPanChanged: { rev++; wake.poke() }
     onWidthChanged: rev++
     onHeightChanged: rev++
 
@@ -159,6 +178,8 @@ Item {
     // 連線依顏色分成幾組,每組合成一個幾何體;和選取的節點有關的另外一組,最亮
     readonly property var lines: {
         var out = { "input": [], "read": [], "write": [], "call": [], "output": [], "tainted": [], "lit": [] }
+        if (!built)
+            return out
         for (var i = 0; i < edges.length; i++) {
             var e = edges[i], a = at(e.a), b = at(e.b)
             if (chosen === "" && !edgeShown(e))
@@ -166,6 +187,57 @@ Item {
             var mine = chosen !== "" && (e.from === chosen || e.to === chosen)
             var list = mine ? out.lit : out[bucket(e)]
             list.push(a); list.push(b)
+        }
+        return out
+    }
+
+    // ---- 重複很多次的東西:一種一張實例表,一個 Model 畫完(R10-1 instancing)----
+    // 原本一個箭頭是一個 Node 加一個 Model(259 條線、雙向的兩端各一個 = 518 組),一個光點一個 Model,
+    // 一個紅色外環一個 Model:切到 3D 的那一刻要一次建立上千個物件(畫面停住),之後也一直佔著記憶體。
+    // 箭頭:一個小圓錐,尖端指向資料去的那一端;雙向的兩端各一個(見 RowInstances 的 rows)
+    readonly property var arrowRows: {
+        var out = []
+        if (edges.length > 400 || !built)
+            return out
+        for (var i = 0; i < edges.length; i++) {
+            var e = edges[i]
+            var mine = chosen !== "" && (e.from === chosen || e.to === chosen)
+            if (chosen === "" ? !edgeShown(e) : !mine)
+                continue
+            var hue = mine ? Constants.glow : edgeTone(e), w = mine ? 0.11 : 0.085, h = mine ? 0.26 : 0.2
+            for (var back = 0; back < (e.twoWay ? 2 : 1); back++) {
+                var from = back ? e.b : e.a, to = back ? e.a : e.b
+                var a = at(from), b = at(to), length = Math.max(1, a.minus(b).length())
+                var p = b.plus(a.minus(b).times((nodeSize(nodes[to]) * 50 + 20) / length))
+                out.push(p.x, p.y, p.z, w, h, w, b.x - a.x, b.y - a.y, b.z - a.z, hue.r, hue.g, hue.b, mine ? 1 : 0.9)
+            }
+        }
+        return out
+    }
+    // 流動的亮點:往資料流動的方向走;雙向的走過去再走回來(見 RowInstances 的 tracks)
+    readonly property var sparkTracks: {
+        var out = []
+        if (!alive || edges.length > 220 || !built)
+            return out
+        for (var i = 0; i < edges.length; i++) {
+            var e = edges[i]
+            if (chosen === "" ? !edgeShown(e) : !(e.from === chosen || e.to === chosen))
+                continue
+            var a = at(e.a), b = at(e.b), hue = edgeTone(e)
+            out.push(a.x, a.y, a.z, b.x, b.y, b.z, (i * 0.37) % 1, e.twoWay ? 1 : 0, 0.07,
+                     Math.min(1, hue.r * 1.6 + 0.3), Math.min(1, hue.g * 1.6 + 0.3), Math.min(1, hue.b * 1.6 + 0.3), 1)
+        }
+        return out
+    }
+    // 紅色外環:有未驗證的外部輸入經過的節點(資料表除外)
+    readonly property var taintRows: {
+        var out = []
+        for (var i = 0; built && i < nodes.length; i++) {
+            var n = nodes[i]
+            if (!n.tainted || n.kind === "table" || !related(i))
+                continue
+            var p = at(i), wide = nodeSize(n) * (chosen === n.id ? 1.2 : hovered === i ? 1.1 : 1) * 74
+            out.push(p.x, p.y, p.z, wide, wide, wide, 0, 0, 0, 1, 1, 1, 1)
         }
         return out
     }
@@ -236,7 +308,8 @@ Item {
         environment: ExtendedSceneEnvironment {
             backgroundMode: SceneEnvironment.Transparent
             antialiasingMode: SceneEnvironment.MSAA
-            antialiasingQuality: SceneEnvironment.High
+            // 反鋸齒 2 倍(R10-1;原本 4 倍):看不出差別,少佔約 30 MB
+            antialiasingQuality: SceneEnvironment.Medium
             glowEnabled: true
             glowStrength: 0.9
             glowIntensity: 0.85
@@ -343,119 +416,92 @@ Item {
                 geometry: ProceduralMesh { id: litMesh; primitiveMode: ProceduralMesh.Lines; positions: map.lines.lit }
                 materials: PrincipledMaterial { lighting: PrincipledMaterial.NoLighting; baseColor: Constants.glow; depthDrawMode: Material.NeverDepthDraw }
             }
-            // 流動的亮點:往資料流動的方向走
+            // 流動的亮點:往資料流動的方向走(全部是同一個 Model;位置跟著 flowT 算)
+            Model {
+                objectName: "flowSparks"
+                visible: map.alive && sparks.count > 0
+                source: "#Sphere"
+                instancing: RowInstances { id: sparks; tracks: map.sparkTracks; t: map.flowT }
+                materials: PrincipledMaterial { lighting: PrincipledMaterial.NoLighting; baseColor: Constants.white }
+            }
+
+            // 箭頭:一個小圓錐,尖端指向資料去的那一端。雙向的兩端各一個(全部是同一個 Model)
+            Model {
+                objectName: "flowArrows"
+                visible: arrows.count > 0
+                source: "#Cone"
+                instancing: RowInstances { id: arrows; rows: map.arrowRows }
+                materials: PrincipledMaterial {
+                    lighting: PrincipledMaterial.NoLighting
+                    baseColor: Constants.white
+                    alphaMode: PrincipledMaterial.Blend
+                }
+            }
+
+            // 紅色外環:有未驗證的外部輸入經過這裡(全部是同一個 Model;三個互相垂直的圈跟著節拍慢慢轉)
+            Model {
+                objectName: "flowTaintRings"
+                visible: taints.count > 0
+                geometry: ringGeometry
+                instancing: RowInstances {
+                    id: taints
+                    rows: map.taintRows
+                    facing: Quaternion.fromEulerAngles(0, map.beat * 24, 0)       // 繞 Y 轉 beat * 24 度
+                }
+                materials: PrincipledMaterial {
+                    lighting: PrincipledMaterial.NoLighting
+                    baseColor: Constants.critical
+                    alphaMode: PrincipledMaterial.Blend
+                    opacity: 0.55 + 0.35 * map.beat
+                    depthDrawMode: Material.NeverDepthDraw
+                }
+            }
+            // 白色外圈:選取中(整張圖只有一個)
+            Model {
+                readonly property int sel: {
+                    for (var i = 0; i < map.nodes.length; i++)
+                        if (map.nodes[i].id === map.chosen)
+                            return i
+                    return -1
+                }
+                visible: sel >= 0
+                geometry: ringGeometry
+                position: map.at(Math.max(0, sel))
+                readonly property real wide: sel >= 0 ? map.nodeSize(map.nodes[sel]) * 1.2 * 92 : 1
+                scale: Qt.vector3d(wide, wide, wide)
+                materials: PrincipledMaterial { lighting: PrincipledMaterial.NoLighting; baseColor: Constants.white; depthDrawMode: Material.NeverDepthDraw }
+            }
+
+            // 節點:半透明、有高光的玻璃球(和網狀圖一樣)。資料表是方塊。每個節點只有一個 Model
             Repeater3D {
-                model: map.alive && map.edges.length <= 220 ? map.edges : []
+                model: map.stage >= 1 ? map.nodes : []
                 delegate: Model {
-                    required property var modelData
-                    required property int index
-                    readonly property real phase: (map.flowT + (index * 0.37) % 1) % 1
-                    // 單向:從來源走到目的,再從頭來。雙向:走過去再走回來
-                    readonly property real t: modelData.twoWay ? (phase < 0.5 ? phase * 2 : 2 - phase * 2) : phase
-                    readonly property vector3d a: map.at(modelData.a)
-                    readonly property vector3d b: map.at(modelData.b)
-                    readonly property color hue: map.edgeTone(modelData)
-                    visible: map.chosen === "" ? map.edgeShown(modelData) : (modelData.from === map.chosen || modelData.to === map.chosen)
-                    source: "#Sphere"
-                    position: Qt.vector3d(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t)
-                    scale: Qt.vector3d(0.07, 0.07, 0.07)
-                    materials: PrincipledMaterial {
-                        lighting: PrincipledMaterial.NoLighting
-                        baseColor: Qt.rgba(Math.min(1, hue.r * 1.6 + 0.3), Math.min(1, hue.g * 1.6 + 0.3), Math.min(1, hue.b * 1.6 + 0.3), 1)
-                    }
-                }
-            }
-
-            // 箭頭:一個小圓錐,尖端指向資料去的那一端。雙向的兩端各一個
-            Repeater3D {
-                model: map.edges.length <= 400 ? map.edges.length * 2 : 0
-                delegate: Node {
-                    id: arrow
-                    required property int index
-                    readonly property var edge: map.edges[Math.floor(index / 2)]
-                    readonly property bool back: index % 2 === 1                 // 第二個:反方向的箭頭,只有雙向的才畫
-                    readonly property int fromIndex: back ? edge.b : edge.a
-                    readonly property int toIndex: back ? edge.a : edge.b
-                    readonly property vector3d a: map.at(fromIndex)
-                    readonly property vector3d b: map.at(toIndex)
-                    readonly property real length: Math.max(1, a.minus(b).length())
-                    readonly property real gap: map.nodeSize(map.nodes[toIndex]) * 50 + 20
-                    readonly property color hue: map.edgeTone(edge)
-                    readonly property bool mine: map.chosen !== "" && (edge.from === map.chosen || edge.to === map.chosen)
-                    visible: (!back || edge.twoWay) && (map.chosen === "" ? map.edgeShown(edge) : mine)
-                    position: b.plus(a.minus(b).times(gap / length))
-                    rotation: Quaternion.lookAt(a, b)
-                    Model {
-                        source: "#Cone"
-                        eulerRotation.x: -90
-                        scale: Qt.vector3d(arrow.mine ? 0.11 : 0.085, arrow.mine ? 0.26 : 0.2, arrow.mine ? 0.11 : 0.085)
-                        materials: PrincipledMaterial {
-                            lighting: PrincipledMaterial.NoLighting
-                            baseColor: arrow.mine ? Constants.glow : arrow.hue
-                            alphaMode: PrincipledMaterial.Blend
-                            opacity: arrow.mine ? 1 : 0.9
-                        }
-                    }
-                }
-            }
-
-            // 節點:半透明、有高光的玻璃球(和網狀圖一樣)。資料表是方塊
-            Repeater3D {
-                model: map.nodes
-                delegate: Node {
                     id: cell
                     required property var modelData
                     required property int index
+                    readonly property int nodeIndex: index
                     readonly property bool mine: map.chosen === modelData.id
                     readonly property bool dim: !map.related(index)
                     readonly property color hue: map.tone(modelData)
                     readonly property real size: map.nodeSize(modelData) * (mine ? 1.2 : map.hovered === index ? 1.1 : 1)
                     position: map.at(index)
-
-                    Model {
-                        readonly property int nodeIndex: cell.index
-                        source: cell.modelData.kind === "table" ? "#Cube" : "#Sphere"
-                        pickable: true
-                        scale: cell.modelData.kind === "table" ? Qt.vector3d(cell.size * 0.8, cell.size * 0.8, cell.size * 0.8)
-                                                               : Qt.vector3d(cell.size, cell.size, cell.size)
-                        eulerRotation: cell.modelData.kind === "table" ? Qt.vector3d(28, 36, 0) : Qt.vector3d(0, 0, 0)
-                        materials: PrincipledMaterial {
-                            baseColor: cell.dim ? Constants.cellDim : cell.hue
-                            roughness: 0.22
-                            specularAmount: 1
-                            clearcoatAmount: 0.6
-                            clearcoatRoughnessAmount: 0.15
-                            alphaMode: PrincipledMaterial.Blend
-                            opacity: cell.dim ? 0.3 : 1
-                            emissiveFactor: {
-                                var gain = cell.dim ? 0.02 : cell.mine ? 1.1 : map.hovered === cell.index ? 0.7 : 0.32
-                                return Qt.vector3d(cell.hue.r * gain, cell.hue.g * gain, cell.hue.b * gain)
-                            }
-                            Behavior on opacity { NumberAnimation { duration: Backend.reduceMotion ? 0 : 220 } }
+                    source: modelData.kind === "table" ? "#Cube" : "#Sphere"
+                    pickable: true
+                    scale: modelData.kind === "table" ? Qt.vector3d(size * 0.8, size * 0.8, size * 0.8) : Qt.vector3d(size, size, size)
+                    eulerRotation: modelData.kind === "table" ? Qt.vector3d(28, 36, 0) : Qt.vector3d(0, 0, 0)
+                    materials: PrincipledMaterial {
+                        baseColor: cell.dim ? Constants.cellDim : cell.hue
+                        roughness: 0.22
+                        specularAmount: 1
+                        clearcoatAmount: 0.6
+                        clearcoatRoughnessAmount: 0.15
+                        alphaMode: PrincipledMaterial.Blend
+                        opacity: cell.dim ? 0.3 : 1
+                        emissiveFactor: {
+                            var gain = cell.dim ? 0.02 : cell.mine ? 1.1 : map.hovered === cell.index ? 0.7 : 0.32
+                            return Qt.vector3d(cell.hue.r * gain, cell.hue.g * gain, cell.hue.b * gain)
                         }
-                    }
-                    // 紅色外環:有未驗證的外部輸入經過這裡
-                    Model {
-                        visible: cell.modelData.tainted && cell.modelData.kind !== "table" && !cell.dim
-                        geometry: ringGeometry
-                        readonly property real wide: cell.size * 74
-                        scale: Qt.vector3d(wide, wide, wide)
-                        eulerRotation.y: map.beat * 24
-                        materials: PrincipledMaterial {
-                            lighting: PrincipledMaterial.NoLighting
-                            baseColor: Constants.critical
-                            alphaMode: PrincipledMaterial.Blend
-                            opacity: 0.55 + 0.35 * map.beat
-                            depthDrawMode: Material.NeverDepthDraw
-                        }
-                    }
-                    // 白色外圈:選取中
-                    Model {
-                        visible: cell.mine
-                        geometry: ringGeometry
-                        readonly property real wide: cell.size * 92
-                        scale: Qt.vector3d(wide, wide, wide)
-                        materials: PrincipledMaterial { lighting: PrincipledMaterial.NoLighting; baseColor: Constants.white; depthDrawMode: Material.NeverDepthDraw }
+                        Behavior on opacity { NumberAnimation { duration: Backend.reduceMotion ? 0 : 220 } }
                     }
                 }
             }
@@ -492,6 +538,7 @@ Item {
         onTranslationChanged: {
             pivot.eulerRotation = Qt.vector3d(Math.max(-89, Math.min(89, from.x - translation.y * 0.3)), from.y - translation.x * 0.3, 0)
             map.rev++
+            wake.poke()
         }
     }
     DragHandler {
@@ -510,6 +557,7 @@ Item {
     }
     HoverHandler {
         onPointChanged: {
+            wake.pokeAt(point.position)
             if (turnDrag.active || panDrag.active)
                 return
             map.hovered = map.hit(point.position.x, point.position.y)
@@ -526,6 +574,40 @@ Item {
     }
 
     // ---- 節點名稱:畫在 3D 畫面上面的平面文字,跟著節點走;可以直接點名稱選取 ----
+    // 名稱不疊在一起(R10-1,和資料庫 3D 一樣用 Declutter):選到的、滑鼠指著的先放,再來是來源、出口、資料表,
+    // 再來是有未驗證輸入的檔案;和已經放好的名稱重疊的就不顯示(原本大型專案的檔案名稱擠成一整片,一個都看不清楚)
+    function wantsLabel(i) {
+        var n = nodes[i]
+        return related(i) && (chosen !== "" || hovered === i || n.kind !== "module" || n.tainted || counts.module <= 24)
+    }
+    // 哪些名稱要顯示:拖曳時鏡頭一動 rev 會連加好幾次,每次都重排一百多個名稱太慢(拖曳卡 0.3 秒)。
+    // 改成同一輪事件只重排一次(labelRev);位置直接算,不經過 project(),才不會又跟著 rev 每次重算
+    property int labelRev: 0
+    onRevChanged: Qt.callLater(map.bumpLabels)
+    function bumpLabels() { labelRev++ }
+    readonly property var labelKeep: {
+        var bump = labelRev, rects = []
+        if (!ready || !built || view.width <= 0)
+            return ({})
+        for (var i = 0; i < nodes.length; i++) {
+            if (!wantsLabel(i))
+                continue
+            var spot = view.mapFrom3DScene(spin.mapPositionToScene(at(i))), n = nodes[i]
+            if (spot.z <= 0)
+                continue
+            var mine = chosen === n.id
+            var w = (n.label || "").length * (mine ? 7.6 : 6.4) + 8
+            var prio = mine || hovered === i ? 3 : n.kind !== "module" ? 2 : n.tainted ? 1 : 0
+            rects.push({ "i": i, "x": spot.x - w / 2, "y": spot.y + 14 + nodeSize(n) * 18 / zoom, "w": w, "h": mine ? 22 : 18, "prio": prio })
+        }
+        return Declutter.keep(rects, 2)
+    }
+    readonly property int labelCount: {
+        var n = 0
+        for (var k in labelKeep)
+            n++
+        return n
+    }
     Repeater {
         model: map.nodes
         delegate: AbstractButton {
@@ -537,8 +619,7 @@ Item {
             readonly property vector3d spot: map.project(map.at(index))
             readonly property bool mine: map.chosen === modelData.id
             // 檔案很多時,平常只標出來源、出口、資料表與有風險的檔案;選取之後標出有關的全部
-            visible: spot.z > 0 && map.related(index)
-                     && (map.chosen !== "" || map.hovered === index || modelData.kind !== "module" || modelData.tainted || map.counts.module <= 24)
+            visible: spot.z > 0 && map.labelKeep[index] === true
             x: spot.x - width / 2
             y: spot.y + 14 + map.nodeSize(modelData) * 18 / map.zoom
             padding: 3

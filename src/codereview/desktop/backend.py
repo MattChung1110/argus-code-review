@@ -40,13 +40,14 @@ from codereview.desktop import control, timing, charts, flowlabels, flowmap, neu
 from codereview.models import SEVERITY_LABELS
 from codereview.reports import fixloop, fixprompt, fixreport, fixreports
 from codereview.trial import cases as trial_cases, replay as trial_replay, runner as trial_runner, testdb
-from codereview.desktop import insights
+from codereview.desktop import insights, sentences
+from codereview.desktop import keys
 from codereview import modules as module_map
 from codereview import incidents
 from codereview.desktop import featurejob, featuremap, uilive, uishot
 from codereview.desktop.findings_model import FindingsModel, _row, build_rows
 from codereview.desktop.settings import AI_PARALLEL_FILES, CLAUDE_MODELS, Settings, claude_credentials_found, ollama_models
-from codereview.discovery import CODE_LANGUAGES, discover_report
+from codereview.discovery import CODE_LANGUAGES, discover_report, excluded_folders
 from codereview.reports import exports
 from codereview.reports.html import build_report_context, render_report
 from codereview.scan import AI_MODES, MODE_LABELS, MODES, STAGES, ScanOptions, run_scan
@@ -174,7 +175,11 @@ def _qml_span(rows: list[str], line: int) -> tuple[int, int]:
     return line, end
 
 
-def _audit_text(detail: dict) -> str:
+def _audit_text(detail: dict, ui_language: str = "zh_TW") -> str:
+    from codereview.desktop.i18n import content_language
+
+    if content_language(ui_language) == "en":
+        return _audit_text_en(detail, ui_language)
     parts = []
     for key, raw in detail.items():
         value = raw
@@ -192,6 +197,36 @@ def _audit_text(detail: dict) -> str:
     return ";".join(parts)
 
 
+def _audit_text_en(detail: dict, ui_language: str) -> str:
+    """稽核紀錄的明細(英文介面;R4-1):欄位名稱、檢測方式、門檻結果、遮掉的資料用介面的翻譯(Backend 情境,
+    沒載入時查 backend_<代碼>.json),門檻規則的句子用 POLICY 表;使用者自己寫的字(理由、名稱)照原樣。"""
+    from codereview.desktop.i18n import backend_text
+    from codereview.desktop.sentences import by_sentence, translate
+
+    def label(text: str) -> str:
+        return backend_text(text, ui_language)
+
+    parts = []
+    for key, raw in detail.items():
+        value = raw
+        if isinstance(value, bool):
+            value = "yes" if value else "no"
+        elif key == "mode":
+            value = label(MODE_LABELS.get(value, value))
+        elif key == "gate":
+            value = label(gate_rules.RESULT_LABELS.get(value, value))
+        elif key == "gatePolicy" and isinstance(value, str):
+            value = by_sentence(value, "en", "POLICY", "POLICY_PARTS")
+        elif isinstance(value, dict):
+            value = ", ".join(f"{label(MASK_LABELS.get(k, k))} {v}" for k, v in value.items()) or "none"
+        elif isinstance(value, list):
+            value = ", ".join(str(v) for v in value) or "none"
+        elif isinstance(value, str):
+            value = translate(value, "en")
+        parts.append(f"{label(AUDIT_DETAIL_LABELS.get(key, key))}: {value}")
+    return "; ".join(parts)
+
+
 WATCH_MAX_FILES = 5000       # 檔案改了自動檢測:最多看這麼多個檔案(第 4 代,第 25 代轉正)
 WATCH_QUIET_SECONDS = 120    # 檔案停了這麼久沒再變,才當成改完了
 NOTES_LIMIT = 100            # 每個專案最多存幾則問答筆記(第 5 代)
@@ -200,6 +235,13 @@ LARGE_CHANGE_LINES = 400       # 改超過這麼多行,一次審不完(第 3 代
 
 # 沒有這個專案的紀錄時用的粗估:每種方式每個檔案大約多花幾秒(在這台電腦上量過的專案推出來的,只是量級)
 PER_FILE_SECONDS = {"quick": 0.0, "dynamic": 2.0, "standard": 20.0, "deep": 34.0, "full": 46.0}
+
+
+def _fresh_count(h: dict) -> int:
+    """歷史清單一列的「新出現」:確認的、沒有標記的新增加復發(和總覽同一批,第 38 代 R8-1)。
+    第一次檢測沒有「上一次」,沿用 0;舊的資料沒有 fresh 時用當時存的新增加復發。"""
+    stored = h.get("new", 0) + h.get("reappeared", 0)
+    return stored if h.get("first") else int(h.get("fresh", stored))
 
 
 def _brief(d: dict) -> dict:
@@ -218,10 +260,13 @@ def _unseen_note(mode: str | None, unseen: int) -> str:
     return f"改過的檔案裡有 {unseen} 個這次沒有送給 AI(到達費用上限、被設定排除,或 AI 沒有設定好),只經過規則檢查。"
 
 
-def _lines_note(lines: dict, sent: bool) -> str:
-    """改過的行有幾行被實際執行過;沒被執行到的行只經過哪些檢查。"""
+def _lines_note(lines: dict, sent: bool, language: str = "zh_TW") -> str:
+    """改過的行有幾行被實際執行過;沒被執行到的行只經過哪些檢查。English 用 notices_en.LINES_NOTE 的句子
+    (可信度頁、總覽都會顯示;R4-1)。"""
     if not (lines.get("known") and lines.get("changed")):
         return ""
+    if language == "en":
+        return _lines_note_en(lines, sent)
     checks = "規則" + ("與 AI" if sent else "")
     if not lines["dynamic"]:
         return (f"這次改了 {lines['changed']} 行 Python 程式。這次沒有做行為比對,所以這些行只經過{checks}"
@@ -232,6 +277,21 @@ def _lines_note(lines: dict, sent: bool) -> str:
         return head + "。"
     where = ";".join(f"{b['path']} 第 {b['lines']} 行" for b in lines["blind"][:4]) + ("…" if len(lines["blind"]) > 4 else "")
     return head + f";另外 {blind} 行沒有被執行到,只經過{checks}的檢查:" + where + "。"
+
+
+def _lines_note_en(lines: dict, sent: bool) -> str:
+    from codereview.desktop.notices_en import LINES_NOTE as en
+
+    checks = en["checks_ai"] if sent else en["checks"]
+    if not lines["dynamic"]:
+        return en["static"].format(lines["changed"], checks)
+    blind = lines["changed"] - lines["exercised"]
+    head = en["head"].format(lines["changed"], lines["exercised"])
+    if not blind:
+        return head + "."
+    where = "; ".join(en["where"].format(b["path"], str(b["lines"]).replace("、", ", "))
+                      for b in lines["blind"][:4]) + ("…" if len(lines["blind"]) > 4 else "")
+    return head + en["blind"].format(blind, checks, where)
 
 
 # 總覽「改了什麼」卡片的結論:固定的幾句,介面用 Constants.tx 換成介面的語言
@@ -503,6 +563,22 @@ class NeuroModel(QAbstractListModel):
 TRIAL_OPS = {"sql": "資料庫查詢", "command": "系統指令", "file": "檔案", "code": "執行程式碼",
              "deserialize": "反序列化", "html": "輸出 HTML", "network": "對外連線", "db-connect": "連線資料庫",
              "db-commit": "寫入資料庫", "db-rollback": "復原資料庫"}
+TRIAL_OPS_EN = {"sql": "Database query", "command": "System command", "file": "File", "code": "Run code",
+                "deserialize": "Deserialize", "html": "HTML output", "network": "Outside connection",
+                "db-connect": "Connect to database", "db-commit": "Write to database", "db-rollback": "Roll back database"}
+# 測試頁「匯出紀錄」的 Markdown(Backend.trial_report):繁體中文與 English 各一份,英文的用字和測試頁一樣(R1-1)
+TRIAL_REPORT = {"title": "# 模擬資料測試紀錄:{}",
+                "intro": "在專案的暫存副本與模擬環境裡執行。資料庫、系統指令、網路都是模擬的,沒有動到真正的專案。",
+                "where": "- 位置:`{}`", "issue": "- 檢測出的問題:[{}] {}(第 {} 行)", "case": "### {}:{}",
+                "notRun": "還沒執行", "summary": "- 結論:{}", "returned": "- 回傳:`{}`", "error": "- 例外:{}",
+                "op": "- {}{}:`{}`", "flagged": "【問題】"}
+TRIAL_REPORT_EN = {"title": "# Mock data test log: {}",
+                   "intro": "Run in a temporary copy of the project with a simulated environment. The database, system "
+                            "commands and network are simulated, so the real project was untouched.",
+                   "where": "- Location: `{}`", "issue": "- Issue found in this function: [{}] {} (line {})",
+                   "case": "### {}: {}", "notRun": "Not run yet", "summary": "- Result: {}",
+                   "returned": "- Return value: `{}`", "error": "- Exception: {}", "op": "- {}{}: `{}`",
+                   "flagged": "[Issue] "}
 
 
 class TrialWorker(SafeThread):
@@ -721,6 +797,21 @@ class CallWorker(SafeThread):
         self.done.emit(self.name, self.key, value)
 
 
+def discover_isolated(root: str, files: list[dict]) -> list[dict]:
+    """在另一個行程找測試頁的函式(第 38 代第 10 輪)。大專案要 ast.parse 四千多個檔案,在背景執行緒做也會和畫面搶
+    Python 的鎖(compile 整個檔案做完才放),設定頁等每次呼叫 Python 都要排隊,切換一次停 0.66–0.94 秒。
+    子行程開不起來(例如沒有權限)時才退回在這個執行緒做。"""
+    import multiprocessing
+    from concurrent.futures import ProcessPoolExecutor
+
+    slim = [{"path": f["path"], "language": f.get("language")} for f in files if f.get("language") == "python"]
+    try:
+        with ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn")) as pool:
+            return pool.submit(trial_cases.discover_functions, str(root), slim).result(timeout=600)
+    except Exception:  # noqa: BLE001 - 子行程失敗就在這裡做,結果一樣,只是會和畫面搶鎖
+        return trial_cases.discover_functions(root, slim)
+
+
 class TrialPoolWorker(SafeThread):
     """測試頁要的函式清單:讀完專案的每個 Python 檔才知道,大型專案要好幾秒,所以在背景做。"""
     found = Signal(str, object, int)          # object:直接交 Python 的清單(幾千個函式轉成 QVariant 要好幾秒)
@@ -731,7 +822,7 @@ class TrialPoolWorker(SafeThread):
 
     def run(self) -> None:
         try:
-            functions = trial_cases.discover_functions(self.root, self.files) if Path(self.root).is_dir() else []
+            functions = discover_isolated(self.root, self.files) if Path(self.root).is_dir() else []
         except Exception:  # noqa: BLE001 - 讀不到就當沒有,不能讓畫面壞掉
             functions = []
         index = trial_cases.open_by_file(self.rows)
@@ -760,9 +851,10 @@ class ClaimReviewWorker(SafeThread):
     done = Signal("QVariantList", float)
     failed = Signal(str)
 
-    def __init__(self, results: list, findings: list, root: str, provider_factory):
+    def __init__(self, results: list, findings: list, root: str, provider_factory, lang: str = "zh_TW"):
         super().__init__()
         self.results, self.findings, self.root, self.provider_factory = results, findings, root, provider_factory
+        self.lang = lang                                  # AI 的說明用介面語言寫
 
     def run(self) -> None:
         try:
@@ -770,7 +862,8 @@ class ClaimReviewWorker(SafeThread):
             if provider is None:
                 self.failed.emit("沒有設定 AI")
                 return
-            results, cost = fixreport.review_claims(provider, [dict(r) for r in self.results], self.findings, self.root)
+            results, cost = fixreport.review_claims(provider, [dict(r) for r in self.results], self.findings, self.root,
+                                                 lang=self.lang)
             self.done.emit(results, cost)
         except Exception as exc:  # noqa: BLE001 - 錯誤要顯示在介面上
             self.failed.emit(f"{type(exc).__name__}: {exc}")
@@ -797,7 +890,9 @@ class PreviewWorker(SafeThread):
             info = {"files": len(files), "lines": sum(f.loc for f in files),
                     "bytes": sum((root / f.path).stat().st_size for f in files),
                     "languages": sorted(counts), "has": sorted(project_traits(root, found)),
-                    "counts": counts, "skipped": len(skipped), "unsupported": unsupported,
+                    "counts": counts, "skipped": sum(1 for s in skipped if not s.get("folder")), "unsupported": unsupported,
+                    # 第 38 代:預設不檢測的資料夾(.claude、.work、site-packages、備份、巢狀的 worktree…),檢測前的檢查列出來
+                    "excludedDirs": [{"path": d["path"], "reason": d["reason"]} for d in excluded_folders(skipped)][:200],
                     # 第 18 代:「這個分支」的範圍要認得腳本、notebook、樣板(程式檔已經在 hashes 裡,不重複存)
                     "found": [f.path for f in found if f.language not in CODE_LANGUAGES],
                     "hashes": {f.path: [f.sha256, f.loc] for f in files}}
@@ -805,6 +900,18 @@ class PreviewWorker(SafeThread):
             pass
         finally:                                    # 其他例外照樣往外丟(會記下來),但畫面一定收得到結果,不會一直等
             self.done.emit(self.root, info)
+
+
+def _excluded_rows(excludes: list[str], defaults: list[str]) -> list[dict]:
+    """檢測前的檢查:專案設定排除的資料夾,以及預設不檢測的資料夾(第 38 代:代理的工作資料夾、草稿、
+    第三方套件、備份、巢狀的 worktree;預覽時找到的)。"""
+    rows = []
+    if excludes:
+        rows.append({"level": "ok", "text": f"排除的資料夾 {len(excludes)} 個:" + "、".join(excludes[:4]) + ("…" if len(excludes) > 4 else "")})
+    if defaults:
+        rows.append({"level": "ok", "text": f"預設不檢測的資料夾 {len(defaults)} 個:" + "、".join(defaults[:4])
+                     + ("…" if len(defaults) > 4 else "") + "(複本、草稿、第三方套件;要檢測請寫在 .argus.toml 的 include)"})
+    return rows
 
 
 RUN_OUTCOMES = {"running": "執行中", "succeeded": "成功", "partial": "完成,部分檢查失敗", "failed": "失敗",
@@ -892,6 +999,20 @@ def fix_location(project: str, row: dict) -> dict:
     snippet = "\n".join(f"{i:>5}  {lines[i - 1]}" for i in range(start, end + 1))
     return {"path": relative, "line": number, "code": mask_secrets(snippet)} if lines else {}
 
+# 檔案對話框的標題與檔案類型(第 36 代 R5-1):跟著介面語言,翻譯在 ui/i18n/backend_<代碼>.json(Backend 情境)
+FILE_DIALOG_LABELS = (
+    "匯出 SBOM", "匯出稽核紀錄", "匯出診斷包", "備份檢測紀錄", "從備份還原", "選擇專案的程式碼資料夾",
+    "選擇要檢測的程式碼資料夾", "匯入其他工具的 SARIF 結果", "匯出{}", "匯出專案管制表", "匯出修改結果報告",
+    "匯出延伸修改包(第 {} 輪,{} 個問題)", "匯出給 AI 代理的修改工作單", "選一個資料夾存放全部的修改包",
+    "匯入 AI 代理的修改回報", "所有檔案", "存成 pytest 測試檔", "匯出測試紀錄", "匯出問題清單",
+    "匯出 Excel 問題清單", "匯出 PDF 摘要", "匯出 JSON",
+    "修改進度總表", "未解決問題清單", "標記清冊", "問題追蹤全紀錄", "追蹤總表",
+)
+
+
+FLOW_GRAPH_INFO = ("hidden", "tables", "tablesTotal", "testModules", "testsHidden", "rows")
+
+
 class Backend(QObject):
     changed = Signal()
     scanFinished = Signal()
@@ -907,6 +1028,7 @@ class Backend(QObject):
     poked = Signal()                 # 使用者按下了畫面上任何一個按鈕(側欄的晶體會閃一下白光)
     openingChanged = Signal()        # 正在開啟哪個專案(只有側欄的晶體與那一列要重畫)
     neuroChanged = Signal()          # 網狀圖的節點位置或連線換了
+    makeRoom = Signal()              # 立體圖要建立了:沒在看的頁(release: true)先拿掉,記憶體給立體圖用(R10-1)
     neuroGrown = Signal()            # 多長出幾條連線,或正在檢查的節點換了
     trialChanged = Signal()          # 測試頁的資料(函式清單、模擬資料、執行結果);changed 發出時也會跟著發出
     backgroundChanged = Signal()     # 背景算好的費用、管制表、系統架構(changed 發出時也會跟著發出)
@@ -930,8 +1052,17 @@ class Backend(QObject):
         self._neuro_meta = {"edges": [], "mesh": {"outer": [], "inner": []}, "coreRadius": 0.0, "shell": 3.0,
                             "hasCore": False,
                             "groups": {"structure": [], "category": [], "severity": []},
-                            "radius": 4.0, "hidden": 0}
+                            "radius": 4.0, "hidden": 0, "total": 0}
         self._neuro_focus = ""
+        self._neuro_src: tuple = ([], [], None, 0)    # 網狀圖用的 (檔案, 連線, 問題, 階段):找沒畫出來的檔案時用
+        self._neuro_facts: dict | None = None
+        # 整理記憶體(R5-1):拿掉立體場景之後,JavaScript 的垃圾回收加上繪圖快取的釋放;幾個要求併成一次
+        self._qml_engine = None                     # create_engine 填進來
+        self._tidy_graphics = False
+        self._tidy_timer = QTimer(self)
+        self._tidy_timer.setSingleShot(True)
+        self._tidy_timer.setInterval(800)           # 等拿掉的場景真的刪掉、繪圖執行緒也放掉它的東西再整理
+        self._tidy_timer.timeout.connect(self._tidy_now)
         self._edges_shown = 0
         self._project_cache: list[dict] | None = None
         self._cache: dict = {}
@@ -1010,7 +1141,8 @@ class Backend(QObject):
         self._findings_mode = "list"
         self._claim_worker = None
         self._flow_node = ""
-        self._grow = QTimer(self)                # 檢測中連線一條一條長出來
+        self._flow_hide_tests = False            # 資料流向圖不畫測試檔(R7-1)
+        self._grow = QTimer(self)               # 檢測中連線一條一條長出來
         self._grow.setInterval(90)
         self._grow.timeout.connect(self._grow_edges)
         self._stages: list[dict] = self._blank_stages()
@@ -1112,10 +1244,10 @@ class Backend(QObject):
             grade = scoring.grade(float(h["health_score"]), h.get("open_critical", 0), h.get("open_high", 0))
             rows.append({
                 "id": h["id"], "finishedAt": local_time(h["finished_at"]), "seconds": h.get("seconds", 0),
-                "duration": duration_text(h.get("seconds", 0)), "score": h["health_score"], "grade": grade["letter"],
+                "duration": self._duration(h.get("seconds", 0)), "score": h["health_score"], "grade": grade["letter"],
                 "gradeTitle": grade["title"], "count": h["finding_count"], "open": h.get("open", 0),
                 "marked": h.get("marked", 0), "reference": h.get("reference", 0), "current": h["id"] == scan_id,
-                "version": number, "mode": h.get("mode", ""), "newCount": h.get("new", 0) + h.get("reappeared", 0),
+                "version": number, "mode": h.get("mode", ""), "newCount": _fresh_count(h),
                 "fixedCount": h.get("fixed", 0), "first": h.get("first", False), "latest": False,
                 "compacted": h.get("compacted", False),
                 "modeLabel": MODE_LABELS.get(h.get("mode", ""), "")})
@@ -1127,15 +1259,19 @@ class Backend(QObject):
         """畫面用的歷史。最新一次檢測的評級與分數換成「現在」的(標記之後會變),和總覽同一個數字。"""
         if not self._history:
             return []
-        return self._memo("historyView", (self._scan.get("id"), self._loop_rev, len(self._history),
-                                          self._history[-1]["id"]), self._compute_history_view)
+        return self._memo("historyView", (self._scan.get("id"), self._loop_rev, self._mark_rev, len(self._history),
+                                          self._history[-1]["id"], self._lang()), self._compute_history_view)
 
     def _compute_history_view(self) -> list[dict]:
-        rows = [dict(h) for h in self._history]
+        # 花了多久跟著現在的介面語言(歷史是載入檢測時算好的,之後換了語言也要跟著換)
+        rows = [{**h, "duration": self._duration(h.get("seconds", 0))} for h in self._history]
         last = rows[-1]
         try:
             if self._is_latest():
                 live = self._live()
+                # 新出現的數字和總覽「這次的變化」同一批(現在的標記、修改流程轉成僅供參考的不算)
+                if not last.get("first"):
+                    last["newCount"] = len(self._appeared()[1])
             else:
                 found = self._store.current_findings(last["id"]) or []
                 loc = next((int(h.get("loc") or 0) for h in self._store.scans_of(self._project_path) if h["id"] == last["id"]), 0)
@@ -1160,7 +1296,21 @@ class Backend(QObject):
             finished = datetime.fromisoformat(self._scan["finished_at"])
         except (KeyError, ValueError):
             return ""
-        return duration_text(max(0.0, (finished - started).total_seconds()))
+        return self._duration(max(0.0, (finished - started).total_seconds()))
+
+    def _minutes_seconds(self, seconds: int) -> str:
+        """碼錶的樣子(一直是「分 秒」:0 分 05 秒),跟著介面語言。"""
+        if self._lang() == "en":
+            return f"{seconds // 60} min {seconds % 60:02d} sec"
+        return f"{seconds // 60} 分 {seconds % 60:02d} 秒"
+
+    def _about_time(self, seconds: float) -> str:
+        """預估的時間:「約 3 分 05 秒」/ About 3 min 05 sec。"""
+        return f"About {self._duration(seconds)}" if self._lang() == "en" else "約 " + self._duration(seconds)
+
+    def _duration(self, seconds: float) -> str:
+        """給人看的「花了多久」,跟著介面語言(English:45 sec、3 min 05 sec)。"""
+        return duration_text(seconds, self._lang())
 
     def _timing_rows(self) -> list[dict]:
         """所有檢測的耗時紀錄。要解析每一次檢測的整份紀錄,所以只在檢測次數變了才重讀。"""
@@ -1200,7 +1350,7 @@ class Backend(QObject):
         project_rows = [row for row in history if project_id is not None and row["project"] == project_id]
         ai_off = self._settings.values.get("provider", "") in ("", "none")
         fresh, reused, why = (0, 0, "沒有設定 AI") if ai_off and mode in AI_MODES else timing.fresh_lines_now(mode, current, previous)
-        plan = timing.estimate(mode, lines, fresh, history, project_rows, why)
+        plan = timing.estimate(mode, lines, fresh, history, project_rows, why, files=len(current))
         plan.update(fresh=fresh, reused=reused, loc={path: loc for path, (_, loc) in current.items()})
         return plan
 
@@ -1214,14 +1364,14 @@ class Backend(QObject):
         key = (self._preview["root"], self._preview["files"], self._preview["lines"], id(self._preview.get("hashes")),
                self._scan.get("id"), self._settings.values.get("provider"), self._settings.values.get("claude_model"),
                self._settings.values.get("ollama_model"), self._timing_rev, self._state)
-        return self._memo("scanEstimates", key, self._compute_scan_estimates)
+        return self._memo("scanEstimates", (key, self._lang()), self._compute_scan_estimates)
 
     def _compute_scan_estimates(self) -> list[dict]:
         rows = []
         for mode in MODES:
             plan = self._timing_plan(mode)
             rows.append({"mode": mode, "label": MODE_LABELS[mode], "seconds": plan["seconds"],
-                         "text": "約 " + duration_text(plan["seconds"]), "measured": plan["measured"], "basis": plan["basis"],
+                         "text": self._about_time(plan["seconds"]), "measured": plan["measured"], "basis": plan["basis"],
                          "freshLines": plan["fresh"], "reusedLines": plan["reused"]})
         return rows
 
@@ -1234,13 +1384,15 @@ class Backend(QObject):
         running = next((st["name"] for st in self._stages if st["state"] == "running"), "")
         stage_elapsed = time.monotonic() - self._stage_started if running else 0.0
         left, how = timing.remaining(self._scan_plan, running, stage_elapsed, self._ai_clock.get("doneLines", 0))
+        english = self._lang() == "en"
         if left is None:
-            text = "還在估算"
+            text = "Still estimating" if english else "還在估算"
         elif left < 5 and elapsed > estimate * 1.1:
-            text = "比預估的久,快好了"
+            text = "Taking longer than expected, almost done" if english else "比預估的久,快好了"
         else:
-            text = "大約還要 " + duration_text(max(5, left))
-        return {"running": True, "elapsed": duration_text(elapsed), "remaining": text, "basis": how or basis,
+            text = (f"About {self._duration(max(5, left))} left" if english
+                    else "大約還要 " + self._duration(max(5, left)))
+        return {"running": True, "elapsed": self._duration(elapsed), "remaining": text, "basis": how or basis,
                 "seconds": int(elapsed), "estimate": int(estimate), "total": int(elapsed + (left or 0))}
     stageStates = Property("QVariantList", lambda s: s._ui_fields(s._stages, ("name", "detail", "result")),
                            notify=scanTick)
@@ -1327,9 +1479,21 @@ class Backend(QObject):
     neuroCore = Property(float, lambda s: float(s._neuro_meta["coreRadius"]) if s._neuro_meta["hasCore"] else 0.0,
                          notify=neuroChanged)
     neuroEdgesShown = Property(int, lambda s: s._edges_shown, notify=neuroGrown)
-    neuroGroups = Property("QVariantMap", lambda s: s._neuro_meta["groups"], notify=neuroChanged)
+    neuroGroups = Property("QVariantMap", lambda s: s._neuro_groups(), notify=neuroChanged)
+
+    def _neuro_groups(self) -> dict:
+        """3D 圖的群組名稱。依結構分時是資料夾名稱(使用者的資料,原樣);根目錄的檔案那一組是工具取的
+        「(根目錄)」,跟著介面語言(R10-1)。"""
+        groups = self._neuro_meta["groups"]
+        root = neuro_data.district_of("x")
+        if self._lang() == "zh_TW" or not any(g.get("label") == root for g in groups.get("structure") or []):
+            return groups
+        label = "(root)" if self._lang() == "en" else sentences.translate(root, self._lang())
+        return {**groups, "structure": [{**g, "label": label} if g.get("label") == root else g for g in groups["structure"]]}
     neuroRadius = Property(float, lambda s: float(s._neuro_meta["radius"]), notify=neuroChanged)
     neuroHidden = Property(int, lambda s: s._neuro_meta["hidden"], notify=neuroChanged)
+    # 網狀圖算進來的檔案數(有內容的檔案,含設定檔與文件):畫出來的加上 neuroHidden 等於它
+    neuroTotal = Property(int, lambda s: s._neuro_meta.get("total", 0), notify=neuroChanged)
     neuroFocus = Property(int, lambda s: s._neuro.row_of(s._neuro_focus), notify=neuroGrown)
     scanningPath = Property(str, lambda s: s._scan_root, notify=changed)
 
@@ -1438,6 +1602,9 @@ class Backend(QObject):
             block["hot"] = False
         self._neuro_meta = {k: layout[k] for k in ("edges", "mesh", "coreRadius", "shell", "hasCore", "groups",
                                                    "radius", "hidden")}
+        self._neuro_meta["total"] = layout.get("total", len(layout["nodes"]) + layout["hidden"])
+        self._neuro_src = (files, links, findings, level)        # 搜尋沒畫出來的檔案、把它們畫出來時要用
+        self._neuro_facts = None
         self._neuro_focus = ""
         self._grow.stop()
         self._edges_shown = len(layout["edges"]) if reveal else 0
@@ -1445,6 +1612,74 @@ class Backend(QObject):
         if notify:
             self.neuroChanged.emit()
             self.neuroGrown.emit()
+
+    def _hidden_facts(self) -> dict:
+        if self._neuro_facts is None:
+            files, links, findings, _ = self._neuro_src
+            self._neuro_facts = neuro_data.file_facts(files, links, findings)
+        return self._neuro_facts
+
+    @Slot()
+    def makeRoomFor3d(self) -> None:
+        """切到立體圖時呼叫(R10-1):沒在看、離開後本來 15 秒才拿掉的頁現在就拿掉。
+        立體圖是整個程式最佔記憶體的畫面;實測大型專案走過每一頁再切到 3D,記憶體最高的時候
+        有好幾頁是「剛看過、還沒到 15 秒」的頁。先拿掉它們,立體圖建立時就用它們空出來的記憶體,不用再跟系統要。"""
+        self.makeRoom.emit()
+
+    @Slot(bool)
+    def tidyMemory(self, graphics: bool) -> None:
+        """拿掉大的畫面(立體圖)之後呼叫:0.8 秒後(graphics=True 時先放掉視窗的繪圖快取,再過 0.5 秒)做一次 JavaScript 垃圾回收。
+        實測大型專案的架構圖 3D 換回平面:不整理時記憶體一點都沒少,整理之後還給系統約 100 MB。"""
+        self._tidy_graphics = self._tidy_graphics or graphics
+        self._tidy_timer.start()
+
+    def _tidy_now(self) -> None:
+        from PySide6.QtQuick import QQuickWindow
+
+        graphics, self._tidy_graphics = self._tidy_graphics, False
+        if graphics:
+            for window in QGuiApplication.topLevelWindows():
+                if isinstance(window, QQuickWindow) and window.isVisible():
+                    window.releaseResources()
+        # 繪圖快取放掉之後,原本被它留住的 JavaScript 物件才會變成垃圾:等它放完再回收(實測順序反過來只還 20 MB)
+        QTimer.singleShot(1500 if graphics else 0, self._collect_js)
+
+    def _collect_js(self) -> None:
+        if self._qml_engine is not None:
+            self._qml_engine.collectGarbage()
+
+    @Slot(result=bool)
+    def building(self) -> bool:
+        """畫面還有東西在分批建立(非同步建立中)嗎?PageSlot 拿掉離開的頁之前先問(R10-2):換語言或資料更新時,
+        沒在看的頁裡的清單也會重建,建到一半把整頁拿掉會出「Object or context destroyed during incubation」。"""
+        engine = self._qml_engine
+        controller = engine.incubationController() if engine is not None else None
+        return controller is not None and controller.incubatingObjectCount() > 0
+
+    @Slot(str, str, result="QVariantMap")
+    def neuroFindHidden(self, text: str, kind: str) -> dict:
+        """網狀圖的搜尋與篩選也找沒畫出來的檔案(R5-1:原本只找畫出來的 320 個,其他的一律說「沒有符合的檔案」)。
+        回傳 {total, rows}:沒畫出來、但符合的檔案有幾個,先列 80 個。"""
+        if not self._neuro_meta.get("hidden"):
+            return {"total": 0, "rows": []}
+        drawn = {block["path"] for block in self._neuro.blocks()}
+        return neuro_data.find_hidden(self._hidden_facts(), drawn, text.strip(), kind)
+
+    @Slot("QVariantList")
+    def neuroInclude(self, paths: list) -> None:
+        """把搜尋到、但沒畫出來的檔案畫出來:它們先佔網狀圖的位置,其餘照行數排(圖上最多一樣是 320 個)。"""
+        files, links, findings, level = self._neuro_src
+        wanted = [str(p) for p in paths or [] if p]
+        if not files or not wanted:
+            return
+        drawn = {block["path"] for block in self._neuro.blocks()}
+        if all(path in drawn for path in wanted):
+            return
+        keep = [path for path in wanted if path in self._hidden_facts()][:neuro_data.MAX_NODES]
+        layout = neuro_data.brain_layout(files, links, findings, insights.CATEGORY_LABELS, include=keep)
+        for name in ("neuroLevels", "neuroDataPairs", "neuroCalls", "neuroSymbols", "riskMatrix", "treemap", "depMatrix"):
+            self._cache.pop(name, None)          # 這些照節點的順序算;換了畫哪些檔案,節點數一樣但順序不同
+        self._set_neuro(files, links, findings, level=level, reveal=True, layout=layout)
 
     def _connect_neuro(self, links: list[dict]) -> None:
         """檢測到架構之後:被依賴的檔案往中心移(前端用動畫移過去),連線開始一條一條長出來。"""
@@ -1526,7 +1761,14 @@ class Backend(QObject):
                 out[key] = [self._ui_text(v) if isinstance(v, str) else v for v in value]
         return out
 
-    notice = Property(str, lambda s: s._in_language(s._notice), notify=changed)
+    # 通知裡的「Ctrl+Z」在 macOS 寫成 ⌘Z(Qt 在 Mac 把 Ctrl 對應到 Command)
+    notice = Property(str, lambda s: keys.native(s._in_language(s._notice)), notify=changed)
+
+    @Slot(str, result=str)
+    def keyText(self, sequence: str) -> str:
+        """快捷鍵說明、提示上的按鍵寫法跟著系統:macOS 的 Ctrl+K 寫成 ⌘K,其他系統原樣。"""
+        return keys.native(sequence)
+
     reduceMotion = Property(bool, lambda s: s._reduce_motion, notify=changed)
     recentProjects = Property("QVariantList", lambda s: s._recent, notify=changed)
     hasResults = Property(bool, lambda s: bool(s._scan), notify=changed)
@@ -1581,6 +1823,8 @@ class Backend(QObject):
     def _summary_view(self) -> dict:
         """總覽的總評。AI 寫的已經是檢測當時的介面語言;沒有 AI 時的固定句型跟著現在的介面語言。"""
         summary = self._extra("summary", {"summary": "", "priorities": [], "diff_note": "", "by_ai": False})
+        # 舊的紀錄裡同一句話可能連列好幾次(同一個檔案的同一個問題):合成一項、標上次數
+        summary = {**summary, "priorities": extras.merge_repeats(list(summary.get("priorities") or []))}
         language = self._lang()
         if language == "zh_TW" or summary.get("by_ai"):
             return summary
@@ -1591,9 +1835,34 @@ class Backend(QObject):
                 "priorities": [sentences.priority_line(p, language) for p in summary.get("priorities", [])]}
 
     summary = Property("QVariantMap", _summary_view, notify=changed)
-    staleList = Property("QVariantList", lambda s: s._extra("stale", []), notify=changed)
+    staleList = Property("QVariantList", lambda s: s._titled(s._extra("stale", [])), notify=changed)
+
+    def _titled(self, rows: list) -> list:
+        """總覽上的問題清單:標題換成介面的語言(存起來的是中文;英文介面不能列中文標題)。"""
+        language = self._lang()
+        if language == "zh_TW":
+            return rows
+        from codereview.desktop.sentences import finding_title
+
+        return [{**r, "title": finding_title(r.get("title", ""), language)} if isinstance(r, dict) else r for r in rows]
     hotspots = Property("QVariantList", lambda s: s._extra("hotspots", []), notify=changed)
-    riskMap = Property("QVariantList", lambda s: s._extra("riskMap", []), notify=changed)
+    riskMap = Property("QVariantList", lambda s: s._trust_rows(s._extra("riskMap", []), "reasonText"), notify=changed)
+
+    def _trust_rows(self, rows: list, key: str) -> list:
+        """可信度頁上後端組的中文(最可能藏著問題的地方的理由、自我檢查的樣本名稱):跟著介面語言換
+        (notices_en 的 TRUST 表;理由用分號接起來的,一段一段換)。繁體中文原樣。R4-1"""
+        language = self._lang()
+        if language == "zh_TW" or not isinstance(rows, list):
+            return rows
+        from codereview.desktop.sentences import table_text
+
+        def text(value):
+            if not isinstance(value, str):
+                return value
+            parts = [table_text(part, language, "TRUST", "PARTS") for part in value.split(";")]
+            return ("; " if language == "en" else ";").join(parts)
+
+        return [{**row, key: text(row.get(key))} if isinstance(row, dict) else row for row in rows]
     limitsNote = Property(str, lambda s: s._limits_note(), notify=changed)
 
     def _limits_note(self) -> str:
@@ -1642,8 +1911,22 @@ class Backend(QObject):
     dataflows = Property("QVariantList", lambda s: s._flow_rows, notify=scanDataChanged)
     # 資料流向圖:來源 → 處理的檔案 → 資料表 → 出口
     flowGraph = Property("QVariantMap", lambda s: s._memo(
-        "flowGraph", (s._scan.get("id"), s._state, len(s._flow_rows)),
-        lambda: flowmap.build(s._flow_rows, s._extra("schema", {"tables": []}), s._extra("calls", []))), notify=changed)
+        "flowGraph", (s._scan.get("id"), s._state, len(s._flow_rows), s._flow_hide_tests),
+        lambda: flowmap.build(s._flow_rows, s._extra("schema", {"tables": []}), s._extra("calls", []),
+                              hide_tests=s._flow_hide_tests)), notify=changed)
+    # 資料流向圖的幾個數字(gen-036 R10-1):頁面上的勾選框與說明只要數字,不要每讀一次就把整張圖(節點、連線、
+    # 每個檔案的函式)轉成一份新的 QML 物件;大型專案上每多一個 Backend.flowGraph.x 綁定,記憶體就多一份整張圖
+    flowGraphInfo = Property("QVariantMap", lambda s: {key: s.flowGraph.get(key, 0) for key in FLOW_GRAPH_INFO},
+                             notify=changed)
+    # 資料流向圖不畫測試檔(R7-1;預設照畫,排在正式程式後面)
+    flowHideTests = Property(bool, lambda s: s._flow_hide_tests, notify=changed)
+
+    @Slot(bool)
+    def setFlowHideTests(self, hide: bool) -> None:
+        if bool(hide) != self._flow_hide_tests:
+            self._flow_hide_tests = bool(hide)
+            self._flow_node = ""                            # 選到的節點可能被拿掉了
+            self.changed.emit()
     flowNode = Property("QVariantMap", lambda s: flowmap.describe_node(s.flowGraph, s._flow_node) if s._flow_node else {},
                         notify=changed)
 
@@ -1688,23 +1971,31 @@ class Backend(QObject):
         return "selfCheck" in self._scan.get("extra", {})
 
     def _provenance_view(self) -> dict:
+        from codereview.desktop.sentences import table_text
+
         info = self._extra("provenance", {})
-        return {**info, "toolList": [{"name": TOOL_LABELS.get(k, k), "version": v}
-                                     for k, v in info.get("tools", {}).items()]} if info else {"toolList": []}
+        language = self._lang()          # 「內建」「版本不明」跟 HTML 報告同一張英文表(REPORT)
+        if not info:
+            return {"toolList": []}
+        return {**info, "toolList": [
+            {"name": sentences.name_text(TOOL_LABELS.get(k, k), language),          # 工具名稱(JS/TS 基本檢查…)跟著介面語言
+             "version": table_text(v, language, "REPORT", "REPORT_PARTS") if isinstance(v, str) else v}
+            for k, v in info.get("tools", {}).items()]}
 
     def _disabled_view(self) -> list[dict]:
         last = {d["rule"]: d.get("skipped", 0) for d in self._extra("disabledRules", [])}
         return [{"rule": d["rule"], "reason": d["reason"], "skipped": last.get(d["rule"], 0),
                  "applied": d["rule"] in last} for d in self._project_setting("disabled_rules", [])]
 
-    def _rule_stats(self) -> list[dict]:
-        disabled = {d["rule"] for d in self._project_setting("disabled_rules", [])}
-        marks = self._store.mark_details(self._project_path) if self._project_path else {}
-        return [{**row, "disabled": row["rule"] in disabled, "sharePercent": round(row["share"] * 100)}
-                for row in trust_feedback.rule_stats(self._rows, marks)]
+    def _audit_view(self, ui_language: str | None = None) -> list[dict]:
+        """稽核紀錄(最新 200 筆)。ui_language 由呼叫的地方在畫面執行緒先取好(背景算時不讀設定);
+        英文等介面:動作名稱與明細換成介面語言(紀錄本身仍是中文,R4-1)。"""
+        from codereview.desktop.i18n import backend_text, content_language
 
-    def _audit_view(self) -> list[dict]:
-        return [{**row, "detailText": _audit_text(row["detail"]),
+        ui_language = ui_language or self._ui_lang()
+        english = content_language(ui_language) == "en"
+        return [{**row, "detailText": _audit_text(row["detail"], ui_language),
+                 "actionLabel": backend_text(row["actionLabel"], ui_language) if english else row["actionLabel"],
                  "targetName": Path(row["target"]).name if row["target"] else ""}
                 for row in self._store.audit_rows(limit=200)]
 
@@ -1745,8 +2036,11 @@ class Backend(QObject):
         }
 
     trustReady = Property(bool, lambda s: s._trust_ready(), notify=changed)
-    selfCheck = Property("QVariantMap", lambda s: s._extra(
-        "selfCheck", {"ok": True, "passed": 0, "total": 0, "items": []}), notify=changed)
+    def _self_check_view(self) -> dict:
+        data = self._extra("selfCheck", {"ok": True, "passed": 0, "total": 0, "items": []})
+        return {**data, "items": self._trust_rows(data.get("items", []), "name")}
+
+    selfCheck = Property("QVariantMap", _self_check_view, notify=changed)
     trustCounts = Property("QVariantMap", lambda s: {"confirmed": 0, "likely": 0, "review": 0,
                                                      **s._extra("trustCounts", {})}, notify=changed)
     aiEgress = Property("QVariantMap", lambda s: {
@@ -1757,7 +2051,14 @@ class Backend(QObject):
                                for k, v in s._extra("aiEgress", {}).get("masked", {}).items())},
         notify=changed)
     provenance = Property("QVariantMap", lambda s: s._provenance_view(), notify=changed)
-    provenanceDiff = Property("QVariantList", lambda s: s._extra("provenanceDiff", []), notify=changed)
+    # 和上次的環境哪裡不同:跟 HTML 報告同一張英文表(report_en 的 REPORT)
+    def _provenance_diff(self) -> list[str]:
+        from codereview.desktop.sentences import table_text
+
+        language = self._lang()
+        return [table_text(note, language, "REPORT", "REPORT_PARTS") for note in self._extra("provenanceDiff", [])]
+
+    provenanceDiff = Property("QVariantList", _provenance_diff, notify=changed)
     # 專案自己定義的規則(每行:代號 | 嚴重度 | 正規表示式 | 說明)
     customRulesText = Property(str, lambda s: "\n".join(
         f"{r['id']} | {SEVERITY_LABELS.get(r['severity'], r['severity'])} | {r['pattern']} | {r['message']}"
@@ -1809,10 +2110,7 @@ class Backend(QObject):
         self._say(f"已儲存 {len(rules)} 條自訂規則,下次檢測生效。")
         return ""
 
-    cweCoverage = Property("QVariantList", lambda s: s._memo(
-        "cwe25", (s._scan.get("id"), s._audit_rev, s._lang()),
-        lambda: trust_coverage.cwe_matrix(s._rows if s._scan else [], s._lang())),
-        notify=changed)
+    cweCoverage = Property("QVariantList", lambda s: s._trust_part("cwe25"), notify=changed)
     projectMetrics = Property("QVariantMap", lambda s: {
         "known": bool(s._extra("metrics", None)), "functions": 0, "public": 0, "documented": 0, "docPercent": 0, "annotated": 0,
         "typePercent": 0, "tests": 0, "codeLines": 0, "testLines": 0, "testRatio": 0.0, "routes": 0, "routesProtected": 0,
@@ -1826,7 +2124,7 @@ class Backend(QObject):
         if not self._project_path:
             return
         default = str(Path.home() / "Documents" / f"{Path(self._project_path).name}_sbom.cdx.json")
-        target, _ = QFileDialog.getSaveFileName(None, "匯出 SBOM", default, "CycloneDX JSON (*.json)")
+        target, _ = QFileDialog.getSaveFileName(None, self._dialog("匯出 SBOM"), default, "CycloneDX JSON (*.json)")
         if target:
             self.write_sbom(target)
 
@@ -1851,22 +2149,109 @@ class Backend(QObject):
         lambda: trust_coverage.matrix(s._extra("tools", None) if s._scan else None, s._scan.get("mode", ""),
                                       s._lang())),
         notify=changed)
-    modeCoverage = Property("QVariantMap", lambda s: s._memo(
-        "modeCoverage", (s._scan.get("id"), s._audit_rev, s._lang()), lambda: {
-            **trust_coverage.by_mode(s._scan.get("mode", "quick"), s._extra("tools", {}), s._rows, s._scan.get("extra", {}),
-                                     s._lang()),
-            "modeLabel": MODE_LABELS.get(s._scan.get("mode", ""), ""),
-            "modes": [{"key": key, "label": MODE_LABELS[key]} for key in MODES]}), notify=changed)
-    ruleStats = Property("QVariantList", lambda s: s._memo(
-        "ruleStats", (s._scan.get("id"), s._audit_rev), s._rule_stats), notify=changed)
+    modeCoverage = Property("QVariantMap", lambda s: s._trust_part("modeCoverage"), notify=changed)
+    ruleStats = Property("QVariantList", lambda s: s._trust_part("ruleStats"), notify=changed)
+
+    # ---- 可信度頁的重計算(gen-036 R1-1):大型專案上這幾份合起來要 0.3 秒以上,切到可信度頁會卡住畫面 ----
+    TRUST_EMPTY = {
+        "noiseFilter": {"on": True, "total": 0, "rules": [], "measured": False, "preview": False},
+        "modeCoverage": {"rows": [], "modes": [], "level": -1, "modeLabel": ""},
+        "ruleStats": [], "cwe25": [], "audit": [],
+        "auditCheck": {"ok": True, "count": 0, "brokenAt": 0, "head": ""},
+    }
+
+    def _trust_jobs(self) -> dict:
+        """{快取名: (key, compute)}。輸入都在畫面執行緒先取好,compute 只用取好的值,所以可以丟到背景算;
+        key 和原本各屬性 _memo 的 key 一樣,背景算好之後各屬性直接讀到同一份快取。"""
+        from codereview.desktop import sentences
+        from codereview.trust import noise
+
+        language = self._lang()
+        scan, rows, root, store = self._scan, self._rows, self._project_path, self._store
+        sid, extra = scan.get("id"), scan.get("extra", {})
+        noise_off = set(self._project_setting("noise_disabled", []) or [])
+        noise_on = bool(self._project_setting("noise_filter", True))
+        rules_off = {d["rule"] for d in self._project_setting("disabled_rules", [])}
+        measured = "noise" in extra
+
+        def noise_view() -> dict:
+            # 舊的檢測沒有預篩的紀錄:先算出「如果預篩會篩掉哪些」(不改紀錄;第 3 代,P33)
+            counts = extra.get("noise", {}) if measured else noise.preview(rows, noise_off)
+            items = [{"key": r.key, "label": sentences.ask_text(r.label, language),
+                      "why": sentences.ask_text(r.why, language),
+                      "count": counts.get(r.key, {}).get("count", 0), "examples": counts.get(r.key, {}).get("examples", []),
+                      "enabled": r.key not in noise_off} for r in noise.RULES]
+            items.sort(key=lambda r: -r["count"])
+            return {"on": noise_on, "total": sum(r["count"] for r in items), "rules": items, "measured": measured,
+                    "preview": not measured and bool(scan)}
+
+        # 檢測方式的名稱(欄位標題、「這次跑的是」):和其他頁一樣用介面語言的名稱(Backend 情境,沒載入翻譯時查
+        # backend_<代碼>.json);在畫面執行緒先換好,背景只用換好的字
+        from codereview.desktop.i18n import backend_text
+
+        ui_language = self._ui_lang()
+        mode_names = {key: backend_text(label, ui_language) for key, label in MODE_LABELS.items()}
+
+        def mode_view() -> dict:
+            return {**trust_coverage.by_mode(scan.get("mode", "quick"), extra.get("tools", {}), rows, extra, language),
+                    "modeLabel": mode_names.get(scan.get("mode", ""), ""),
+                    "modes": [{"key": key, "label": mode_names[key]} for key in MODES]}
+
+        def rule_stats() -> list[dict]:
+            marks = store.mark_details(root) if root else {}
+            # 例子是問題的標題(存起來的是中文):英文介面換成英文標題
+            return [{**row, "disabled": row["rule"] in rules_off, "sharePercent": round(row["share"] * 100),
+                     "example": sentences.finding_title(row["example"], language)}
+                    for row in trust_feedback.rule_stats(rows, marks)]
+
+        return {
+            "noiseFilter": ((sid, self._mark_rev, tuple(sorted(noise_off)), language, noise_on), noise_view),
+            "modeCoverage": ((sid, self._audit_rev, language, ui_language), mode_view),
+            "ruleStats": ((sid, self._audit_rev, tuple(sorted(rules_off)), language), rule_stats),
+            "cwe25": ((sid, self._audit_rev, language), lambda: trust_coverage.cwe_matrix(rows if scan else [], language)),
+            # 稽核紀錄:驗算整條雜湊鏈要讀全部紀錄,紀錄越多越慢(所有專案共用,不分專案)
+            "audit": ((self._audit_rev, ui_language), lambda: self._audit_view(ui_language)),
+            "auditCheck": (self._audit_rev, store.verify_audit),
+        }
+
+    def _trust_part(self, name: str):
+        """單獨讀其中一份(測試、其他呼叫的地方):已經算好就用快取,沒有就當場算。"""
+        key, compute = self._trust_jobs()[name]
+        return self._memo(name, key, compute)
+
+    def _trust_panels(self) -> dict:
+        """可信度頁用:這幾份重計算一起在背景算,還沒算好時先給上一次的結果(或空的)並標上 loading。"""
+        jobs = self._trust_jobs()
+        ready = {name: self._cache.get(name) for name in jobs}
+        if all(hit is not None and hit[0] == jobs[name][0] for name, hit in ready.items()):
+            return {**{name: hit[1] for name, hit in ready.items()}, "loading": False}
+        key = tuple(key for key, _ in jobs.values())
+        result = self._background("trustPanels", key, lambda: {name: compute() for name, (_, compute) in jobs.items()},
+                                  {name: hit[1] if hit is not None else self.TRUST_EMPTY[name] for name, hit in ready.items()})
+        if not result.get("loading") and "error" not in result:
+            for name, (part_key, _) in jobs.items():         # 算好了:各屬性的快取也換成這一份,之後不再重算
+                self._cache[name] = (part_key, result[name])
+        return result
+
+    trustPanels = Property("QVariantMap", _trust_panels, notify=backgroundChanged)   # 算好時只通知這一頁(見 QUIET_BACKGROUND)
     disabledRules = Property("QVariantList", lambda s: s._disabled_view(), notify=changed)
-    scoreBreakdown = Property("QVariantMap", lambda s: {k: v for k, v in s._live().items() if k != "grade"} if s._scan
-                              else {}, notify=changed)
-    units = Property("QVariantMap", lambda s: s._extra(
-        "units", {"style": "", "styleLabel": "", "units": [], "signals": [], "limits": []}), notify=changed)
-    auditRows = Property("QVariantList", lambda s: s._memo("audit", s._audit_rev, s._audit_view), notify=changed)
-    auditCheck = Property("QVariantMap", lambda s: s._memo("auditCheck", s._audit_rev, s._store.verify_audit),
-                          notify=changed)
+    # 算法的說明是後端的中文:跟著介面語言換(notices_en 的 SCAN 表)
+    scoreBreakdown = Property("QVariantMap", lambda s: s._ui_fields({k: v for k, v in s._live().items() if k != "grade"},
+                                                                   ("formula",)) if s._scan else {}, notify=changed)
+    def _units_view(self) -> dict:
+        """架構的型態。判斷的依據與限制是後端組的中文句子:跟著介面語言換(英文介面不能出現一段中文)。"""
+        units = self._extra("units", {"style": "", "styleLabel": "", "units": [], "signals": [], "limits": []})
+        language = self._lang()
+        if language == "zh_TW" or not isinstance(units, dict):
+            return units
+        from codereview.desktop.sentences import units_text
+
+        return {**units, "signals": [units_text(t, language) for t in units.get("signals") or []],
+                "limits": [units_text(t, language) for t in units.get("limits") or []]}
+
+    units = Property("QVariantMap", _units_view, notify=changed)
+    auditRows = Property("QVariantList", lambda s: s._trust_part("audit"), notify=changed)
+    auditCheck = Property("QVariantMap", lambda s: s._trust_part("auditCheck"), notify=changed)
     benchmark = Property("QVariantMap", lambda s: s._memo("benchmark", s._audit_rev, s._benchmark_view),
                          notify=changed)
     benchmarkBusy = Property(bool, lambda s: s._benchmark_worker is not None, notify=changed)
@@ -1876,22 +2261,39 @@ class Backend(QObject):
     egressNotice = Property("QVariantMap", lambda s: s._egress_notice(), notify=changed)
 
     # ---------- 這次的變化、植入測試、專案的測試 ----------
+    def _counted_rule(self):
+        """算進「新出現」「還沒處理」的問題:確認的、沒有標記的、修改流程沒有轉成僅供參考的。
+        總覽、歷史清單的那一列、歷史頁的比較都用這一條(第 38 代 R8-1)。"""
+        from codereview.scan_compare import counted
+
+        states = self._loop.get("states", {})
+        return lambda d: counted(d) and not states.get(d["fingerprint"], {}).get("reference")
+
+    def _appeared(self) -> tuple[list[dict], list[dict]]:
+        """這次新出現(含復發)的問題:沒有標記的全部,以及其中算進數字的。"""
+        appeared = [d for d in self._rows if d.get("status") in ("new", "reappeared") and not d.get("mark")]
+        rule = self._counted_rule()
+        return appeared, [d for d in appeared if rule(d)]
+
     def _changes_view(self) -> dict:
         """和上一次比:哪些檔案改了、因此多了哪些問題。給總覽用,讓「改了程式之後有沒有被發現」一眼看得到。"""
         changes = self._extra("changes", None)
-        empty = {"known": False, "first": not self._previous(), "files": [], "fileCount": 0, "new": [], "newCount": 0,
+        empty = {"known": False, "first": not self._previous(), "files": [], "fileCount": 0, "new": [], "newCount": 0, "referenceCount": 0,
                  "recheck": [], "recent": [], "recentCount": 0, "overdueCount": 0, "reviewCount": 0, "scoreBefore": -1.0, "scoreDelta": 0.0, "note": "",
                  "unseen": [], "unseenNote": "", "unscanned": [], "linesNote": "", "risky": [], "riskyTotal": 0,
                  "risk": {"known": False, "counts": {"high": 0, "medium": 0, "low": 0}, "files": [], "depthNote": ""},
                  "lines": {"known": False, "dynamic": False, "changed": 0, "exercised": 0, "blind": []}}
         if not self._scan:
             return empty
-        fresh = [d for d in self._rows if d.get("status") in ("new", "reappeared") and not d.get("mark")]
+        # 和「和上次比」的數字、嚴重度的數字算同一批:確認的、沒有標記的、修改流程沒有轉成僅供參考的。
+        # 僅供參考的推測另外數,標在標題上(不然「這次找到 35 個」旁邊是「28 個待處理」,對不起來)
+        appeared, fresh = self._appeared()
         fresh.sort(key=lambda d: (SEVERITY_RANK.get(d["severity"], 9), d["file_path"], d["line_start"]))
         recent = [d for d in self._rows if d.get("recent") and d.get("status") == "persisting" and not d.get("mark")]
         previous = self._previous()
-        view = {**empty, "new": [_brief(d) for d in fresh[:8]], "newCount": len(fresh),
-                "recent": [_brief(d) for d in recent[:5]], "recentCount": len(recent),
+        view = {**empty, "new": self._titled([_brief(d) for d in fresh[:8]]), "newCount": len(fresh),
+                "referenceCount": len(appeared) - len(fresh),
+                "recent": self._titled([_brief(d) for d in recent[:5]]), "recentCount": len(recent),
                 "overdueCount": sum(1 for d in self._rows if d.get("overdue")),      # 第 8 代:放太久的
                 "reviewCount": sum(1 for d in self._rows if d.get("reviewDue")),     # 第 12 代:接受風險太久的(第 17 代轉正)
                 "recheck": self._extra("aiRecheck", [])[:20]}
@@ -1913,23 +2315,34 @@ class Backend(QObject):
         for f in files:
             f["ai"] = f["path"] in sent
         view["unseen"] = unseen[:20]
-        view["unseenNote"] = _unseen_note(self._scan.get("mode"), len(unseen))
-        lost = self._extra("lostChecks", [])
-        if lost:
-            view["unseenNote"] += f"上次有、這次沒有執行的檢查:{'、'.join(lost)}。"
         lines = changes.get("lines") or {}
         view["lines"] = {"known": False, "dynamic": False, "changed": 0, "exercised": 0, "blind": [], **lines}
-        view["linesNote"] = _lines_note(lines, bool(sent))
+        view["linesNote"] = _lines_note(lines, bool(sent), self._lang())
         view["risky"] = [{**item, "location": f"{item['path']}:{item['line']}"} for item in changes.get("risky", [])[:12]]
         view["riskyTotal"] = changes.get("riskyTotal", 0)
         unscanned = changes.get("unscanned", [])
         view["unscanned"] = unscanned[:20]
-        if unscanned:
-            view["unseenNote"] += (f"另外有 {len(unscanned)} 個不在檢測範圍的檔案和上次不一樣(被設定排除、太大,或是產生的檔案):"
-                                   + "、".join(unscanned[:4]) + ("…" if len(unscanned) > 4 else "") + "。裡面改了什麼沒有檢查。")
+        view["unseenNote"] = self._unseen_note_text(len(unseen), unscanned)
         view["risk"] = self._risk_view(changes.get("riskTiers"), files)
         return {**view, "known": True, "files": files[:30], "fileCount": len(files),
                 "note": _change_note(files, fresh, bool(unscanned))}
+
+    def _unseen_note_text(self, unseen: int, unscanned: list[str]) -> str:
+        """「改了什麼」卡片的說明:沒有經過 AI 的檔案、上次有這次沒跑的檢查、不在檢測範圍而改過的檔案,
+        都換成介面的語言(R1-1)。繁體、简体中文的句子直接接;English 句子之間空一格,清單用逗號。"""
+        language = self._lang()
+        english = language == "en"
+        notes = [self._ui_text(_unseen_note(self._scan.get("mode"), unseen))]
+        lost = self._extra("lostChecks", [])
+        if lost:
+            # 檢查的名稱是固定的標籤:一個一個換成介面的語言(和檢測台的工具清單同一套)
+            names = [sentences.name_text(name, language) for name in lost]
+            notes.append(self._ui_text(f"上次有、這次沒有執行的檢查:{(', ' if english else '、').join(names)}。"))
+        if unscanned:
+            sep, more = (", ", ", …") if english else ("、", "…")
+            notes.append(self._ui_text(f"另外有 {len(unscanned)} 個不在檢測範圍的檔案和上次不一樣(被設定排除、太大,或是產生的檔案):"
+                                       + sep.join(unscanned[:4]) + (more if len(unscanned) > 4 else "") + "。裡面改了什麼沒有檢查。"))
+        return (" " if english else "").join(n for n in notes if n)
 
     def _risk_view(self, tiers: dict | None, files: list[dict]) -> dict:
         """改動的風險分級(第 3 代):每個改過的檔案標上高、中、低風險與原因,高風險、沒有測試的排前面。
@@ -2000,7 +2413,7 @@ class Backend(QObject):
         seconds = int(time.monotonic() - self._seeded_started) if self._seeded_worker is not None else 0
         return {"busy": self._seeded_worker is not None, "index": index, "total": total, "title": title, "detail": detail,
                 "fraction": min(1.0, (max(index - 1, 0) + part) / max(total, 1)), "seconds": seconds,
-                "elapsed": f"{seconds // 60} 分 {seconds % 60:02d} 秒", "withAi": self._seeded_with_ai}
+                "elapsed": self._minutes_seconds(seconds), "withAi": self._seeded_with_ai}
     runTests = Property(bool, lambda s: bool(s._project_setting("run_tests", False)), notify=changed)
     behaviourOn = Property(bool, lambda s: bool(s._project_setting("behaviour", True)), notify=changed)
     behaviourState = Property("QVariantMap", lambda s: {
@@ -2187,30 +2600,8 @@ class Backend(QObject):
     reviewScope = Property("QVariantMap", _review_scope, notify=changed)
 
     # ---- 常見誤報類別預篩(第 2 代;trust/noise.py,採用 Anthropic claude-code-security-review 的排除類別) ----
-    def _noise_view(self) -> dict:
-        """可信度頁用:這次每一類篩了幾個(含例子)、每一類的說明與這個專案有沒有關掉、整個預篩開著沒有。"""
-        from codereview.desktop import sentences
-        from codereview.trust import noise
-
-        language = self._lang()
-        disabled = set(self._project_setting("noise_disabled", []) or [])
-        measured = "noise" in self._scan.get("extra", {})
-
-        def compute() -> dict:
-            # 舊的檢測沒有預篩的紀錄:先算出「如果預篩會篩掉哪些」(不改紀錄;第 3 代,P33)
-            counts = self._extra("noise", {}) if measured else noise.preview(self._rows, disabled)
-            rules = [{"key": r.key, "label": sentences.ask_text(r.label, language),
-                      "why": sentences.ask_text(r.why, language),
-                      "count": counts.get(r.key, {}).get("count", 0), "examples": counts.get(r.key, {}).get("examples", []),
-                      "enabled": r.key not in disabled} for r in noise.RULES]
-            rules.sort(key=lambda r: -r["count"])
-            return {"on": bool(self._project_setting("noise_filter", True)), "total": sum(r["count"] for r in rules),
-                    "rules": rules, "measured": measured, "preview": not measured and bool(self._scan)}
-        key = (self._scan.get("id"), self._mark_rev, tuple(sorted(disabled)), language,
-               bool(self._project_setting("noise_filter", True)))
-        return self._memo("noiseFilter", key, compute)
-
-    noiseFilter = Property("QVariantMap", _noise_view, notify=changed)
+    # 這次每一類篩了幾個(含例子)、每一類的說明與有沒有關掉、整個預篩開著沒有;算法在 _trust_jobs,可信度頁讀 trustPanels
+    noiseFilter = Property("QVariantMap", lambda s: s._trust_part("noiseFilter"), notify=changed)
 
     @Slot(bool)
     def setNoiseFilter(self, enabled: bool) -> None:
@@ -2382,8 +2773,9 @@ class Backend(QObject):
     def exportAudit(self) -> None:
         from PySide6.QtWidgets import QFileDialog
 
-        default = str(Path.home() / "Documents" / f"程式碼檢測_稽核紀錄_{datetime.now().astimezone():%Y%m%d}.csv")
-        target, _ = QFileDialog.getSaveFileName(None, "匯出稽核紀錄", default, "CSV (*.csv)")
+        day = f"{datetime.now().astimezone():%Y%m%d}"
+        default = str(Path.home() / "Documents" / f"{self._file_label(f'程式碼檢測_稽核紀錄_{day}', f'Argus_audit_log_{day}')}.csv")
+        target, _ = QFileDialog.getSaveFileName(None, self._dialog("匯出稽核紀錄"), default, "CSV (*.csv)")
         if target:
             self.write_audit(target)
 
@@ -2393,6 +2785,19 @@ class Backend(QObject):
         if not root:
             return ()
         return tuple(self._store.project_settings(root).get("excludes", []))
+
+    def _scan_excludes(self, root: str | None = None) -> tuple[str, ...]:
+        """檢測實際用的範圍(第 38 代):專案設定的排除,加上 .argus.toml 的 exclude 與 include(「!路徑」)。
+        預覽、功能地圖找 QML 檔都用這一份,和按下開始後的檢測、命令列看到的檔案一樣。"""
+        from codereview import project_options
+
+        root = root or self._project_path
+        if not root:
+            return ()
+        try:
+            return tuple(project_options.project_fields(self._store, root)["excludes"])
+        except Exception:  # noqa: BLE001 - 設定讀不到時退回畫面上存的排除
+            return self._excludes(root)
 
     def _project_rows(self) -> list[dict]:
         # Reading every project's latest scan is slow; keep it until something is saved.
@@ -2528,7 +2933,7 @@ class Backend(QObject):
             self.changed.emit()
 
     QUIET_BACKGROUND = ("usage", "control", "systemMap", "fixDiff", "thirdParty", "scanComparison", "dataUsage",
-                        "variants", "lineBlame", "fileHistory")     # 只有自己那一頁用到的背景統計
+                        "variants", "lineBlame", "fileHistory", "trustPanels")     # 只有自己那一頁用到的背景統計
 
     def _memo(self, name: str, key, compute):
         """同樣的資料只算一次。畫面每次更新都會重新讀這些屬性,不能每次都重算整份檢查目錄。"""
@@ -2561,12 +2966,22 @@ class Backend(QObject):
         if self._trusted():
             return False
         self._trust_request = {"kind": kind, "reason": self.TRUST_REASONS.get(kind, ""),
-                               "project": Path(self._project_path).name}
+                               "project": Path(self._project_path).name, "page": self._page}
         self._trust_retry = retry
         self.changed.emit()
         return True
 
-    trustRequest = Property("QVariantMap", lambda s: getattr(s, "_trust_request", None) or {}, notify=changed)
+    def _dialog_fields(self, data: dict, key: str = "text") -> dict:
+        """信任詢問的原因、AI 測試連線的結果換成介面語言(英文照 fixreport_en.DIALOG)。"""
+        from codereview.desktop import sentences
+
+        language = self._lang()
+        if not data or language == "zh_TW" or not isinstance(data.get(key), str):
+            return data
+        return {**data, key: sentences.table_text(data[key], language, "DIALOG", "DIALOG_PARTS")}
+
+    trustRequest = Property("QVariantMap", lambda s: s._dialog_fields(getattr(s, "_trust_request", None) or {}, "reason"),
+                            notify=changed)
     projectTrusted = Property(bool, lambda s: s._trusted(), notify=changed)
 
     @Slot()
@@ -2582,6 +2997,14 @@ class Backend(QObject):
         self.featureChanged.emit()
         if retry is not None:
             retry()
+
+    def _drop_trust_request(self) -> bool:
+        """把還沒回答的信任詢問收起來(不算拒絕,也不顯示通知)。第 36 代:使用者離開問的那一頁之後,
+        對話框不能還留在別的頁面上。有收起來回傳 True。"""
+        if not getattr(self, "_trust_request", None):
+            return False
+        self._trust_retry, self._trust_request = None, None
+        return True
 
     @Slot()
     def declineTrust(self) -> None:
@@ -2620,7 +3043,7 @@ class Backend(QObject):
     updateOffer = Property("QVariantMap", lambda s: getattr(s, "_update_offer", None) or {}, notify=changed)
     updateAuto = Property(bool, lambda s: s._settings.values.get("update_auto", "1") != "0", notify=changed)
     updateSkipped = Property(str, lambda s: s._settings.values.get("update_skip", ""), notify=changed)
-    aiTest = Property("QVariantMap", lambda s: getattr(s, "_ai_test", None) or {}, notify=changed)
+    aiTest = Property("QVariantMap", lambda s: s._dialog_fields(getattr(s, "_ai_test", None) or {}), notify=changed)
     updateUrl = Property(str, lambda s: s._settings.values.get("update_url", ""), notify=changed)
     tourDone = Property(bool, lambda s: s._settings.values.get("tour_done") == "1" or bool(os.environ.get("CODEREVIEW_NO_TOUR"))
                         and s._settings.values.get("tour_done") != "again", notify=changed)
@@ -2680,8 +3103,9 @@ class Backend(QObject):
 
         from codereview.desktop import maintenance
 
-        default = str(Path.home() / f"Argus_診斷包_{datetime.now():%Y%m%d_%H%M%S}.zip")
-        target, _ = QFileDialog.getSaveFileName(None, "匯出診斷包", default, "ZIP (*.zip)")
+        now = f"{datetime.now():%Y%m%d_%H%M%S}"
+        default = str(Path.home() / f"{self._file_label(f'Argus_診斷包_{now}', f'Argus_diagnostics_{now}')}.zip")
+        target, _ = QFileDialog.getSaveFileName(None, self._dialog("匯出診斷包"), default, "ZIP (*.zip)")
         if not target:
             return
         values, projects = dict(self._settings.values), self._store.list_projects()
@@ -2695,8 +3119,9 @@ class Backend(QObject):
 
         from codereview.desktop import maintenance
 
-        default = str(Path.home() / f"Argus_備份_{datetime.now():%Y%m%d_%H%M%S}.zip")
-        target, _ = QFileDialog.getSaveFileName(None, "備份檢測紀錄", default, "ZIP (*.zip)")
+        now = f"{datetime.now():%Y%m%d_%H%M%S}"
+        default = str(Path.home() / f"{self._file_label(f'Argus_備份_{now}', f'Argus_backup_{now}')}.zip")
+        target, _ = QFileDialog.getSaveFileName(None, self._dialog("備份檢測紀錄"), default, "ZIP (*.zip)")
         if not target:
             return
         size = (data_dir() / "codereview.db").stat().st_size if (data_dir() / "codereview.db").is_file() else 0
@@ -2711,7 +3136,7 @@ class Backend(QObject):
 
         from codereview.desktop import maintenance
 
-        source, _ = QFileDialog.getOpenFileName(None, "從備份還原", str(Path.home()), "ZIP (*.zip)")
+        source, _ = QFileDialog.getOpenFileName(None, self._dialog("從備份還原"), str(Path.home()), "ZIP (*.zip)")
         if not source:
             return
         try:
@@ -2852,12 +3277,15 @@ class Backend(QObject):
         if code not in CODES and code != AUTO:
             return
         self._settings.update(language=code)
-        self._findings.set_language(code)
+        # 清單的標題和右邊的詳細內容走同一個語言(R7-1):日文、德文…的後端文字是英文,
+        # 不能把介面代碼(ja、de、auto)直接給清單,finding_title 不認得就會照原文(中文)
+        self._findings.set_language(self._lang())
         self.selectionChanged.emit()
         translations = getattr(self, "_i18n", None)
         if translations is not None:
             translations.apply(code)
         self.changed.emit()
+        self.filterChanged.emit()               # 修改進度圖與它的篩選選單也跟著換語言(R3-1)
 
     # ---- 版本與版次、更新紀錄、Argus 自己的程式架構(設定頁)----
     def _version_info(self) -> dict:
@@ -2867,8 +3295,18 @@ class Backend(QObject):
         return {"version": __version__, "build": current["build"], "date": current["date"], "label": release_notes.label()}
 
     versionInfo = Property("QVariantMap", _version_info, constant=True)
-    releaseNotes = Property("QVariantList", lambda s: list(reversed(__import__("codereview.release_notes", fromlist=["BUILDS"]).BUILDS)),
-                            constant=True)
+    def _release_notes(self) -> list[dict]:
+        """版本紀錄跟著介面語言:繁體中文原文;简体中文整句轉換;其他語言用英文(release_notes.EN)。"""
+        from codereview import release_notes
+
+        language = self._lang()
+        rows = release_notes.notes(english=language not in ("zh_TW", "zh_CN"))
+        if language == "zh_CN":
+            rows = [{**row, "title": self._in_language(row["title"]), "items": [self._in_language(i) for i in row["items"]]}
+                    for row in rows]
+        return rows
+
+    releaseNotes = Property("QVariantList", lambda s: s._release_notes(), notify=changed)
 
     def _system_map(self) -> dict:
         """讀 Argus 自己的原始碼畫出程式架構:要讀一百個檔案(約兩秒),在背景算,算好之後記住。"""
@@ -3009,17 +3447,18 @@ class Backend(QObject):
         self._select(0)
         self._page = "findings"
         self.changed.emit()
-    fixedList = Property("QVariantList", lambda s: [
+    # 歷史頁「這一版修好的、新出現的問題」:標題跟著介面語言(_titled;存起來的是中文)
+    fixedList = Property("QVariantList", lambda s: s._titled([
         {"ruleId": d["rule_id"], "title": d["title"], "location": f"{d['file_path']}:{d['line_start']}",
-         "severity": d["severity"]} for d in (s._scan.get("diff") or {}).get("fixed", [])], notify=changed)
+         "severity": d["severity"]} for d in (s._scan.get("diff") or {}).get("fixed", [])]), notify=changed)
 
-    newList = Property("QVariantList", lambda s: s._memo("newList", (s._scan.get("id"), s._audit_rev), lambda: [
+    newList = Property("QVariantList", lambda s: s._titled(s._memo("newList", (s._scan.get("id"), s._audit_rev), lambda: [
         {"fingerprint": d["fingerprint"], "ruleId": d["rule_id"], "title": d["title"], "severity": d["severity"],
          "location": f"{d['file_path']}:{d['line_start']}", "reappeared": d.get("status") == "reappeared"}
         for d in sorted((d for d in s._rows if d.get("status") in ("new", "reappeared") and d.get("verified", True)
                          and not d.get("mark")),
                         key=lambda d: (SEVERITY_RANK.get(d["severity"], 9), d["file_path"], d["line_start"]))][:200]
-        if s._previous() else []), notify=changed)
+        if s._previous() else [])), notify=changed)
 
     def _counts(self) -> dict:
         def compute() -> dict:
@@ -3042,8 +3481,8 @@ class Backend(QObject):
                                                                lambda: insights.category_stats(s._rows)), notify=changed)
     topFiles = Property("QVariantList", lambda s: s._memo("topFiles", s._rows_key(),
                                                           lambda: insights.top_files(s._rows)), notify=changed)
-    priorityList = Property("QVariantList", lambda s: s._memo("priorityList", s._rows_key(), lambda: [
-        _row(d) for d in insights.priority_findings(s._rows)]), notify=changed)
+    priorityList = Property("QVariantList", lambda s: s._memo("priorityList", (s._rows_key(), s._lang()), lambda: s._titled([
+        _row(d) for d in insights.priority_findings(s._rows)])), notify=changed)
 
     history = Property("QVariantList", lambda s: s._history_view(), notify=changed)
     hasPrevious = Property(bool, lambda s: s._previous() is not None, notify=changed)
@@ -3212,8 +3651,12 @@ class Backend(QObject):
         if page in PAGES:
             if page != "features" and (self._live_process is not None or self._liveui["state"] != "off"):
                 self.stopLiveUi()                           # 離開功能地圖:可以操作的介面關掉,不在背景佔記憶體
+            asked = (getattr(self, "_trust_request", None) or {}).get("page")
+            dropped = asked is not None and asked != page and self._drop_trust_request()   # 離開問信任的那一頁
             self._page = page
             incidents.trail(f"換頁:{page}")
+            if dropped:
+                self.changed.emit()
             if page == "trial":
                 self.trialChanged.emit()                 # 這一頁的資料是第一次打開時才準備的:只叫測試頁的屬性重讀
             self.pageChanged.emit()
@@ -3228,7 +3671,7 @@ class Backend(QObject):
         """選一個資料夾加進專案清單(不會馬上檢測)。"""
         from PySide6.QtWidgets import QFileDialog
 
-        folder = QFileDialog.getExistingDirectory(None, "選擇專案的程式碼資料夾", self._project_path)
+        folder = QFileDialog.getExistingDirectory(None, self._dialog("選擇專案的程式碼資料夾"), self._project_path)
         if folder:
             self.addProjectPath(folder)
 
@@ -3325,7 +3768,7 @@ class Backend(QObject):
     def browseFolder(self) -> None:
         from PySide6.QtWidgets import QFileDialog
 
-        folder = QFileDialog.getExistingDirectory(None, "選擇要檢測的程式碼資料夾", self._project_path)
+        folder = QFileDialog.getExistingDirectory(None, self._dialog("選擇要檢測的程式碼資料夾"), self._project_path)
         if folder:
             self.setProjectPath(folder)
 
@@ -3342,7 +3785,7 @@ class Backend(QObject):
         self._preview = {"root": path, "files": 0, "lines": 0, "bytes": 0, "busy": False, "languages": [], "has": []}
         if path and Path(path).is_dir():
             self._preview["busy"] = True
-            worker = PreviewWorker(path, self._excludes(path))
+            worker = PreviewWorker(path, self._scan_excludes(path))
             worker.done.connect(self._on_preview)
             worker.finished.connect(worker.deleteLater)
             self._preview_worker = worker
@@ -3823,9 +4266,22 @@ class Backend(QObject):
 
         _, older, newer = chosen
         version = {h["id"]: h["version"] for h in self._history_view()}
-        result = self._background("scanComparison", chosen, lambda: scan_compare.compare(
-            self._store.findings_of(older), self._store.findings_of(newer)),
+        ids = [h["id"] for h in self._history]
+        # 和總覽、歷史清單的那一列同一套數法:終點是最新一次時,標記用現在的、修改流程轉成僅供參考的不算
+        latest = bool(ids) and newer == ids[-1]
+        include = self._counted_rule() if latest else scan_compare.counted
+        adjacent = newer in ids and ids.index(newer) > 0 and ids[ids.index(newer) - 1] == older
+        store = self._store
+
+        def run() -> dict:
+            stored = (store.scan_diff(newer) or {}) if adjacent else {}
+            fixed = stored.get("fixed", []) if "summary" in stored else None    # 相鄰的兩次:用檢測時存下的結果
+            rows_to = store.current_findings(newer) if latest else store.findings_of(newer)
+            return scan_compare.compare(store.findings_of(older), rows_to, stored_fixed=fixed, include=include)
+
+        result = self._background("scanComparison", (*chosen, self._mark_rev, self._loop_rev), run,
             {"newCount": 0, "fixedCount": 0, "bothCount": 0, "new": [], "fixed": [], "newBySeverity": {}, "fixedBySeverity": {}})
+        result = {**result, "new": self._titled(result.get("new") or []), "fixed": self._titled(result.get("fixed") or [])}
         return {**result, "active": True, "fromId": older, "toId": newer,
                 "fromVersion": version.get(older, 0), "toVersion": version.get(newer, 0)}
 
@@ -4230,7 +4686,7 @@ class Backend(QObject):
 
         if not self._project_path:
             return
-        source, _ = QFileDialog.getOpenFileName(None, "匯入其他工具的 SARIF 結果", str(Path.home()),
+        source, _ = QFileDialog.getOpenFileName(None, self._dialog("匯入其他工具的 SARIF 結果"), str(Path.home()),
                                                 "SARIF (*.sarif *.sarif.json *.json)")
         if source:
             self.import_sarif_file(source)
@@ -4374,6 +4830,12 @@ class Backend(QObject):
         self._remember_mark(fingerprint)
         self._store.clear_mark(self._project_path, fingerprint)
         row = next((d for d in self._rows if d["fingerprint"] == fingerprint), {})
+        # 合併的問題(同一行兩個工具,findings/merge.py):另一個規則的指紋上的標記也要取消,
+        # 不然下次檢測又從那裡把標記套回來
+        from codereview.findings.merge import fingerprints_of
+
+        for other in fingerprints_of(row.get("also_reported")):
+            self._store.clear_mark(self._project_path, other)
         self._audit("unmark", fingerprint=fingerprint, rule=row.get("rule_id", ""),
                     location=f"{row.get('file_path', '')}:{row.get('line_start', '')}")
         self._apply_mark(fingerprint, "")
@@ -4417,8 +4879,18 @@ class Backend(QObject):
 
     # ---------- 背景工作:資料多的匯出、修改包、備份,不能卡住畫面 ----------
     def _job_view(self) -> dict:
+        from codereview.desktop import sentences
+
         job = getattr(self, "_job", None)
-        return {k: v for k, v in job.items() if k in ("label", "detail", "expected")} if job else {}
+        if not job:
+            return {}
+        view = {k: v for k, v in job.items() if k in ("label", "detail", "expected")}
+        language = self._lang()          # 進度卡的標題用介面語言(英文照 notices_en.PARTS 的樣板)
+        if language == "en":
+            view["label"] = sentences.to_english(view["label"], "PARTS")
+        elif language == "zh_CN":
+            view["label"] = sentences.translate(view["label"], language)
+        return view
 
     job = Property("QVariantMap", _job_view, notify=jobChanged)
 
@@ -4483,7 +4955,22 @@ class Backend(QObject):
         return {"nodes": nodes, "flows": flows, "same": same, "tables": {},
                 "schema": self._extra("schema", {}).get("tables", [])}
 
-    def _fix_context(self, row: dict, index: dict | None = None) -> dict:
+    def _pack_lang(self) -> str:
+        """修改包(工作單、回報範本、修改指令)用的語言(第 36 代):英文介面用英文;繁中、简中都用繁體中文
+        (回報的欄位名稱與結論是給解析器認的,简体轉換會讓欄位對不上)。"""
+        return "en" if self._lang() == "en" else "zh_TW"
+
+    @staticmethod
+    def _same_file_lines(same: list[dict], own: str, lang: str = "zh_TW") -> list[str]:
+        """修改指令裡「同一個檔案還有這些問題」的每一行(英文的修改包用英文標題)。"""
+        others = [d for d in same if d["fingerprint"] != own]
+        if lang == "en":
+            from codereview.desktop.sentences import finding_title
+
+            return [f"{finding_title(d['title'], 'en')} (line {d['line_start']})" for d in others]
+        return [f"{d['title']}(第 {d['line_start']} 行)" for d in others]
+
+    def _fix_context(self, row: dict, index: dict | None = None, lang: str = "zh_TW") -> dict:
         """一個問題周圍的資訊:誰依賴這個檔案、這個檔案的資料流與資料表、同檔案的其他問題。"""
         if index is None:                          # 選一個問題就會讀一次:同一份清單的索引記住,不要每次重建
             index = self._memo("fixIndex", (self._rows_key(), id(self._graph), id(self._flow_rows)), self._fix_index)
@@ -4502,8 +4989,7 @@ class Backend(QObject):
                 t["name"] for t in index["schema"]
                 if module and any(s == module or s.startswith(module + ".") for s in t["readers"] + t["writers"]))
         context["tables"] = index["tables"][module]
-        context["sameFile"] = [f"{d['title']}(第 {d['line_start']} 行)" for d in index["same"].get(path, [])
-                               if d["fingerprint"] != row["fingerprint"]]
+        context["sameFile"] = self._same_file_lines(index["same"].get(path, []), row["fingerprint"], lang)
         fix_at = fix_location(self._project_path, row)
         if fix_at:
             context["fixAt"] = fix_at
@@ -4517,7 +5003,10 @@ class Backend(QObject):
 
     def _fix_prompt(self) -> str:
         row = self._raw_selected()
-        return fixprompt.fix_prompt(row, self._fix_context(row), self.projectName) if row else ""
+        if not row:
+            return ""
+        lang = self._pack_lang()
+        return fixprompt.fix_prompt(row, self._fix_context(row, lang=lang), self.projectName, lang=lang)
 
     fixPrompt = Property(str, _fix_prompt, notify=selectionChanged)
 
@@ -4606,9 +5095,10 @@ class Backend(QObject):
                 resolved.append({**d, "mark": "", "verified": False, "status": "fixed"})
         return resolved
 
-    def _finding_rows(self) -> tuple[dict, list[dict]]:
-        """(修改循環的摘要, 清單的每一列)。只讀資料、不改畫面,開專案時在背景執行緒算。"""
-        threads = self._loop_threads()
+    def _finding_rows(self, threads: dict | None = None) -> tuple[dict, list[dict]]:
+        """(修改循環的摘要, 清單的每一列)。只讀資料、不改畫面,開專案時在背景執行緒算。
+        threads:背景匯出修改包時剛從資料庫讀好的修改紀錄(_loop_after)。"""
+        threads = self._loop_threads() if threads is None else threads
         states, resolved = self._loop_states(threads)
         loop = {"states": states, "round": max((int(e.get("round", 0)) for th in threads.values() for e in th), default=0)}
         owners = self._owners()
@@ -4636,14 +5126,30 @@ class Backend(QObject):
         self._loop, rows = prepared
         self._findings.set_rows(rows)
 
-    def _refresh_loop(self) -> None:
-        """修改循環的紀錄變了:重算每個問題的狀態,保留目前的篩選與選取。"""
+    def _refresh_loop(self, ready: dict | None = None) -> None:
+        """修改循環的紀錄變了:重算每個問題的狀態,保留目前的篩選與選取。
+        ready:背景已經算好的結果(_loop_after;第 38 代,大專案重算要 0.7 秒)。算的期間清單或紀錄又變了
+        (標記、暫緩、換專案)就不用它,當場重算。"""
         self._project_cache = None
         fingerprint = self._selected.get("fingerprint") if self._selected else None
-        self._set_findings()
+        if ready is not None and ready["revs"] == self._loop_revs():
+            self._loop_changed()
+            self._cache["loopThreads"] = ((self._project_path, self._loop_rev), ready["threads"])
+            self._set_findings(ready["rows"])
+        else:
+            self._set_findings()
         index = self._findings.index_of(fingerprint) if fingerprint else -1
         self._select(index if index >= 0 else 0)
         self.changed.emit()
+
+    def _loop_revs(self) -> tuple:
+        """清單與修改紀錄的版本:背景算好的修改流程只有在這些都沒變時才能直接換上。"""
+        return self._project_path, self._scan.get("id"), self._loop_rev, self._mark_rev
+
+    def _loop_after(self, revs: tuple) -> dict:
+        """修改紀錄寫好之後,在背景重讀紀錄、重算清單的每一列(和 _refresh_loop 當場算的一樣),交給 _refresh_loop。"""
+        threads = fixloop.threads(self._store.fix_entries(revs[0]))
+        return {"revs": revs, "threads": threads, "rows": self._finding_rows(threads)}
 
     def _reconcile_loop(self, scan_id: int) -> None:
         """重新檢測完成:說已修正、等重新檢測的問題,看它還在不在,寫進紀錄。"""
@@ -4743,31 +5249,61 @@ class Backend(QObject):
         fingerprint = self._selected.get("fingerprint") if self._selected else None
         return self._thread_view(fingerprint) if fingerprint else []
 
+    # 代理回答的欄位名稱(R7-1:英文介面用英文)
+    THREAD_FIELDS = {False: (("cause", "根本原因"), ("change", "怎麼改"), ("changes", "修改的檔案"), ("tests", "測試"),
+                             ("response", "對上一輪的回應"), ("risks", "還有的風險")),
+                     True: (("cause", "Root cause"), ("change", "Fix approach"), ("changes", "Files changed"), ("tests", "Tests"),
+                            ("response", "Response to the last round"), ("risks", "Remaining risks"))}
+
+    @staticmethod
+    def _agent_thread_text(e: dict, english: bool) -> str:
+        """代理的一次回答:結論用工具自己的標籤(跟著介面語言);代理寫的理由、改法照原文(R7-1)。"""
+        from codereview.reports import fixpack_en
+
+        data = e.get("data") or {}
+        text = e.get("text", "")
+        kind = e.get("kind", "")
+        said = (fixpack_en.STATUSES if english else fixreport.STATUSES).get(kind) or data.get("claimedLabel") or kind
+        parts = [f"Conclusion: {said}" if english else f"結論「{said}」"]
+        sep = ": " if english else ":"
+        parts += [f"{name}{sep}{data[key]}" for key, name in Backend.THREAD_FIELDS[english] if data.get(key)]
+        if text:
+            parts.append(("Reason: " if english else "理由:") + text)
+        if data.get("gaps"):
+            from codereview.desktop.sentences import _label
+
+            parts.append(("Not enough evidence: " + ", ".join(_label(g, "FIXREPORT_PARTS") for g in data["gaps"])) if english
+                         else "證據不足:" + "、".join(data["gaps"]))
+        return "\n".join(parts)
+
     def _thread_view(self, fingerprint: str) -> list[dict]:
         """一個問題的修改紀錄,整理成畫面上的時間軸。"""
         if not fingerprint or not self._project_path:
             return []
-        thread = self._loop_threads().get(fingerprint, [])
+        from codereview.desktop.sentences import fix_history_text
+
+        language = self._lang()
+        english = language == "en"
         out = []
-        for e in thread:
+        for e in self._loop_threads().get(fingerprint, []):
             data = e.get("data") or {}
             text = e.get("text", "")
             diff = ""
             if e["role"] == "agent":
-                said = data.get("claimedLabel") or fixreport.STATUSES.get(e.get("kind", ""), e.get("kind", ""))
-                parts = [f"結論「{said}」"]
-                for key, name in (("cause", "根本原因"), ("change", "怎麼改"), ("changes", "修改的檔案"), ("tests", "測試"),
-                                  ("response", "對上一輪的回應"), ("risks", "還有的風險")):
-                    if data.get(key):
-                        parts.append(f"{name}:{data[key]}")
-                if text:
-                    parts.append(f"理由:{text}")
-                if data.get("gaps"):
-                    parts.append("證據不足:" + "、".join(data["gaps"]))
-                text = "\n".join(parts)
+                text = Backend._agent_thread_text(e, english)
                 diff = data.get("diff", "")
             elif e["role"] == "task" and data.get("batch"):
-                text = f"第 {e.get('round', 1)} 輪派工,批次 {data['batch']},任務 {data.get('task', '')}"
+                text = (f"Round {e.get('round', 1)} assigned, batch {data['batch']}, task {data.get('task', '')}" if english
+                        else self._in_language(f"第 {e.get('round', 1)} 輪派工,批次 {data['batch']},任務 {data.get('task', '')}"))
+            elif e["role"] != "followup":
+                # 工具寫的句子(決定、重新檢測、AI 答覆、派工、確認、擱置)照介面語言的樣板,
+                # 句子裡接著的上一輪回覆也一起換(第 37 代);翻不到的再查進度圖的 LOOP 表;使用者寫的延伸指示照原文
+                translated = fix_history_text(text, language)
+                if translated == text:
+                    from codereview.desktop.sentences import loop_text
+
+                    translated = loop_text(text, language)
+                text = translated
             out.append({"role": e["role"], "roleLabel": fixloop.ROLE_LABELS.get(e["role"], e["role"]), "kind": e.get("kind", ""),
                         "round": e.get("round", 1), "text": text, "diff": diff, "at": local_time(e.get("at", ""))})
         return out
@@ -4810,7 +5346,47 @@ class Backend(QObject):
                 groups.append({**g, "issues": issues, "solved": sum(1 for i in issues if i["phase"] == "act")})
         return {**full, "groups": groups, "shown": sum(len(g["issues"]) for g in groups)}
 
-    progressChart = Property("QVariantMap", _progress_shown, notify=filterChanged)
+    def _progress_ui(self) -> dict:
+        """進程圖畫面上的字跟著介面語言(R3-1):分類、問題標題(跟清單一樣用 finding_title)、現在的狀態。
+        繁體中文原樣;換一份資料或換語言才重算(問題上千個時每次讀屬性都翻一次會卡)。"""
+        shown = self._progress_shown()
+        language = self._lang()
+        if language == "zh_TW" or not shown.get("groups"):
+            return shown
+        hit = self._memo("progressUi", (self._ui_lang(), id(shown)), lambda: (shown, self._progress_translated(shown, language)))
+        return hit[1]
+
+    def _ui_label(self, text: str) -> str:
+        """固定的短標籤(分類、修改狀態):先照介面的翻譯檔;翻譯檔沒有(或還沒裝上)而後端用英文時,
+        用 backend_en.json 的英文,不留中文。"""
+        if not text or not isinstance(text, str):
+            return text
+        if self._ui_lang() == "en":
+            from codereview.desktop.i18n import english_label
+
+            # 英文介面:後端標籤的英文(backend_en.json)優先;介面翻譯檔裡同一個字可能是篩選用的複數(誤報 → False positives)
+            out = english_label(text)
+            if out != text:
+                return out
+        out = self._ui_text(text)
+        if out == text and self._lang() == "en":
+            from codereview.desktop.i18n import english_label
+            from codereview.desktop.sentences import loop_text
+
+            out = loop_text(text, "en")                 # 組出來的狀態(「需要延伸(3 輪沒解決)」)
+            if out == text:
+                out = english_label(text)
+        return out
+
+    def _progress_translated(self, data: dict, language: str) -> dict:
+        from codereview.desktop.sentences import finding_title
+
+        groups = [{**g, "label": self._ui_label(g["label"]),
+                   "issues": [{**i, "title": finding_title(i.get("title", ""), language), "now": self._ui_label(i.get("now", ""))}
+                              for i in g["issues"]]} for g in data["groups"]]
+        return {**data, "groups": groups}
+
+    progressChart = Property("QVariantMap", _progress_ui, notify=filterChanged)
 
     # 只給進程圖用的篩選(和上面整頁的篩選分開):第幾輪、那一輪的結果、分類
     @Slot(int, str, str)
@@ -4831,7 +5407,27 @@ class Backend(QObject):
                 "category": self._progress_filter["category"],
                 "active": any(self._progress_filter.values())}
 
-    progressFilter = Property("QVariantMap", _progress_options, notify=filterChanged)
+    def _progress_options_ui(self) -> dict:
+        """進程圖篩選選單的字跟著介面語言(R3-1)。English 與沒有後端翻譯的介面語言用英文;简体中文整句轉換。"""
+        options = self._progress_options()
+        language = self._lang()
+        if language == "zh_TW":
+            return options
+        if language != "en":
+            return {**options, "rounds": self._ui_fields(options["rounds"], ("text",)),
+                    "categories": self._ui_fields(options["categories"], ("text",)),
+                    "results": self._ui_fields(options["results"], ("label",))}
+        from codereview.reports import fixpack_en
+
+        groups = self._progress().get("groups", [])
+        return {**options,
+                "rounds": [{**options["rounds"][0], "text": self._ui_label(options["rounds"][0]["text"])}]
+                + [{"value": r["value"], "text": f"Round {r['value']}"} for r in options["rounds"][1:]],
+                "categories": [{**options["categories"][0], "text": self._ui_label(options["categories"][0]["text"])}]
+                + [{"value": g["category"], "text": f"{self._ui_label(g['label'])} ({len(g['issues'])})"} for g in groups],
+                "results": [{"key": r["key"], "label": fixpack_en.PROGRESS_RESULTS.get(r["key"], r["label"])} for r in options["results"]]}
+
+    progressFilter = Property("QVariantMap", _progress_options_ui, notify=filterChanged)
 
     @Slot(str, result="QVariantMap")
     def issueCard(self, fingerprint: str) -> dict:
@@ -4839,28 +5435,45 @@ class Backend(QObject):
         row = next((r for r in self._findings.all_rows() if r["fingerprint"] == fingerprint), None)
         if row is None:
             return {}
-        return {"fingerprint": fingerprint, "title": row["title"], "severity": row["severity"], "severityLabel": row["severityLabel"],
+        card = {"fingerprint": fingerprint, "title": row["title"], "severity": row["severity"], "severityLabel": row["severityLabel"],
                 "categoryLabel": row["categoryLabel"], "location": row["location"], "symbol": row["symbol"],
                 "ruleId": row["ruleId"], "sourceLabel": row["sourceLabel"], "message": row["message"], "risk": row["risk"],
                 "suggestion": row["suggestion"], "snippet": row["snippet"], "phase": row["phase"], "followup": row["followup"],
                 "now": (row["resolutionLabel"] or "已解決") if row["phase"] == "act" else (row["waiting"] or row["phaseLabel"]),
                 "round": row["round"], "gone": row["gone"], "reply": row["reply"], "instruction": row["instruction"],
                 "thread": self._thread_view(fingerprint)}
+        language = self._lang()
+        if language == "zh_TW":
+            return card
+        # 跟清單、詳細內容一樣:標題用 finding_title,說明用 finding_text,標籤與狀態用介面的翻譯(R3-1)
+        from codereview.desktop.sentences import finding_text, finding_title
+
+        card = {**card, **{key: self._ui_label(card[key]) for key in ("categoryLabel", "sourceLabel", "now")}}
+        card["title"] = finding_title(card["title"], language)
+        for key in ("message", "risk", "suggestion"):
+            card[key] = finding_text(card[key], language)
+        return card
 
     def loop_report_text(self, kind: str) -> str:
+        """修改流程的報表跟著介面語言(第 37 代):英文整份英文,简体中文轉換,繁體中文和以前一字不差。"""
         counts = self._loop_counts()
         states = self._loop.get("states", {})
+        lang = self._pack_lang()
         if kind == "progress":
-            return fixreports.progress_report(self._progress(), counts, self.projectName)
-        if kind == "open":
-            return fixreports.open_report(self._rows, states, counts, self.projectName)
-        if kind == "marks":
-            return fixreports.marks_register(self._rows, self._store.mark_details(self._project_path), counts, self.projectName)
-        if kind == "trace":
-            return fixreports.trace_report(self._progress(), self._loop_threads(), counts, self.projectName, local_time)
-        if kind == "csv":
-            return fixreports.tracking_csv(self._progress(), counts)
-        return ""
+            text = fixreports.progress_report(self._progress(), counts, self.projectName, lang=lang)
+        elif kind == "open":
+            text = fixreports.open_report(self._rows, states, counts, self.projectName, lang=lang)
+        elif kind == "marks":
+            text = fixreports.marks_register(self._rows, self._store.mark_details(self._project_path), counts,
+                                             self.projectName, lang=lang)
+        elif kind == "trace":
+            text = fixreports.trace_report(self._progress(), self._loop_threads(), counts, self.projectName, local_time,
+                                           lang=lang)
+        elif kind == "csv":
+            text = fixreports.tracking_csv(self._progress(), counts, lang=lang)
+        else:
+            return ""
+        return self._loop_text(text)
 
     @Slot(str)
     def exportLoopReport(self, kind: str) -> None:
@@ -4869,7 +5482,11 @@ class Backend(QObject):
         if not name or not self._project_path:
             return
         suffix = "csv" if kind == "csv" else "md"
-        target = self._ask_target(f"匯出{name}", suffix, "CSV (*.csv)" if kind == "csv" else "Markdown (*.md)", name)
+        from codereview.desktop.i18n import english_label
+
+        target = self._ask_target(self._dialog("匯出{}", self._dialog(name)), suffix,
+                                  "CSV (*.csv)" if kind == "csv" else "Markdown (*.md)",
+                                  self._file_label(name, english_label(name).replace(" ", "_")))
         if not target:
             return
         if Path(target).resolve().is_relative_to(Path(self._project_path).resolve()):
@@ -4940,13 +5557,16 @@ class Backend(QObject):
         except OSError:
             stamp = 0
         # 同一個時間刻度裡連改兩次時修改時間不會變:自己存的另外記一個版本號(第 6 代:量測時抓到的不穩定)
-        stamp = (stamp, getattr(self, "_knowledge_rev", 0))
+        stamp = (stamp, getattr(self, "_knowledge_rev", 0), self._lang())
         return self._memo("knowledge", stamp, lambda: self._build_knowledge(path))
 
     def _build_knowledge(self, path) -> dict:
         from codereview import knowledge
+        from codereview.desktop.sentences import knowledge_entry
 
         items = knowledge.entries(catalog.CATALOG, path, {k: v + "檢測" for k, v in MODE_LABELS.items()})
+        language = self._lang()
+        items = [knowledge_entry(entry, language) for entry in items]       # 英文介面:名稱、分類、狀態(knowledge_en.py)
         groups: dict[str, int] = {}
         for entry in items:
             groups[entry["group"]] = groups.get(entry["group"], 0) + 1
@@ -5060,8 +5680,9 @@ class Backend(QObject):
         """把專案管制表存成 CSV(可以用 Excel 開)。"""
         from PySide6.QtWidgets import QFileDialog
 
-        default = str(Path.home() / "Documents" / f"Argus_專案管制表_{self._stamp()}.csv")
-        target, _ = QFileDialog.getSaveFileName(None, "匯出專案管制表", default, "CSV (*.csv)")
+        name = self._file_label(f"Argus_專案管制表_{self._stamp()}", f"Argus_project_control_table_{self._stamp()}")
+        default = str(Path.home() / "Documents" / f"{name}.csv")
+        target, _ = QFileDialog.getSaveFileName(None, self._dialog("匯出專案管制表"), default, "CSV (*.csv)")
         if target:
             data = control.table(self._store, {mode: MODE_LABELS[mode] + "檢測" for mode in MODES}, AUDIT_ACTIONS)
             try:
@@ -5143,7 +5764,17 @@ class Backend(QObject):
         if info is None:
             return ""
         rows = {d["fingerprint"]: d for d in self._rows}
-        return fixloop.batch_report(info, self._loop_threads(), self._loop.get("states", {}), rows, self.projectName)
+        lang = self._pack_lang()
+        return self._loop_text(fixloop.batch_report(info, self._loop_threads(), self._loop.get("states", {}), rows,
+                                                    self.projectName, lang=lang))
+
+    def _loop_text(self, text: str) -> str:
+        """修改流程的報表:英文另外產生(fixreports_en);简体中文介面把繁體的報表整份轉換(第 37 代)。"""
+        if self._lang() != "zh_CN":
+            return text
+        from codereview.desktop import sentences
+
+        return sentences.translate(text, "zh_CN")
 
     @Slot(str)
     def exportBatchReport(self, batch: str) -> None:
@@ -5151,7 +5782,8 @@ class Backend(QObject):
         text = self.batch_report_text(batch)
         if not text:
             return
-        target = self._ask_target("匯出修改結果報告", "md", "Markdown (*.md)", f"修改結果報告_{batch}")
+        target = self._ask_target("匯出修改結果報告", "md", "Markdown (*.md)",
+                                  self._file_label(f"修改結果報告_{batch}", f"fix_result_report_{batch}"))
         if target:
             if Path(target).resolve().is_relative_to(Path(self._project_path).resolve()):
                 self._say("不能存在被檢測的專案資料夾裡,請選別的位置。")
@@ -5165,12 +5797,24 @@ class Backend(QObject):
             self._audit("export", self._project_path, kind="修改結果報告", file=target, batch=batch)
             self._say(f"已匯出修改結果報告:{Path(target).name}")
 
-    def _plan_rows(self) -> list[dict]:
+    def _export_snapshot(self) -> dict:
+        """匯出要的畫面資料(第 38 代):在畫面的執行緒上先拿好(只複製清單,幾毫秒),背景執行緒只讀這一份,
+        不會讀到做到一半被畫面改掉的清單。沒給 snapshot 的同步做法也用同一份,所以兩種做法的結果一樣。"""
+        by_owner = self._by_owner()
+        return {"rows": list(self._rows), "all": list(self._findings._all), "visible": self._findings.rows(),
+                "states": self._loop.get("states", {}), "limit": self._batch_limit(), "byOwner": by_owner,
+                "owners": self._owners() if by_owner else {}, "authors": self._extra("authors", {}) if by_owner else {}}
+
+    def _plan_rows(self, snapshot: dict | None = None) -> list[dict]:
         """目前篩選條件下要匯出的問題。僅供參考的不匯出;使用者確認要處理的(confirm)當成確認的問題。"""
-        shown = {row["fingerprint"] for row in self._findings.rows()}
-        states = self._loop.get("states", {})
+        if snapshot is None:
+            shown = {row["fingerprint"] for row in self._findings.rows()}
+            states, rows = self._loop.get("states", {}), self._rows
+        else:
+            shown = {row["fingerprint"] for row in snapshot["visible"]}
+            states, rows = snapshot["states"], snapshot["rows"]
         out = []
-        for d in self._rows:
+        for d in rows:
             if d["fingerprint"] not in shown:
                 continue
             if states.get(d["fingerprint"], {}).get("parked"):
@@ -5208,63 +5852,93 @@ class Backend(QObject):
                 out[d["fingerprint"]] = text
         return out
 
-    def report_name(self, batch: str) -> str:
-        """工作單指定代理交回的回報檔名:專案_回報_批次編號.md(批次編號裡有輪次與時間)。"""
-        return f"{self.projectName}_回報_{batch}.md" if batch else ""
+    def report_name(self, batch: str, lang: str | None = None) -> str:
+        """工作單指定代理交回的回報檔名:專案_回報_批次編號.md(批次編號裡有輪次與時間)。
+        英文的修改包(第 36 代)是 專案_report_批次編號.md(檔名其餘部分是 ASCII)。"""
+        if not batch:
+            return ""
+        word = "report" if (lang or self._pack_lang()) == "en" else "回報"
+        return f"{self.projectName}_{word}_{batch}.md"
+
+    TEMPLATE_SUFFIX = {"zh_TW": "_回報範本.md", "en": "_report-template.md"}
+
+    def _template_path(self, target_path: Path, lang: str | None = None) -> Path:
+        """工作單旁邊的回報範本:工作單檔名加上「_回報範本」(英文是 _report-template)。"""
+        return target_path.with_name(target_path.stem + self.TEMPLATE_SUFFIX[lang or self._pack_lang()])
+
+    def _written_template(self, target_path: Path) -> Path:
+        """已經寫好的回報範本(匯出到一半換了介面語言也找得到):先找目前語言的,再找另一種。"""
+        for lang in (self._pack_lang(), "zh_TW", "en"):
+            candidate = self._template_path(target_path, lang)
+            if candidate.is_file():
+                return candidate
+        return self._template_path(target_path)
 
     def _attempts(self, rows: list[dict]) -> dict[str, int]:
         states = self._loop.get("states", {})
         return {d["fingerprint"]: int(states.get(d["fingerprint"], {}).get("attempts", 0)) for d in rows}
 
-    def fix_plan_text(self, round_no: int | None = None, rows: list[dict] | None = None, batch: str = "") -> str:
-        """目前篩選條件下所有待處理問題的修改工作單(批次編號、每個任務的編號與指紋、這一輪的要求、前幾輪的紀錄、回報格式)。"""
+    def fix_plan_text(self, round_no: int | None = None, rows: list[dict] | None = None, batch: str = "",
+                      index: dict | None = None) -> str:
+        """目前篩選條件下所有待處理問題的修改工作單(批次編號、每個任務的編號與指紋、這一輪的要求、前幾輪的紀錄、回報格式)。
+        index:一次匯出好幾批時共用的索引(_fix_index;每一批都重建一次,三萬多個問題要好幾秒)。"""
         rows = self._plan_rows() if rows is None else rows
-        index = self._fix_index()
-        text = fixreport.worksheet(rows, {d["fingerprint"]: self._fix_context(d, index) for d in rows}, self.projectName,
+        index = self._fix_index() if index is None else index
+        lang = self._pack_lang()
+        text = fixreport.worksheet(rows, {d["fingerprint"]: self._fix_context(d, index, lang) for d in rows}, self.projectName,
                                    int(self._scan.get("id", 0) or 0), round_no or self._next_round(), self._loop_threads(),
                                    batch=batch, followups=self._followups(rows), attempts=self._attempts(rows),
-                                   report_name=self.report_name(batch))
+                                   report_name=self.report_name(batch, lang), lang=lang)
         if batch:                                   # 第 16 代的突變,第 25 代轉正:建議的分支與提交訊息
-            text += fixreport.git_section(batch, rows, round_no or self._next_round())
+            text += fixreport.git_section(batch, rows, round_no or self._next_round(), lang)
         return text
 
     def fix_report_template(self, round_no: int | None = None, rows: list[dict] | None = None, batch: str = "") -> str:
         rows = self._plan_rows() if rows is None else rows
+        lang = self._pack_lang()
         return fixreport.report_template(rows, self.projectName, int(self._scan.get("id", 0) or 0),
                                          round_no or self._next_round(), batch=batch, history=self._loop_threads(),
-                                         attempts=self._attempts(rows), report_name=self.report_name(batch))
+                                         attempts=self._attempts(rows), report_name=self.report_name(batch, lang),
+                                         lang=lang)
 
-    def _plan_job(self, target: str, rows: list[dict], round_no: int | None = None) -> tuple:
+    def _plan_job(self, target: str, rows: list[dict], round_no: int | None = None, index: dict | None = None) -> tuple:
         """修改包要寫的東西(只讀資料,可以在背景做):(round, scan_id, batch, 工作單, 範本)。
         round_no:一次匯出好幾批時(第 14 代)每一批都是同一輪;沒給就是下一輪。"""
         round_no = round_no or self._next_round()
         scan_id = int(self._scan.get("id", 0) or 0)
         batch = fixreport.batch_id(round_no, self._project_path, scan_id)
-        return round_no, scan_id, batch, self.fix_plan_text(round_no, rows, batch), self.fix_report_template(round_no, rows, batch)
+        return (round_no, scan_id, batch, self.fix_plan_text(round_no, rows, batch, index),
+                self.fix_report_template(round_no, rows, batch))
 
     def _write_plan_files(self, target: str, prepared: tuple) -> None:
         target_path = Path(target)
         target_path.write_text(prepared[3], encoding="utf-8")
-        target_path.with_name(target_path.stem + "_回報範本.md").write_text(prepared[4], encoding="utf-8")
+        self._template_path(target_path).write_text(prepared[4], encoding="utf-8")
+
+    def _record_plan(self, project: str, target_path: Path, rows: list[dict], prepared: tuple) -> Path:
+        """檔案寫好之後記下批次與派工(資料庫;背景匯出時在背景執行緒做)。回傳範本的路徑。"""
+        round_no, scan_id, batch = prepared[0], prepared[1], prepared[2]
+        template = self._written_template(target_path)
+        todo = fixreport._todo(rows)
+        self._store.add_fix_batch(project, batch, round_no, scan_id, len(todo), target_path.name)
+        self._store.update_fix_batch(project, batch,
+                                     worksheetSha=hashlib.sha256(target_path.read_bytes()).hexdigest(),
+                                     templateSha=hashlib.sha256(template.read_bytes()).hexdigest())
+        self._store.add_fix_entries(project, fixloop.task_entries(todo, round_no, scan_id, batch))
+        return template
 
     def write_fix_plan(self, target: str, rows: list[dict] | None = None, prepared: tuple | None = None,
                        round_no: int | None = None) -> str:
         """寫出修改包:工作單,旁邊再寫一份回報範本(檔名加上「_回報範本」)。記下批次與派工。回傳範本的路徑。
-        prepared:背景已經算好並寫好檔案(_plan_job + _write_plan_files),這裡只記批次與派工。"""
+        prepared:已經算好並寫好檔案(_plan_job + _write_plan_files),這裡只記批次與派工。
+        畫面上的匯出整段在背景做(_start_plan_job),結果和這裡當場做的一樣。"""
         rows = self._plan_rows() if rows is None else rows
         target_path = Path(target)
         if prepared is None:
             prepared = self._plan_job(target, rows, round_no)
             self._write_plan_files(target, prepared)
-        round_no, scan_id, batch = prepared[0], prepared[1], prepared[2]
-        template = target_path.with_name(target_path.stem + "_回報範本.md")
-        todo = fixreport._todo(rows)
-        self._store.add_fix_batch(self._project_path, batch, round_no, scan_id, len(todo), target_path.name)
-        self._store.update_fix_batch(self._project_path, batch,
-                                     worksheetSha=hashlib.sha256(target_path.read_bytes()).hexdigest(),
-                                     templateSha=hashlib.sha256(template.read_bytes()).hexdigest())
-        self._store.add_fix_entries(self._project_path, fixloop.task_entries(todo, round_no, scan_id, batch))
-        self._last_batch = batch
+        template = self._record_plan(self._project_path, target_path, rows, prepared)
+        self._last_batch = prepared[2]
         self._refresh_loop()
         return str(template)
 
@@ -5283,18 +5957,21 @@ class Backend(QObject):
         self._findings.set_view("followup", "")
         self._select(0)
         self._view_changed()
-        target = self._ask_target(f"匯出延伸修改包(第 {self._next_round()} 輪,{len(rows)} 個問題)", "md", "Markdown (*.md)",
-                                  f"延伸修改包_第{self._next_round()}輪")
+        target = self._ask_target(self._dialog("匯出延伸修改包(第 {} 輪,{} 個問題)", self._next_round(), len(rows)),
+                                  "md", "Markdown (*.md)",
+                                  f"follow-up-fix-plan_round{self._next_round()}" if self._pack_lang() == "en"
+                                  else f"延伸修改包_第{self._next_round()}輪")
         if target:
             if Path(target).resolve().is_relative_to(Path(self._project_path).resolve()):
                 self._say("不能存在被檢測的專案資料夾裡,請選別的位置。")
                 return
-            def finish(prepared):
-                template = self.write_fix_plan(target, rows, prepared)
+            def finish(result):
                 self._audit("export", self._project_path, kind="延伸修改包", file=target, batch=self._last_batch, tasks=len(rows))
-                self._say(f"已匯出第 {self.loopRound} 輪的延伸修改包({len(rows)} 個問題):{Path(target).name}、{Path(template).name}。")
+                self._say(f"已匯出第 {self.loopRound} 輪的延伸修改包({len(rows)} 個問題):{Path(target).name}、"
+                          f"{Path(result['template']).name}。")
 
-            self._start_plan_job("延伸修改包", target, rows, finish)
+            self._start_plan_job(f"匯出延伸修改包({len(rows):,} 個問題)", target, lambda _snapshot: (rows, 0, ""), finish,
+                                 len(rows))
 
     @Slot(str, str)
     def setFollowup(self, fingerprint: str, text: str) -> None:
@@ -5310,68 +5987,136 @@ class Backend(QObject):
         self._say("已存延伸指示,下一次匯出時會放進這個任務。")
         self._refresh_loop()
 
+    def _first_pack(self, snapshot: dict) -> tuple[list[dict], int, str]:
+        """「匯出修改包」這次交出去的第 1 批、還剩幾個、批次大小不一的說明(只讀 snapshot,可以在背景算)。"""
+        exportable = self._exportable(self._plan_rows(snapshot))
+        batches = self._plan_batches(exportable, snapshot)
+        if len(batches) <= 1:
+            return exportable, 0, ""
+        later = len(exportable) - len(batches[0])
+        return batches[0], later, self._batch_note(batches, snapshot)
+
     @Slot()
     def exportFixPlan(self) -> None:
-        target = self._ask_target("匯出給 AI 代理的修改工作單", "md", "Markdown (*.md)", f"修改包_第{self._next_round()}輪")
+        name = (f"fix-plan_round{self._next_round()}" if self._pack_lang() == "en"
+                else f"修改包_第{self._next_round()}輪")
+        target = self._ask_target("匯出給 AI 代理的修改工作單", "md", "Markdown (*.md)", name)
         if target:
             if Path(target).resolve().is_relative_to(Path(self._project_path).resolve()):
                 self._say("不能存在被檢測的專案資料夾裡,請選別的位置。")
                 return
-            rows, later = self._first_batch(self._exportable(self._plan_rows()))
 
-            def finish(prepared):
-                template = self.write_fix_plan(target, rows, prepared)
+            def finish(result):
+                rows, later, note = result["rows"], result["later"], result["note"]
                 self._audit("export", self._project_path, kind="修改工作單", file=target, batch=self._last_batch,
                             count=len(rows), waiting=later)
-                self._say(f"已匯出修改工作單與回報範本:{Path(target).name}、{Path(template).name}。"
+                self._say(f"已匯出修改工作單與回報範本:{Path(target).name}、{Path(result['template']).name}。"
                           "請 AI 代理改完後把結果填進回報範本,再從這裡匯入。"
-                          + (f"這次是第 1 批({len(rows)} 個問題);還有 {later} 個問題,匯入回報後再匯出下一批。" if later else ""))
+                          + (f"這次是第 1 批({len(rows)} 個問題);還有 {later} 個問題,匯入回報後再匯出下一批。{note}"
+                             if later and note else
+                             f"這次是第 1 批({len(rows)} 個問題);還有 {later} 個問題,匯入回報後再匯出下一批。" if later else ""))
 
-            self._start_plan_job("修改包", target, rows, finish)
+            self._start_plan_job("匯出修改包", target, self._first_pack, finish, self._batch_limit())
 
     @Slot()
     def exportAllBatches(self) -> None:
         """全部的批次一次匯出,每一批各一份工作單與回報範本,放在選的資料夾(第 14 代)。
-        適合同時交給幾個 AI 代理,或自己排順序;每一批的回報各自匯入。"""
+        適合同時交給幾個 AI 代理,或自己排順序;每一批的回報各自匯入。第 38 代起整段在背景做(右下角的進度卡)。"""
         from PySide6.QtWidgets import QFileDialog
 
         if not self._project_path:
             return
-        folder = QFileDialog.getExistingDirectory(None, "選一個資料夾存放全部的修改包", str(self._export_folder()))
+        folder = QFileDialog.getExistingDirectory(None, self._dialog("選一個資料夾存放全部的修改包"), str(self._export_folder()))
         self._remember_folder(folder)
         if folder:
-            self.export_all_batches(folder)
+            self.start_all_batches(folder)
 
     MAX_BATCH_FILES = 200          # 一次最多寫幾批(每批兩個檔案);再多就請使用者把每批調大
 
-    def export_all_batches(self, folder: str) -> list[str]:
-        if not self._outside_project(folder):
-            return []
-        rows = self._exportable(self._plan_rows())
+    def _all_batches_work(self, folder: str, snapshot: dict, report=None) -> dict:
+        """全部批次:分批、每一批寫工作單與範本、記下批次與派工,最後重算修改流程(只讀 snapshot 與資料庫,
+        可以在背景執行緒做)。每一批先寫檔、寫成功才記批次與派工:失敗的那一批不會留下記錄,前面寫好的批次是完整的。"""
+        rows = self._exportable(self._plan_rows(snapshot))
         if not rows:
+            return {"stop": "empty", "written": []}
+        batches = self._plan_batches(rows, snapshot)
+        if len(batches) > self.MAX_BATCH_FILES:
+            return {"stop": "tooMany", "batches": len(batches), "written": []}
+        project, round_no, index = snapshot["revs"][0], self._next_round(), self._fix_index()
+        written, failed = [], None
+        for number, batch_rows in enumerate(batches, 1):
+            target = Path(folder) / (
+                f"{self.projectName}_fix-plan_round{round_no}_batch{number}-of-{len(batches)}.md" if self._pack_lang() == "en"
+                else f"{self.projectName}_修改包_第{round_no}輪_第{number}批_共{len(batches)}批.md")
+            try:
+                prepared = self._plan_job(str(target), batch_rows, round_no, index)
+                self._write_plan_files(str(target), prepared)
+            except OSError as exc:
+                failed = (number, type(exc).__name__)
+                break
+            self._record_plan(project, target, batch_rows, prepared)
+            written.append((str(target), prepared[2]))
+            if report is not None:
+                report(number / len(batches))
+        return {"written": written, "failed": failed, "batches": len(batches), "count": len(rows),
+                "note": self._batch_note(batches, snapshot), "loop": self._loop_after(snapshot["revs"]) if written else None}
+
+    def _all_batches_done(self, folder: str, result: dict) -> list[str]:
+        if result.get("stop") == "empty":
             self._say("目前沒有要匯出的問題(篩選之後沒有確認、還沒處理的問題)。")
             return []
-        batches = self._plan_batches(rows)
-        if len(batches) > self.MAX_BATCH_FILES:
-            self._say(f"會分成 {len(batches)} 批,一次寫太多檔案了(最多 {self.MAX_BATCH_FILES} 批)。請把每批的數量調大,或先篩選要交的範圍。")
+        if result.get("stop") == "tooMany":
+            self._say(f"會分成 {result['batches']} 批,一次寫太多檔案了(最多 {self.MAX_BATCH_FILES} 批)。請把每批的數量調大,或先篩選要交的範圍。")
             return []
-        round_no = self._next_round()
-        written = []
-        for number, batch_rows in enumerate(batches, 1):
-            target = Path(folder) / f"{self.projectName}_修改包_第{round_no}輪_第{number}批_共{len(batches)}批.md"
-            try:
-                # 每一批先寫檔、寫成功才記批次與派工:失敗的這一批不會留下記錄,前面寫好的批次是完整的
-                self.write_fix_plan(str(target), batch_rows, round_no=round_no)
-            except OSError as exc:
-                self._say(f"存不了第 {number} 批({type(exc).__name__}):檔案可能正在別的程式裡開著,或資料夾不能寫入。"
-                          f"前面 {len(written)} 批已經存好;請關掉那個檔案或換一個資料夾,再匯出一次。")
-                return written
-            written.append(str(target))
+        if result["written"]:
+            self._last_batch = result["written"][-1][1]
+            self._refresh_loop(result["loop"])
+        written = [path for path, _batch in result["written"]]
+        if result["failed"]:
+            number, name = result["failed"]
+            self._say(f"存不了第 {number} 批({name}):檔案可能正在別的程式裡開著,或資料夾不能寫入。"
+                      f"前面 {len(written)} 批已經存好;請關掉那個檔案或換一個資料夾,再匯出一次。")
+            return written
+        batches, count, note = result["batches"], result["count"], result["note"]
         self._audit("export", self._project_path, kind="修改工作單(全部批次)", folder=Path(folder).name,
-                    batches=len(batches), count=len(rows))
-        self._say(f"已匯出 {len(batches)} 批修改包到 {folder}(共 {len(rows)} 個問題,每批各有工作單與回報範本)。"
-                  "每一批的回報各自匯入。")
+                    batches=batches, count=count)
+        if batches == 1:                            # 英文要用單數(第 37 代)
+            self._say(f"已匯出 1 批修改包到 {folder}(共 {count} 個問題,每批各有工作單與回報範本)。每一批的回報各自匯入。")
+        elif note:                                  # 批次大小不一:說明原因
+            self._say(f"已匯出 {batches} 批修改包到 {folder}(共 {count} 個問題,每批各有工作單與回報範本)。"
+                      f"每一批的回報各自匯入。{note}")
+        else:
+            self._say(f"已匯出 {batches} 批修改包到 {folder}(共 {count} 個問題,每批各有工作單與回報範本)。"
+                      "每一批的回報各自匯入。")
         return written
+
+    def _pack_snapshot(self) -> dict:
+        return {**self._export_snapshot(), "revs": self._loop_revs()}
+
+    def export_all_batches(self, folder: str) -> list[str]:
+        """當場匯出全部批次(測試用);畫面上的按鈕在背景做(start_all_batches),寫出的檔案與紀錄一樣。"""
+        if not self._outside_project(folder):
+            return []
+        return self._all_batches_done(folder, self._all_batches_work(folder, self._pack_snapshot()))
+
+    def start_all_batches(self, folder: str) -> bool:
+        if not self._outside_project(folder):
+            return False
+        snapshot = self._pack_snapshot()
+        return self._run_job(f"匯出全部的修改包({len(snapshot['rows']):,} 個問題)",
+                             lambda report: self._all_batches_work(folder, snapshot, report),
+                             lambda result: self._all_batches_done(folder, result), expected=2 + len(snapshot["rows"]) / 1600)
+
+    def _batch_note(self, batches: list[list[dict]], snapshot: dict | None = None) -> str:
+        """批次比「每批最多幾個」少、又不是最後一批時,說明為什麼(第 37 代:使用者看到每批 25 個卻分成 12、12、4)。
+        這是分批的規則(batching.plan),不是錯誤:同一個檔案放同一批、最嚴重的問題嚴重度不同的檔案不放同一批(或依負責人分)。"""
+        limit = self._batch_limit() if snapshot is None else snapshot["limit"]
+        if len(batches) < 2 or all(len(b) >= limit for b in batches[:-1]):
+            return ""
+        sizes = "/".join(str(len(b)) for b in batches[:12]) + ("/…" if len(batches) > 12 else "")
+        if self._by_owner() if snapshot is None else snapshot["byOwner"]:
+            return f"每批最多 {limit} 個,這次分成 {sizes} 個:同一批只放同一個負責人的問題,同一個檔案的問題也放在同一批。"
+        return f"每批最多 {limit} 個,這次分成 {sizes} 個:同一個檔案的問題放在同一批,最嚴重的問題嚴重度不同的檔案也不放在同一批。"
 
     BATCH_ALL = 10 ** 9                          # 「全部一次匯出」:一批的上限大到不會分批
     BATCH_CHOICES = (25, 50, 100, 200, 500)       # 畫面上可以選的每批數量(第 14 代;另外可以自己填,或選全部)
@@ -5445,16 +6190,17 @@ class Backend(QObject):
         self._audit("project_settings", changes=[f"修改包依負責人分批:{'開' if on else '關'}"])
         self.changed.emit()
 
-    def _plan_batches(self, rows: list[dict]) -> list[list[dict]]:
-        """把要交出去的問題分批:每批幾個照設定;專案選了依負責人分時,同一批只有同一個負責人。"""
+    def _plan_batches(self, rows: list[dict], snapshot: dict | None = None) -> list[list[dict]]:
+        """把要交出去的問題分批:每批幾個照設定;專案選了依負責人分時,同一批只有同一個負責人。
+        snapshot:背景匯出時先在畫面的執行緒拿好的設定(_export_snapshot)。"""
         from codereview.reports import batching
 
         if not rows:
             return []
-        limit = self._batch_limit()
-        if self._by_owner():
-            owners = self._owners()
-            authors = self._extra("authors", {})
+        limit = self._batch_limit() if snapshot is None else snapshot["limit"]
+        if self._by_owner() if snapshot is None else snapshot["byOwner"]:
+            owners = self._owners() if snapshot is None else snapshot["owners"]
+            authors = self._extra("authors", {}) if snapshot is None else snapshot["authors"]
             return batching.plan(rows, limit, owner_of=lambda d: (owners.get(d["file_path"], "").split() or
                                                                    [authors.get(d["file_path"], "")])[0])
         return batching.plan(rows, limit) if len(rows) > limit else [rows]
@@ -5473,16 +6219,38 @@ class Backend(QObject):
             return rows, 0
         return batches[0], len(rows) - len(batches[0])
 
-    def _start_plan_job(self, label: str, target: str, rows: list[dict], finish) -> bool:
+    def _start_plan_job(self, label: str, target: str, select, finish, count: int) -> bool:
+        """修改包整段在背景做(第 38 代;大專案原本卡住畫面 0.7 秒以上):select(snapshot) 選出這次要交的問題
+        (回傳 (問題, 還剩幾個, 說明)),組工作單與範本、寫檔、記批次與派工、重算修改流程都在背景;
+        畫面的執行緒只拿清單的複本,最後換上算好的清單,再呼叫 finish({rows, later, note, template})。"""
+        snapshot = self._pack_snapshot()
+        project = snapshot["revs"][0]
+
         def work(_report):
+            rows, later, note = select(snapshot)
             prepared = self._plan_job(target, rows)
             self._write_plan_files(target, prepared)
-            return prepared
+            template = self._record_plan(project, Path(target), rows, prepared)
+            return {"rows": rows, "later": later, "note": note, "template": str(template), "batch": prepared[2],
+                    "loop": self._loop_after(snapshot["revs"])}
 
-        return self._run_job(f"匯出{label}({len(rows):,} 個問題)", work, finish, expected=1 + len(rows) / 1600)
+        def done(result):
+            self._last_batch = result["batch"]
+            self._refresh_loop(result["loop"])
+            finish(result)
+
+        return self._run_job(label, work, done, expected=1 + min(count, len(snapshot["rows"])) / 1600)
 
     # ---------- 匯入修改回報:逐一確認代理說的是不是真的 ----------
-    importReport = Property("QVariantMap", lambda s: s._import_report, notify=changed)
+    def _import_report_view(self) -> dict:
+        """匯入回報的對話框看到的內容:英文、简体中文介面時把判定、提醒、標題、標籤換成介面語言
+        (sentences.fix_report)。self._import_report 本身維持中文原句:套用、稽核、延伸指示都用它。"""
+        from codereview.desktop import sentences
+
+        language = self._lang()
+        return self._import_report if language == "zh_TW" else sentences.fix_report(self._import_report, language)
+
+    importReport = Property("QVariantMap", _import_report_view, notify=changed)
 
     def _match_batch_commits(self, batch: str, results: list[dict]) -> list[str]:
         """每個任務在 git 裡的提交(第 17 代的突變,第 25 代轉正):r["commits"] = [{commit, author, date, summary}]。
@@ -5492,7 +6260,7 @@ class Backend(QObject):
 
         from codereview.analyzers.base import run_tool
 
-        # 匯入在畫面的執行緒上做:git 最多等 5 秒(很大的儲存庫或網路磁碟上),超過就當成找不到,不讓視窗停住
+        # 第 37 代起「匯入回報」整段在背景做(_verify_fix_report);git 仍最多等 5 秒,超過就當成找不到
         found = gitinfo.batch_commits(Path(self._project_path), batch, lambda cmd, cwd: run_tool(cmd, cwd, timeout=5))
         for r in results:
             task = re.search(r"T\d+", r.get("task", ""))
@@ -5506,41 +6274,65 @@ class Backend(QObject):
         return [f"{len(missing)} 個說「已修正」的任務在 git 裡找不到對應的提交({shown});"
                 "可能是合在別的提交裡,看一下修改的檔案。"]
 
-    def load_fix_report(self, path: str) -> dict:
-        """讀修改回報、逐一確認,結果放在 importReport(還沒有套用任何標記)。"""
+    def _fix_report_inputs(self) -> dict:
+        """匯入回報要的資料庫與畫面資料:在畫面的執行緒上先讀好(資料庫連線不跨執行緒),背景只拿這份來算。"""
+        scan_id = int(self._scan.get("id", 0) or 0)
+        batches = self._store.fix_batches(self._project_path)
+        return {"project": self._project_path, "rows": list(self._rows), "batches": batches,
+                "known": {b["batch"]: b for b in batches}, "states": dict(self._loop.get("states", {})),
+                "previous": self._previous_files(scan_id) if scan_id else None}
+
+    def _verify_fix_report(self, path: str, inputs: dict) -> dict:
+        """讀回報、逐一確認、到 git 找每個任務的提交(最慢的一段,git 最多等 5 秒)。不碰資料庫與畫面,
+        可以在背景執行緒跑;結果交給 load_fix_report 組成對話框的內容。"""
         try:
             data = Path(path).read_bytes()
         except OSError as exc:
-            self._import_report = {"open": True, "file": path, "items": [], "counts": {}, "problems": [f"讀不到檔案:{exc}。請確認選的是代理填好的回報檔(.md)。"],
-                                   "applied": False, "aiBusy": False, "aiCost": 0.0, "aiReady": False}
-            self.changed.emit()
-            return self._import_report
+            return {"readError": str(exc)}
         text, encoding_note = fixreport.decode_report(data)       # 第 17 代:UTF-16、Big5 存的回報也讀得懂
         parsed = fixreport.parse_report(text)
         if encoding_note:
             parsed["problems"].insert(0, encoding_note)
-        report_sha = hashlib.sha256(data).hexdigest()
-        scan_id = int(self._scan.get("id", 0) or 0)
-        results = fixreport.verify(parsed, self._rows, Path(self._project_path), self._previous_files(scan_id) if scan_id else None)
-        states = self._loop.get("states", {})
+        results = fixreport.verify(parsed, inputs["rows"], Path(inputs["project"]), inputs["previous"])
+        states = inputs["states"]
         for r in results:
             r["categoryLabel"] = insights.CATEGORY_LABELS.get(r.get("category", ""), r.get("category", ""))
             r["attempts"] = int(states.get(r["fingerprint"], {}).get("attempts", 0))
             r["adviceLabel"] = fixreport.ADVICE.get(r.get("advice", ""), "")
-        provider_ready = self._settings.values.get("provider", "") not in ("", "none")
+        batch = parsed.get("batch", "")
+        # 第 17 代的突變,第 25 代轉正:照建議的提交訊息找這一批的提交
+        commits = self._match_batch_commits(batch, results) if batch in inputs["known"] else []
+        return {"sha": hashlib.sha256(data).hexdigest(), "parsed": parsed, "results": results, "commits": commits}
+
+    def load_fix_report(self, path: str, verified: dict | None = None, inputs: dict | None = None) -> dict:
+        """讀修改回報、逐一確認,結果放在 importReport(還沒有套用任何標記)。
+
+        沒給 verified 時當場做完(測試、示範用);畫面上的「匯入回報」先在背景做 _verify_fix_report,
+        做完再帶著結果回到這裡(start_fix_report_import)。"""
+        if verified is None:
+            inputs = self._fix_report_inputs()
+            verified = self._verify_fix_report(path, inputs)
+        if "readError" in verified:
+            exc = verified["readError"]
+            self._import_report = {"open": True, "file": path, "items": [], "counts": {}, "problems": [f"讀不到檔案:{exc}。請確認選的是代理填好的回報檔(.md)。"],
+                                   "applied": False, "aiBusy": False, "aiCost": 0.0, "aiReady": False}
+            self.changed.emit()
+            return self._import_report
+        parsed, results, report_sha = verified["parsed"], verified["results"], verified["sha"]
+        # 「用 AI 檢查」要真的能用才提:選了 AI 而且有金鑰(沒有金鑰時按鈕與說明都不出現)
+        provider_ready = self._settings.values.get("provider", "") not in ("", "none") and not self._ai_not_ready()
         problems = list(parsed["problems"])
-        batches = self._store.fix_batches(self._project_path)
-        known = {b["batch"]: b for b in batches}
+        batches, known = inputs["batches"], inputs["known"]
         batch = parsed.get("batch", "")
         if batch and batch not in known:
             problems.append(f"這份回報的批次編號 {batch} 不是從這個專案匯出的,請確認沒有拿錯檔案。")
         elif batch and batches and known[batch]["round"] != batches[-1]["round"]:   # 同一輪匯出好幾批時(第 14 代),每一批都算最新
             problems.append(f"這是第 {known[batch]['round']} 輪的回報,不是最新一批(第 {batches[-1]['round']} 輪)。")
         expected = self.report_name(batch) if batch in known else ""
-        if expected and Path(path).name != expected:
+        # 第 36 代:中文(專案_回報_批次)與英文(專案_report_批次)兩種檔名都算照指定的存
+        if expected and Path(path).name not in (self.report_name(batch, "zh_TW"), self.report_name(batch, "en")):
             problems.append(f"檔名不是工作單指定的「{expected}」。批次編號對得上,照常處理;下次請代理照指定的檔名存。")
-        if batch in known:                                 # 第 17 代的突變,第 25 代轉正:照建議的提交訊息找這一批的提交
-            problems += self._match_batch_commits(batch, results)
+        problems += verified["commits"]                    # 找不到提交的提醒(_match_batch_commits)
         if parsed.get("version", 0) >= 2 and not parsed.get("ack"):
             problems.append("回報沒有填「開工確認」:看不出代理是在你回覆「開始」之後才動手的。下次請代理先回覆開工確認、等你說開始。")
         self._import_report = {"open": True, "file": path, "fileName": Path(path).name, "items": results,
@@ -5554,16 +6346,32 @@ class Backend(QObject):
         self.changed.emit()
         return self._import_report
 
+    def start_fix_report_import(self, path: str) -> bool:
+        """匯入回報整段在背景做(第 37 代):讀檔、確認、到 git 找提交都不在畫面的執行緒上;
+        右下角的進度卡顯示「匯入修改回報」,做完照常打開對話框。同時只做一個(_run_job)。"""
+        inputs = self._fix_report_inputs()
+
+        def finish(verified: dict) -> None:
+            if inputs["project"] != self._project_path:     # 做的期間換了專案:結果屬於上一個專案,不打開
+                return
+            self.load_fix_report(path, verified, inputs)
+
+        return self._run_job("匯入修改回報", lambda _report: self._verify_fix_report(path, inputs), finish, expected=1)
+
     @Slot()
     def importFixReport(self) -> None:
         from PySide6.QtWidgets import QFileDialog
 
         if not self._project_path:
             return
-        path, _ = QFileDialog.getOpenFileName(None, "匯入 AI 代理的修改回報", str(self._export_folder()),   # 回報通常在匯出的地方
-                                              "Markdown (*.md);;所有檔案 (*)")
+        if getattr(self, "_job", None):                     # 還在匯入(或別的背景工作):連按不會再開一個
+            self._say("上一個工作還在進行,請等它做完。")
+            return
+        path, _ = QFileDialog.getOpenFileName(None, self._dialog("匯入 AI 代理的修改回報"),
+                                              str(self._export_folder()),   # 回報通常在匯出的地方
+                                              f"Markdown (*.md);;{self._dialog('所有檔案')} (*)")
         if path:
-            self.load_fix_report(path)
+            self.start_fix_report_import(path)
 
     APPLY_CHUNK = 25
 
@@ -5708,7 +6516,8 @@ class Backend(QObject):
             return
         report["aiBusy"] = True
         self._claim_target = report                     # 複核的是哪一份回報:完成時要確認還是同一份
-        worker = ClaimReviewWorker(report["items"], self._rows, self._project_path, self._provider_factory)
+        worker = ClaimReviewWorker(report["items"], self._rows, self._project_path, self._provider_factory,
+                                   self._ui_lang())
         worker.done.connect(self._on_claims_reviewed)
         worker.failed.connect(self._on_claims_failed)
         self._threads.add(worker)
@@ -5762,15 +6571,19 @@ class Backend(QObject):
     trialDatabase = Property("QVariantList", lambda s: testdb.describe(s._trial_db()), notify=trialChanged)
 
     def _trial_row(self, function: dict) -> dict:
+        from codereview.desktop.sentences import finding_title
+
         issues = trial_cases.issues_of(function, self._rows)
         flow = next((f for f in self._flow_rows if f["symbol"] == function["symbol"]), None)
+        language = self._lang()
         cases = [{**case, "original": case["input"], "state": "idle", "verdict": "", "verdictLabel": "",
                   "summary": "", "returned": "", "error": "", "trace": "", "ops": [], "asked": "", "stdout": "",
                   "seconds": 0.0}
-                 for case in trial_cases.generate_cases(function, flow, issues)]
-        from codereview.desktop.sentences import finding_title
-
-        return {**function, "title": flowlabels.title_of(function["symbol"]),
+                 for case in trial_cases.generate_cases(function, flow, issues, language,
+                                                        lambda title: finding_title(title, language))]
+        # 函式的中文說明是從英文名稱推的(list_orders → 列出訂單):英文介面直接看名稱,不另外給說明
+        title = flowlabels.title_of(function["symbol"]) if language != "en" else ""
+        return {**function, "title": self._in_language(title) if title else "",
                 "issues": [{"title": finding_title(d["title"], self._lang()), "severity": d["severity"], "line": d["line_start"],
                             "severityLabel": SEVERITY_LABELS.get(d["severity"], d["severity"])} for d in issues],
                 "cases": cases}
@@ -5877,13 +6690,18 @@ class Backend(QObject):
                 if not isinstance(spec, dict):
                     raise ValueError("最外層必須是 { }")
             except ValueError as exc:
-                case.update(state="done", verdict="bad_input", verdictLabel="資料格式錯誤", ops=[], returned="",
-                            error="", trace="", summary=f"模擬資料不是正確的 JSON:{exc}。可以按「還原」回到原本的資料。")
+                english = self._lang() == "en"
+                case.update(state="done", verdict="bad_input", verdictLabel="Invalid data" if english else "資料格式錯誤",
+                            ops=[], returned="", error="", trace="",
+                            summary=f"The mock data is not valid JSON: {exc}. Press Restore to go back to the original data."
+                            if english else f"模擬資料不是正確的 JSON:{exc}。可以按「還原」回到原本的資料。")
                 continue
             case.update(state="queued", verdict="", verdictLabel="", summary="")
             database = self._trial_db()
             if row.get("root"):
                 spec = {**spec, "paths": [row["root"]]}
+            if self._lang() == "en":
+                spec = {**spec, "lang": "en"}             # 模擬環境自己寫的文字(替身、擋下的原因)用英文
             queue.append((row["symbol"], case["id"], row["module"], row["name"],
                           {**spec, "db": database} if database["tables"] and "db" not in spec else spec))
         if queue:
@@ -5924,25 +6742,30 @@ class Backend(QObject):
         _row, case = self._trial_case(symbol, case_id)
         if case is None:
             return
-        verdict = trial_cases.judge(case, result)
+        english = self._lang() == "en"
+        verdict = trial_cases.judge(case, result, "en" if english else "zh_TW")
         exc = result.get("exception") or {}
-        ops = [{"kind": op["kind"], "kindLabel": TRIAL_OPS.get(op["kind"], op["kind"]),
-                "text": op["text"] + (f"   參數:{op['params']}" if op.get("params") else ""),
+        labels, params, sep = (TRIAL_OPS_EN, "   Parameters: ", ", ") if english else (TRIAL_OPS, "   參數:", "、")
+        ops = [{"kind": op["kind"], "kindLabel": labels.get(op["kind"], op["kind"]),
+                "text": op["text"] + (f"{params}{op['params']}" if op.get("params") else ""),
                 "flagged": i in verdict["flagged"]}
                for i, op in enumerate(result.get("ops", [])) if op["kind"] != "stub"]
         stubs = [op["text"] for op in result.get("ops", []) if op["kind"] == "stub"]
+        error = (f"{exc.get('type', '')}: {exc.get('message', '')}" if english else f"{exc.get('type', '')}:{exc.get('message', '')}") \
+            if exc else ""
         case.update(state="done", verdict=verdict["verdict"], verdictLabel=verdict["label"], summary=verdict["summary"],
-                    returned=result.get("returned", ""), error=f"{exc.get('type', '')}:{exc.get('message', '')}" if exc else "",
+                    returned=result.get("returned", ""), error=error,
                     trace=exc.get("trace", ""), ops=ops[:40], opsHidden=max(0, len(ops) - 40),
-                    asked="、".join(str(a) for a in result.get("asked", [])), stdout=result.get("stdout", ""),
-                    stubs="、".join(dict.fromkeys(stubs)), seconds=float(result.get("seconds", 0.0)))
+                    asked=sep.join(str(a) for a in result.get("asked", [])), stdout=result.get("stdout", ""),
+                    stubs=sep.join(dict.fromkeys(stubs)), seconds=float(result.get("seconds", 0.0)))
         self.changed.emit()
 
     def _on_trial_failed(self, message: str) -> None:
         for row in self._trial_rows:
             for case in row["cases"]:
                 if case["state"] in ("queued", "running"):
-                    case.update(state="done", verdict="load_error", verdictLabel="無法執行", summary=message)
+                    case.update(state="done", verdict="load_error",
+                                verdictLabel="Could not run" if self._lang() == "en" else "無法執行", summary=message)
         self._say(f"模擬環境準備失敗:{message}。請確認專案資料夾還在,再按「重新抽樣」。")
 
     def _on_trials_finished(self) -> None:
@@ -5950,23 +6773,30 @@ class Backend(QObject):
         self.changed.emit()
 
     def trial_report(self) -> str:
-        """測試紀錄(Markdown):每個抽到的函式、每組模擬資料與結果。"""
-        lines = [f"# 模擬資料測試紀錄:{self.projectName}", "",
-                 "在專案的暫存副本與模擬環境裡執行。資料庫、系統指令、網路都是模擬的,沒有動到真正的專案。", ""]
+        """測試紀錄(Markdown):每個抽到的函式、每組模擬資料與結果。跟著介面語言(R1-1):English 用測試頁
+        同一套英文(模擬資料的名稱、判定、動作的種類在執行時已經是英文);其他語言照原本的中文。"""
+        from codereview.reports import export_labels
+
+        language = self._lang()
+        words = TRIAL_REPORT_EN if language == "en" else TRIAL_REPORT
+        severity = (lambda label: export_labels.EN.get(label, label)) if language == "en" else (lambda label: label)
+        lines = [words["title"].format(self.projectName), "", words["intro"], ""]
         for row in self._trial_rows:
             lines += [f"## {row['title'] + '  ' if row['title'] else ''}`{row['signature']}`", "",
-                      f"- 位置:`{row['path']}:{row['line']}`"]
-            lines += [f"- 檢測出的問題:[{i['severityLabel']}] {i['title']}(第 {i['line']} 行)" for i in row["issues"]]
+                      words["where"].format(f"{row['path']}:{row['line']}")]
+            lines += [words["issue"].format(severity(i["severityLabel"]), i["title"], i["line"]) for i in row["issues"]]
             for case in row["cases"]:
-                lines += ["", f"### {case['label']}:{case['verdictLabel'] or '還沒執行'}", "", "```json", case["input"], "```"]
+                lines += ["", words["case"].format(case["label"], case["verdictLabel"] or words["notRun"]), "",
+                          "```json", case["input"], "```"]
                 if case["state"] != "done":
                     continue
-                lines.append(f"- 結論:{case['summary']}")
+                lines.append(words["summary"].format(case["summary"]))
                 if case["returned"]:
-                    lines.append(f"- 回傳:`{case['returned'][:300]}`")
+                    lines.append(words["returned"].format(case["returned"][:300]))
                 if case["error"]:
-                    lines.append(f"- 例外:{case['error']}")
-                lines += [f"- {'【問題】' if op['flagged'] else ''}{op['kindLabel']}:`{op['text'][:300]}`" for op in case["ops"]]
+                    lines.append(words["error"].format(case["error"]))
+                lines += [words["op"].format(words["flagged"] if op["flagged"] else "", op["kindLabel"], op["text"][:300])
+                          for op in case["ops"]]
             lines.append("")
         return "\n".join(lines)
 
@@ -6072,9 +6902,20 @@ class Backend(QObject):
         from codereview.desktop import sentences
 
         language = self._lang()
-        return self._memo("askSuggestions", (self._scan.get("id"), self._mark_rev, language), lambda: [
-            {**s, "question": sentences.ask_text(s["question"], language), "basis": sentences.ask_text(s["basis"], language)}
-            for s in ask_suggest.suggest(self._rows, self._scan.get("extra", {}))])
+        def localized(s: dict) -> dict:
+            question = sentences.ask_text(s["question"], language)
+            if s.get("title") and language == "en":         # 問題裡引用的標題(「XX」這類問題)也要換成英文
+                question = question.replace(s["title"], sentences.finding_title(s["title"], language))
+            basis = s["basis"]
+            top = "風險地圖第一名:"
+            if language == "en" and basis.startswith(top):     # 風險地圖的理由(trust/reach)照 TRUST 表一段一段換
+                basis = top + "; ".join(sentences.table_text(r, language, "TRUST", "PARTS")
+                                        for r in basis[len(top):].split(";"))
+            return {**s, "question": question, "basis": sentences.ask_text(basis, language)}
+
+        has_previous = self._previous() is not None
+        return self._memo("askSuggestions", (self._scan.get("id"), self._mark_rev, language, has_previous), lambda: [
+            localized(s) for s in ask_suggest.suggest(self._rows, self._scan.get("extra", {}), has_previous=has_previous)])
 
     askSuggestions = Property("QVariantList", _ask_suggestions, notify=changed)
 
@@ -6208,17 +7049,47 @@ class Backend(QObject):
     # ---------- 報告與匯出 ----------
     @Slot(result=str)
     def openReport(self) -> str:
+        """「開啟報告」(第 38 代起在背景):組報告、寫檔在背景執行緒(大專案原本卡住畫面 4 秒),右下角的進度卡
+        顯示「匯出 HTML 報告」,寫好才打開瀏覽器。回傳報告會寫到的位置;沒有檢測結果或還有工作在跑時回傳空字串。"""
         if not self._scan:
             return ""
-        out = data_dir() / "reports" / f"scan_{self._scan['id']}.html"
-        out.parent.mkdir(parents=True, exist_ok=True)
-        language = self._lang()
-        out.write_text(render_report(build_report_context(self._store, self._scan["id"], language), language=language),
-                       encoding="utf-8")
-        self._audit("export", kind="html", path=str(out))
-        QDesktopServices.openUrl(QUrl.fromLocalFile(str(out)))
-        self._say(f"報告已存到 {out}")
+        out = self._html_target()
+        if not self.start_html_report(out, lambda path: (QDesktopServices.openUrl(QUrl.fromLocalFile(path)),
+                                                         self._say(f"報告已存到 {path}"))):
+            return ""
         return str(out)
+
+    def _html_target(self) -> Path:
+        return data_dir() / "reports" / f"scan_{self._scan['id']}.html"
+
+    @staticmethod
+    def _html_work(store, scan_id: int, out: Path, language: str) -> str:
+        """組報告、寫檔(只讀資料庫,不碰畫面):「開啟報告」在背景、冒煙測試當場都用這一段,寫出來的檔案一樣。"""
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(render_report(build_report_context(store, scan_id, language), language=language), encoding="utf-8")
+        return str(out)
+
+    def start_html_report(self, out: Path, done=None) -> bool:
+        """在背景寫 HTML 報告;寫好之後記稽核,再呼叫 done(路徑)。同時只做一個(_run_job)。"""
+        scan_id, language, count = self._scan["id"], self._lang(), len(self._rows)
+
+        def finish(path: str) -> None:
+            self._audit("export", kind="html", path=path)
+            if done is not None:
+                done(path)
+
+        return self._run_job(f"匯出 HTML({count:,} 筆)",
+                             lambda _report: self._html_work(self._store, scan_id, out, language), finish,
+                             expected=1 + count / 8000)
+
+    def write_html_report(self) -> str:
+        """這次檢測的 HTML 報告(介面的語言)寫到資料夾的 reports 裡,回傳路徑;沒有檢測結果時回傳空字串。
+        打包版的冒煙測試用這一份(當場寫完);畫面上的「開啟報告」在背景寫(start_html_report),內容一樣。"""
+        if not self._scan:
+            return ""
+        out = self._html_work(self._store, self._scan["id"], self._html_target(), self._lang())
+        self._audit("export", kind="html", path=out)
+        return out
 
     @Slot(str)
     def copyScanCommand(self, mode: str) -> None:
@@ -6299,22 +7170,40 @@ class Backend(QObject):
     def exportCsv(self) -> None:
         from PySide6.QtWidgets import QFileDialog
 
-        default = str(self._export_folder() / f"{self.projectName}_檢測_{self.scanId}.csv")
-        target, _ = QFileDialog.getSaveFileName(None, "匯出問題清單", default, "CSV (*.csv)")
+        name = self._file_label(f"{self.projectName}_檢測_{self.scanId}", f"{self.projectName}_scan_{self.scanId}")
+        default = str(self._export_folder() / f"{name}.csv")
+        target, _ = QFileDialog.getSaveFileName(None, self._dialog("匯出問題清單"), default, "CSV (*.csv)")
         if target:
             self._remember_folder(target)
-            self.write_csv(target)
+            self.start_csv(target)
+
+    def _csv_work(self, target: str, snapshot: dict, language: str) -> int:
+        """算負責人與第幾批、組 CSV、寫檔(只讀 snapshot,可以在背景執行緒做)。回傳寫了幾筆。"""
+        people = self._people(snapshot)
+        rows = snapshot["rows"]
+        Path(target).write_text(insights.findings_csv([{**d, **people.get(d["fingerprint"], {})} for d in rows],
+                                                      language), encoding="utf-8-sig")
+        return len(rows)
+
+    def _csv_done(self, target: str, count: int) -> None:
+        self._audit("export", kind="csv", path=str(target), count=count)
+        self._say(f"已匯出 {count} 筆到 {target}")
 
     def write_csv(self, target: str) -> bool:
-        if Path(target).resolve().is_relative_to(Path(self._project_path).resolve()):
-            self._say("不能存在被檢測的專案資料夾裡,請選別的位置。")
+        """當場寫完 CSV(測試、冒煙測試用);畫面上的「匯出 CSV」在背景寫(start_csv),檔案一樣。"""
+        if not self._outside_project(target):
             return False
-        people = self._people()
-        Path(target).write_text(insights.findings_csv([{**d, **people.get(d["fingerprint"], {})} for d in self._rows],
-                                                      self._lang()), encoding="utf-8-sig")
-        self._audit("export", kind="csv", path=str(target), count=len(self._rows))
-        self._say(f"已匯出 {len(self._rows)} 筆到 {target}")
+        self._csv_done(target, self._csv_work(target, self._export_snapshot(), self._lang()))
         return True
+
+    def start_csv(self, target: str) -> bool:
+        """在背景匯出 CSV(第 38 代:三萬多筆原本卡住畫面 1.2 秒)。畫面的執行緒只拿清單的複本;同時只做一個。"""
+        if not self._outside_project(target):
+            return False
+        snapshot, language = self._export_snapshot(), self._lang()
+        return self._run_job(f"匯出 CSV({len(snapshot['rows']):,} 筆)",
+                             lambda _report: self._csv_work(target, snapshot, language),
+                             lambda count: self._csv_done(target, count), expected=1 + len(snapshot["rows"]) / 30000)
 
     @staticmethod
     def _stamp() -> str:
@@ -6336,26 +7225,43 @@ class Backend(QObject):
             if str(folder) != self._project_setting("export_folder", ""):
                 self._store.set_project_settings(self._project_path, export_folder=str(folder))
 
+    def _dialog(self, text: str, *values) -> str:
+        """檔案對話框的標題跟著介面語言(Backend 情境的翻譯,英文等寫在 ui/i18n/backend_<代碼>.json)。
+        text 可以有 {},值另外給(例如第幾輪)。所有標題列在 FILE_DIALOG_LABELS。"""
+        from codereview.desktop.i18n import backend_text
+
+        out = backend_text(text, self._ui_lang())
+        return out.format(*values) if values else out
+
+    def _file_label(self, chinese: str, english: str) -> str:
+        """匯出的預設檔名:English(以及後端文字用英文的其他語言)用英文;简体中文轉成简体;繁體中文照舊。"""
+        language = self._lang()
+        if language == "en":
+            return english
+        return self._in_language(chinese) if language == "zh_CN" else chinese
+
     def _ask_target(self, title: str, suffix: str, pattern: str, name: str = "") -> str:
         from PySide6.QtWidgets import QFileDialog
 
-        label = name or f"檢測第{self.scanId}次"
+        label = name or self._file_label(f"檢測第{self.scanId}次", f"scan_{self.scanId}")
         default = str(self._export_folder() / f"{self.projectName}_{label}_{self._stamp()}.{suffix}")
-        target, _ = QFileDialog.getSaveFileName(None, title, default, pattern)
+        target, _ = QFileDialog.getSaveFileName(None, self._dialog(title), default, pattern)
         self._remember_folder(target)
         return target
 
-    def _people(self) -> dict:
-        """每個問題的負責人(CODEOWNERS,沒有的用最近修改者)與放了幾天,給匯出的 Excel 與 CSV(第 9 代)。"""
-        batches = self._batch_numbers()
+    def _people(self, snapshot: dict | None = None) -> dict:
+        """每個問題的負責人(CODEOWNERS,沒有的用最近修改者)與放了幾天,給匯出的 Excel 與 CSV(第 9 代)。
+        snapshot:背景匯出時先拿好的畫面資料(_export_snapshot),這時可以在背景執行緒算。"""
+        batches = self._batch_numbers(snapshot)
+        rows = self._findings._all if snapshot is None else snapshot["all"]
         return {row["fingerprint"]: {"owner": row.get("owner") or row.get("author", ""), "ageDays": row.get("ageDays", 0),
                                      "batch": batches.get(row["fingerprint"], "")}
-                for row in self._findings._all}
+                for row in rows}
 
-    def _batch_numbers(self) -> dict:
+    def _batch_numbers(self, snapshot: dict | None = None) -> dict:
         """照現在的篩選與每批幾個,每個會交出去的問題在第幾批(第 14 代:Excel 與 CSV 的「修改包第幾批」,方便分工)。"""
 
-        batches = self._plan_batches(self._exportable(self._plan_rows()))
+        batches = self._plan_batches(self._exportable(self._plan_rows(snapshot)), snapshot)
         return {d["fingerprint"]: number for number, batch in enumerate(batches, 1) for d in batch}
 
     def write_export(self, kind: str, target: str) -> bool:
@@ -6385,11 +7291,12 @@ class Backend(QObject):
         writer = {"xlsx": exports.write_xlsx, "pdf": exports.write_pdf, "json": exports.write_json}[kind]
         scan_id, count = self._scan["id"], len(self._rows)
         names = {"xlsx": "Excel", "pdf": "PDF", "json": "JSON"}
-        language, people = self._lang(), self._people() if kind == "xlsx" else {}
+        # 負責人與第幾批在背景算(第 38 代:三萬多筆要 0.25 秒);畫面的執行緒只拿清單的複本
+        language, snapshot = self._lang(), self._export_snapshot() if kind == "xlsx" else None
 
         def work(report):
             if kind == "xlsx":
-                writer(self._store, scan_id, target, progress=report, language=language, people=people)
+                writer(self._store, scan_id, target, progress=report, language=language, people=self._people(snapshot))
             elif kind == "pdf":
                 writer(self._store, scan_id, target, language=language)
             else:
@@ -6583,7 +7490,7 @@ class Backend(QObject):
             return []
         return self._memo("scanRuns", (self._project_path, self._runs_rev), lambda: [
             {**run, "startedText": local_time(run["started_at"]),
-             "duration": duration_text(run["seconds"]) if run["finished_at"] else "",
+             "duration": self._duration(run["seconds"]) if run["finished_at"] else "",
              "modeLabel": MODE_LABELS.get(run["mode"], run["mode"]),
              "scopeText": ("全專案" if run["scope"] == "full" else f"按模組:{len(run['modules'])} 個")
                           + (",略過沒問題的檔案" if run["skip_clean"] else ""),
@@ -6774,9 +7681,17 @@ class Backend(QObject):
         return picked, picked | near
 
     @staticmethod
-    def _modules_summary(chosen: set, expanded: set, picked: set, picked_all: set) -> str:
-        """「這次檢測 3 個模組(連同相關的 2 個)、5 個檔案(連同匯入它們的 4 個)」的前半句。"""
+    def _modules_summary(chosen: set, expanded: set, picked: set, picked_all: set, english: bool = False) -> str:
+        """「這次檢測 3 個模組(連同相關的 2 個)、5 個檔案(連同匯入它們的 4 個)」的前半句。english:英文介面(R7-1)。"""
         parts = []
+        if english:
+            if chosen:
+                extra = len(expanded) - len(chosen)
+                parts.append(f"{len(chosen)} module(s)" + (f" (plus {extra} related)" if extra else ""))
+            if picked:
+                more = len(picked_all) - len(picked)
+                parts.append(f"{len(picked)} file(s)" + (f" (plus {more} that import them)" if more > 0 else ""))
+            return "This scan checks " + ", ".join(parts)
         if chosen:
             extra = len(expanded) - len(chosen)
             parts.append(f"{len(chosen)} 個模組" + (f"(連同相關的 {extra} 個)" if extra else ""))
@@ -6784,6 +7699,27 @@ class Backend(QObject):
             more = len(picked_all) - len(picked)
             parts.append(f"{len(picked)} 個檔案" + (f"(連同匯入它們的 {more} 個)" if more > 0 else ""))
         return "這次檢測 " + "、".join(parts)
+
+    def _scope_summary(self, kind: str, overview: dict, picks: tuple, files: int, total: int, skip_clean: bool) -> str:
+        """這次範圍的一句說明(依介面語言;R7-1)。picks:(選的模組, 連同相關的, 選的檔案, 連同匯入它們的)。"""
+        chosen, expanded, picked, picked_all = picks
+        english = self._lang() == "en"
+        if kind == "modules" and overview.get("loading") and not picked:
+            summary = "正在整理各個模組的檔案與問題…"
+        elif kind == "modules" and not chosen and not picked:
+            summary = "還沒有選:在圖上點模組或檔案(點到的就檢查),或用搜尋找檔案。"
+        elif kind == "modules" and english:
+            summary = (self._modules_summary(chosen, expanded, picked, picked_all, english=True)
+                       + f", {files} file(s) in all ({total} in the whole project).")
+        elif kind == "modules":
+            summary = self._modules_summary(chosen, expanded, picked, picked_all) + f",共 {files} 個檔案(全專案 {total} 個)。"
+        else:
+            summary = "這次檢測整個專案。"
+        summary = self._ui_text(summary)                # 英文介面:句子照 notices_en 的 SCAN 表翻
+        if skip_clean:
+            summary += " Files with no issues and no changes are skipped." if english \
+                else self._ui_text("已經沒問題、也沒有改過的檔案會略過。")
+        return summary
 
     def _scope_view(self) -> dict:
         scope = self._scope_state()
@@ -6802,19 +7738,11 @@ class Backend(QObject):
         paths = sorted(set(module_map.files_in(expanded, overview["modules"])) | picked_all)
         total = sum(m["files"] for m in overview["modules"]) or self._preview["files"] or len(self._files)
         kind = scope["kind"] if overview["available"] else "full"
-        if kind == "modules" and overview.get("loading") and not picked:
-            summary = "正在整理各個模組的檔案與問題…"
-        elif kind == "modules" and not chosen and not picked:
-            summary = "還沒有選:在圖上點模組或檔案(點到的就檢查),或用搜尋找檔案。"
-        elif kind == "modules":
-            summary = self._modules_summary(chosen, expanded, picked, picked_all) + f",共 {len(paths)} 個檔案(全專案 {total} 個)。"
-        else:
-            summary = "這次檢測整個專案。"
-        if scope["skipClean"]:
-            summary += "已經沒問題、也沒有改過的檔案會略過。"
+        summary = self._scope_summary(kind, overview, (chosen, expanded, picked, picked_all), len(paths), total,
+                                      scope["skipClean"])
         return {"kind": kind, "modules": sorted(chosen), "expanded": sorted(expanded), "related": scope["related"],
                 "skipClean": scope["skipClean"], "keepRelated": scope["keepRelated"], "files": len(paths), "total": total, "summary": summary,
-                "available": overview["available"], "reason": overview["reason"],
+                "available": overview["available"], "reason": self._ui_text(overview["reason"]),
                 "picked": sorted(picked), "pickedFiles": len(picked), "pickedModules": len(chosen),
                 "ready": kind == "full" or bool(chosen) or bool(picked), "aiBusy": self._rank["busy"], "aiError": self._rank["error"],
                 "aiReady": self._settings.values.get("provider", "") not in ("", "none"),
@@ -6838,7 +7766,8 @@ class Backend(QObject):
         core, expanded = self._scope_keys({"modules": []})
         return {"kind": "changed", "modules": sorted(core), "expanded": sorted(expanded), "related": scope["related"],
                 "skipClean": False, "keepRelated": scope["keepRelated"], "files": len(paths), "total": total,
-                "summary": summary, "available": info["latest"] is not None, "reason": "" if info["latest"] is not None else self.NO_SCAN_REASON,
+                "summary": self._ui_text(summary), "available": info["latest"] is not None,
+                "reason": "" if info["latest"] is not None else self._ui_text(self.NO_SCAN_REASON),
                 "ready": ready, "aiBusy": self._rank["busy"], "aiError": self._rank["error"],
                 "aiReady": self._settings.values.get("provider", "") not in ("", "none"), "aiDone": bool(self._rank["order"]),
                 "changed": len(info["changed"]), "added": len(info["added"]), "deleted": len(info["deleted"]),
@@ -6876,7 +7805,7 @@ class Backend(QObject):
                        f"含還沒提交的修改;只檢查這些(全專案 {total} 個),其他沿用上一次的結果。")
             ready = True
         return {"kind": "branch", "modules": [], "expanded": [], "related": scope["related"], "skipClean": False,
-                "keepRelated": scope["keepRelated"], "files": len(paths), "total": total, "summary": summary,
+                "keepRelated": scope["keepRelated"], "files": len(paths), "total": total, "summary": self._ui_text(summary),
                 "available": True, "reason": "", "ready": ready, "base": info["base"], "aiBusy": self._rank["busy"],
                 "aiError": self._rank["error"], "aiReady": self._settings.values.get("provider", "") not in ("", "none"),
                 "aiDone": bool(self._rank["order"])}
@@ -7028,7 +7957,8 @@ class Backend(QObject):
             return {"kind": "changed", "text": f"只改了 {touched} 個檔案(約 {share:.0%}),建議只檢查異動,其他沿用上一次的結果,最快。"}
         return {"kind": "full", "text": f"改了 {touched} 個檔案(約 {share:.0%}),改得多時全專案檢查比較單純,也不會漏掉跨檔案的影響。"}
 
-    launchAdvice = Property("QVariantMap", _launch_advice, notify=changed)
+    # 英文介面:建議的句子照 notices_en 的 SCAN 表翻(R7-1)
+    launchAdvice = Property("QVariantMap", lambda s: s._ui_fields(s._launch_advice(), ("text",)), notify=changed)
 
     def _ai_launch_row(self) -> dict:
         """開始前的檢查:這次要用的 AI 能不能用。"""
@@ -7049,12 +7979,20 @@ class Backend(QObject):
     def launchChecks(self, mode: str) -> list[dict]:
         """開始前的檢查(用選到的檢測方式):AI 設定、沒安裝的工具、記憶體、排除的資料夾、會不會執行專案的程式。
         每一項 {level: ok/warn/error, text}。"""
+        return self._ui_fields(self._launch_check_rows(mode), ("text",))   # 英文介面:句子照 notices_en 的 SCAN 表翻
+
+    def _launch_check_rows(self, mode: str) -> list[dict]:
         rows: list[dict] = [self._ai_launch_row() if mode in AI_MODES else {"level": "ok", "text": "這個方式不用 AI,沒有費用。"}]
         plan = self._mode_plans().get(mode, {})
         missing = [m["name"] if isinstance(m, dict) else str(m) for m in plan.get("missing") or []]
         if missing:
+            # 檢查的名稱是固定的標籤:不是繁體中文時先一個一個換成介面的語言,再用那個語言的分隔接起來(R10-1)
+            listed, sep, more = missing[:4], "、", "…"
+            if self._lang() != "zh_TW":
+                listed = [sentences.name_text(name, self._lang()) for name in listed]
+                sep, more = (", ", ", …") if self._lang() == "en" else (sep, more)
             rows.append({"level": "warn", "text": f"有 {plan.get('notrun', len(missing))} 項檢查這次不會執行(工具沒安裝或沒有設定):"
-                                                  + "、".join(missing[:4]) + ("…" if len(missing) > 4 else "") + "。「檢查項目」頁有原因與安裝方式。"})
+                                                  + sep.join(listed) + (more if len(missing) > 4 else "") + "。「檢查項目」頁有原因與安裝方式。"})
         else:
             rows.append({"level": "ok", "text": "這個方式需要的檢查工具都裝好了。"})
         try:
@@ -7068,12 +8006,37 @@ class Backend(QObject):
                 rows.append({"level": "ok", "text": f"可用記憶體 {status['available'] / 1024 ** 3:.1f} GB。"})
         except Exception:  # noqa: BLE001
             pass
-        excludes = self._excludes()
-        if excludes:
-            rows.append({"level": "ok", "text": f"排除的資料夾 {len(excludes)} 個:" + "、".join(excludes[:4]) + ("…" if len(excludes) > 4 else "")})
+        rows += _excluded_rows([e for e in self._excludes() if not str(e).startswith("!")],
+                               [d["path"] for d in (getattr(self, "_preview", None) or {}).get("excludedDirs") or []])
         if mode != "quick":
             rows.append({"level": "ok", "text": "會在專案的複本上執行函式(行為基準);原本的專案不會被修改。"})
         return rows
+
+    def _ai_usable(self) -> bool:
+        """這次檢測用得到 AI 嗎(有設定供應者、金鑰也在)。只看設定與金鑰,不連網路。"""
+        return self._ai_launch_row()["level"] == "ok"
+
+    def _launch_mode(self) -> str:
+        """檢測台先選哪一種方式。使用者在這個專案這次開著時自己點過的優先;沒點過就用專案的預設,
+        但 AI 不能用(沒設定或沒有金鑰)時,不預選要 AI 的方式,改選快速(第 36 代:沒有金鑰的人
+        一開檢測台就看到紅字、按開始也跑不了 AI)。"""
+        picked = getattr(self, "_launch_picks", {}).get(self._project_path)
+        if picked in MODES:
+            return picked
+        default = self.projectDefaultMode
+        if default in AI_MODES and not self._ai_usable():
+            return "quick"
+        return default
+
+    aiUsable = Property(bool, _ai_usable, notify=changed)
+    launchMode = Property(str, _launch_mode, notify=changed)
+
+    @Slot(str)
+    def chooseLaunchMode(self, mode: str) -> None:
+        """使用者在檢測台點了一種方式:這個專案在這次開著的期間都記住(換頁回來不會被換掉)。"""
+        if mode in MODES:
+            self.__dict__.setdefault("_launch_picks", {})[self._project_path] = mode
+            self.changed.emit()
 
     @Slot(str)
     def setProjectDefaultMode(self, mode: str) -> None:
@@ -7322,6 +8285,7 @@ class Backend(QObject):
         if self._page != "features":
             return None
         root = Path(self._project_path)
+        excludes = self._scan_excludes()
         files = [{"path": f["path"], "language": f.get("language", "")} for f in self._files]
         symbols, calls = self._symbols(), self._extra("calls", [])
         tables, flows = self._extra("schema", {}).get("tables", []), self._extra("dataflow", [])
@@ -7330,14 +8294,13 @@ class Backend(QObject):
             listed = list(files)
             if not any(f["language"] == "qml" for f in listed):
                 # 比較舊的檢測沒有記 QML 檔:直接到專案資料夾找(備份資料夾不算)
-                from codereview.discovery import IGNORED_DIRS, is_backup_dir
+                from codereview.discovery import Scope
 
-                # 邊走邊略過不要的資料夾(備份、隱藏的工作副本、打包出來的),數量上限才不會被複本用光
+                # 邊走邊略過不要的資料夾(備份、隱藏的工作副本、打包出來的),數量上限才不會被複本用光。
+                # 第 38 代:和檢測同一套範圍(預設略過的、專案設定排除的、巢狀的 worktree)
                 found = 0
-                for base, dirs, names in os.walk(root):
-                    dirs[:] = sorted(d for d in dirs if d not in IGNORED_DIRS and not is_backup_dir(d)
-                                     and not featuremap.bundled(d + "/x"))
-                    rel_base = Path(base).relative_to(root).as_posix()
+                for _base, rel_base, names, _state in Scope(excludes).walk(
+                        root, also_skip=lambda d: featuremap.bundled(d + "/x")):
                     for name in sorted(names):
                         if name.endswith(".qml") and found < 3000:
                             listed.append({"path": name if rel_base == "." else f"{rel_base}/{name}", "language": "qml"})

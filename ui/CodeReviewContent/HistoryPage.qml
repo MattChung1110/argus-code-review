@@ -20,18 +20,25 @@ Item {
         return { "value": h.id, "text": qsTr("第 %1 版  %2").arg(h.version).arg(h.finishedAt) }
     })
 
+    // 頁首的一句話:排在右邊的切換鈕左邊,放不下就折行(不會壓到切換鈕)。次數是 1 時用單數的句子(英文 once / 1 fix pack)
     Txt {
         id: title
+        objectName: "historyTitle"
         x: page.side
         y: 20
+        width: Math.max(0, modeSwitch.x - page.side - 16)
+        wrapMode: Text.WordWrap
         font.pixelSize: Constants.sizeSmall
         muted: true
         text: page.comparing ? qsTr("第 %1 版到第 %2 版:新出現 %3 個、修好 %4 個、兩次都在 %5 個")
                                .arg(page.comparison.fromVersion).arg(page.comparison.toVersion)
                                .arg(page.comparison.newCount).arg(page.comparison.fixedCount).arg(page.comparison.bothCount)
-            : page.mode === "scans" ? qsTr("這個專案檢測過 %1 次").arg(Backend.history.length)
-            : page.mode === "runs" ? qsTr("這個專案按過 %1 次開始檢測(成功、失敗、取消、中斷都有記錄)").arg(Backend.scanRuns.length)
-            : qsTr("這個專案匯出過 %1 次修改包").arg(Backend.fixBatches.length)
+            : page.mode === "scans" ? (Backend.history.length === 1 ? qsTr("這個專案檢測過 1 次")
+                                       : Constants.plural(qsTr("這個專案檢測過 %1 次").arg(Backend.history.length)))
+            : page.mode === "runs" ? (Backend.scanRuns.length === 1 ? qsTr("這個專案按過 1 次開始檢測(成功、失敗、取消、中斷都有記錄)")
+                                      : Constants.plural(qsTr("這個專案按過 %1 次開始檢測(成功、失敗、取消、中斷都有記錄)").arg(Backend.scanRuns.length)))
+            : Backend.fixBatches.length === 1 ? qsTr("這個專案匯出過 1 次修改包")
+            : Constants.plural(qsTr("這個專案匯出過 %1 次修改包").arg(Backend.fixBatches.length))
     }
 
     // 比較兩個版本:起點、終點(順序不拘,一律從舊的比到新的)
@@ -77,6 +84,7 @@ Item {
 
     Segmented {
         id: modeSwitch
+        objectName: "historyModeSwitch"
         anchors.right: parent.right
         anchors.rightMargin: page.side
         anchors.verticalCenter: title.verticalCenter
@@ -123,6 +131,7 @@ Item {
 
     Card {
         id: scansCard
+        objectName: "historyScansCard"
         visible: page.mode === "scans"
         x: page.side
         anchors.top: trendCard.bottom
@@ -243,6 +252,8 @@ Item {
                         anchors.rightMargin: fixedText.text !== "" ? 12 : 0
                         anchors.verticalCenter: parent.verticalCenter
                         visible: !scanRow.modelData.first
+                        // 看不見時不佔位置:左邊的日期才排得下(德文的「Keine neuen Befunde」以前把日期擠成「20…」)(R7-1)
+                        width: visible ? implicitWidth : 0
                         font.pixelSize: Constants.sizeSmall
                         font.weight: scanRow.modelData.newCount > 0 ? Font.Bold : Font.Normal
                         color: scanRow.modelData.newCount > 0 ? Constants.high : Constants.inkFaint

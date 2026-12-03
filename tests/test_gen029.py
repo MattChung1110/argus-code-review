@@ -19,7 +19,7 @@ def test_benchmark_has_cross_file_cases_and_grades_them():
 
 def test_installed_packages_are_not_scanned(tmp_path):
     """第 29 代第 2 輪:真實專案的 .work/…/Lib/site-packages、pip --target 的資料夾貢獻了上萬個問題。"""
-    from codereview.discovery import INSTALLED_REASON, discover_report
+    from codereview.discovery import INSTALLED_REASON, SCRATCH_REASON, VENDORED_REASON, discover_report
 
     (tmp_path / "app.py").write_text("x = 1\n", encoding="utf-8")
     (tmp_path / "pkg.egg-info").mkdir()                                        # pip install -e . 產生的:專案照樣檢測
@@ -38,7 +38,15 @@ def test_installed_packages_are_not_scanned(tmp_path):
     found, skipped = discover_report(tmp_path)
     assert sorted(f.path for f in found) == ["app.py", "src/core.py"]
     reasons = {s["path"]: s["reason"] for s in skipped}
-    assert reasons[".work/tools"] == INSTALLED_REASON and reasons[".work/plotdeps"] == INSTALLED_REASON
+    assert reasons[".work"] == SCRATCH_REASON                     # 第 38 代:.work 整個預設不檢測
+    # 把 .work 加回來(.argus.toml 的 include):裡面安裝好的套件照樣不檢測
+    found, skipped = discover_report(tmp_path, ("!.work",))
+    assert sorted(f.path for f in found) == ["app.py", "src/core.py"]
+    reasons = {s["path"]: s["reason"] for s in skipped}
+    assert reasons[".work/tools"] == INSTALLED_REASON and reasons[".work/plotdeps"] == VENDORED_REASON
+    found, skipped = discover_report(tmp_path, ("!.work", "!plotdeps"))
+    assert ".work/plotdeps/matplotlib/pyplot.py" in {f.path for f in found}     # 明寫加回來的:照使用者的意思檢測
+    assert ".work/tools" in {s["path"] for s in skipped}
 
 
 ACCOUNTS = '''import sqlite3

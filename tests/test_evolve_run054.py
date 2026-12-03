@@ -26,6 +26,14 @@ def test_smoke_mode_from_source(tmp_path):
     assert all(report["checks"].values()) and report["warnings"] == []
     assert {"SEC001", "B608"} <= set(report["rules"]) and report["tools"]["ruff"] == "ran"
     assert "project-settings" in report["pages"] and "process" not in report["pages"]
+    # 第 36 代 R9-1:修改包(繁中與英文)、匯入回報、HTML 報告、CSV
+    assert {"fixPackExport", "reportImport", "htmlReport", "csvExport"} <= set(report["checks"])
+    # 第 38 代 R9-1:四種語言、XLSX/PDF/JSON/SARIF、知識庫、離線的更新檢查、實測、歷史比較;
+    # 3D 視圖在 Windows 由另一個行程畫(offscreen 只有軟體繪圖),沒有螢幕的 Linux 略過
+    assert {"languageDe", "languageJa", "languageZhCN", "languageEn", "xlsxExport", "pdfExport", "jsonExport",
+            "sarifExport", "knowledgeBase", "updateOffline", "runtimeScan", "historyCompare"} <= set(report["checks"])
+    if sys.platform == "win32":
+        assert {"view3dMesh", "view3dArchitecture", "view3dDataflow", "view3dDatabase"} <= set(report["checks"])
 
 
 def test_smoke_report_when_something_breaks(tmp_path, monkeypatch):

@@ -141,7 +141,7 @@ Item {
         Repeater {
             model: [
                 { "label": qsTr("專案"), "value": String(page.totals.projects || 0), "note": qsTr("檢測過 %1 個").arg(page.totals.scanned || 0), "tone": Constants.ink },
-                { "label": qsTr("檢測次數"), "value": String(page.totals.scans || 0), "note": qsTr("共 %1 行程式").arg(page.count(page.totals.loc)), "tone": Constants.ink },
+                { "label": qsTr("檢測次數"), "value": String(page.totals.scans || 0), "note": Constants.plural(qsTr("共 %1 行程式").arg(page.count(page.totals.loc))), "tone": Constants.ink },
                 { "label": qsTr("未解決的問題"), "value": String(page.totals.open || 0),
                   "note": qsTr("嚴重 %1 · 高 %2").arg(page.totals.critical || 0).arg(page.totals.high || 0),
                   "tone": (page.totals.critical || 0) > 0 ? Constants.critical : (page.totals.open || 0) > 0 ? Constants.high : Constants.phaseAct },

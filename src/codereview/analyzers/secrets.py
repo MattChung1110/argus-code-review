@@ -14,7 +14,7 @@ _PATTERNS = [
     ("SEC003", "私密金鑰檔案內容", Severity.CRITICAL, re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----")),
     # 第 27 代:各家服務的金鑰格式和送給 AI 之前的遮罩用同一份(secret_formats)
     ("SEC004", "API 金鑰", Severity.CRITICAL, COMBINED),
-    ("SEC005", "連線字串含有密碼", Severity.HIGH, re.compile(r"\b\w+://[^/\s:@'\"]+:[^@\s'\"{}<>$]{3,}@[\w.\-]+")),
+    ("SEC005", "連線字串含有密碼", Severity.HIGH, re.compile(r"\b\w+://[^/\s:@'\"]+:([^@\s'\"{}<>$]{3,})@[\w.\-]+")),
 ]
 _PLACEHOLDER = re.compile(r"(?i)^(?:x+|\*+|changeme|change_me|your[_-]?\w*|example\w*|placeholder|password|secret|none|null|todo|<.*>|\$\{.*\}|%\(.*\)s|test)$")
 
@@ -23,6 +23,19 @@ def _not_a_secret(value: str) -> bool:
     """「密碼 = 值」樣式比對到的值其實不是秘密:佔位字、畫面上的中文說明(TOOL_LABELS 的 "secrets": "密碼外洩掃描")、
     檔案路徑("secret_lib": "private/key.py")。真正的金鑰與密碼都是 ASCII,也不會是有副檔名的路徑。"""
     return bool(_PLACEHOLDER.match(value)) or not value.isascii() or bool(re.fullmatch(r"[\w.-]*/[\w./-]*\.\w{1,5}", value))
+
+
+def _names_itself(match: re.Match) -> bool:
+    """值就是鍵的名字(第 38 代):英文的顯示名稱表 {"secrets": "Secrets"}、{"token": "Token"},不是密碼。"""
+    key = re.match(r"\w+", match.group(0))
+    return bool(key) and key.group(0).lower() == match.group(1).lower()
+
+
+def _ignored(rule_id: str, match: re.Match) -> bool:
+    """這次比對到的不算:「密碼 = 值」的值是佔位字或鍵自己的名字;連線字串的密碼位置是佔位字(user:password@host)。"""
+    if rule_id == "SEC001":
+        return _not_a_secret(match.group(1)) or _names_itself(match)
+    return rule_id == "SEC005" and bool(_PLACEHOLDER.match(match.group(1)))
 
 
 def _what(rule_id: str, title: str, match: re.Match) -> str:
@@ -42,8 +55,7 @@ def secret_findings(path: str, text: str) -> list[Finding]:
         # 超長的行(壓縮過的 JS、單行 JSON)只查明確的金鑰格式(AKIA、sk-ant-、私鑰…),不跑一般的「密碼 = 值」樣式
         patterns = _PATTERNS[1:] if len(line) > 2000 else _PATTERNS[1:] + _PATTERNS[:1]   # 明確的金鑰格式優先
         for rule_id, title, severity, pattern in patterns:
-            match = next((m for m in pattern.finditer(line)
-                          if not (rule_id == "SEC001" and _not_a_secret(m.group(1)))), None)
+            match = next((m for m in pattern.finditer(line) if not _ignored(rule_id, m)), None)
             if not match:
                 continue
             # 先用通用的遮罩,再用這條規則自己的樣式補一次。不能只看「整行有沒有變」:

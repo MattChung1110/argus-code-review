@@ -35,6 +35,21 @@ Item {
     readonly property var stages: Backend.stageStates
     readonly property bool scanning: Backend.state === "scanning"
     readonly property var purpose: Backend.scanPurpose
+    // 檢測中:已經跑了幾秒(R3-2)。每秒向 Backend 問一次 scanClock.seconds(Backend 用開始檢測的時間算,
+    // 不會因為畫面卡住或切換頁面而跑掉);一個步驟很久沒有進度時,數字照樣在走,看得出程式沒有停。
+    property int elapsedSeconds: 0
+    Timer {
+        interval: 1000
+        repeat: true
+        triggeredOnStart: true
+        running: page.scanning && page.visible
+        onTriggered: page.elapsedSeconds = Backend.scanClock.seconds || 0
+    }
+    function clockText(seconds) {
+        var s = Math.max(0, Math.floor(seconds))
+        var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = s % 60
+        return (h > 0 ? h + ":" + (m < 10 ? "0" : "") + m : m) + ":" + (r < 10 ? "0" : "") + r
+    }
     readonly property int runningIndex: {
         for (var i = 0; i < stages.length; i++)
             if (stages[i].state === "running")
@@ -280,8 +295,9 @@ Item {
                     font.family: Constants.numberFamily
                     font.pixelSize: Constants.sizeSmall
                     color: Constants.inkMuted
-                    // 檢測中只顯示百分比(剩下的時間估得不準,先不顯示);做完才顯示實際花了多久
-                    text: page.scanning ? "" : Backend.lastDuration !== "" ? qsTr("花了 %1").arg(Backend.lastDuration) : ""
+                    // 檢測中:百分比旁邊顯示已經跑了多久(例如「經過 2:15」);做完才顯示實際花了多久
+                    text: page.scanning ? qsTr("經過 %1").arg(page.clockText(page.elapsedSeconds))
+                        : Backend.lastDuration !== "" ? qsTr("花了 %1").arg(Backend.lastDuration) : ""
                     visible: text !== ""
                 }
                 Text {
@@ -513,10 +529,10 @@ Item {
                         elide: Text.ElideRight
                         font.pixelSize: Constants.sizeTiny
                         color: Constants.inkMuted
-                        text: page.logOpen ? qsTr("%1 筆").arg(Backend.scanLog.count)
+                        text: page.logOpen ? Constants.plural(qsTr("%1 筆").arg(Backend.scanLog.count))
                             : Backend.scanLog.count === 0 ? qsTr("還沒有檢測過")
                             : page.scanning ? (page.runningIndex >= 0 ? (page.stages[page.runningIndex].detail || page.stages[page.runningIndex].name) : Backend.stage)
-                            : qsTr("%1 筆,按一下看全部").arg(Backend.scanLog.count)
+                            : Constants.plural(qsTr("%1 筆,按一下看全部").arg(Backend.scanLog.count))
                     }
                     Icon {
                         id: chevron
@@ -660,7 +676,7 @@ Item {
                     color: tip.st === null ? Constants.inkMuted : tip.st.state === "done" ? Constants.ok
                          : tip.st.state === "running" ? Constants.primary : Constants.inkMuted
                     text: tip.st === null ? ""
-                        : tip.st.state === "done" ? qsTr("完成,花了 %1 秒").arg(tip.st.seconds.toFixed(1))
+                        : tip.st.state === "done" ? Constants.plural(qsTr("完成,花了 %1 秒").arg(tip.st.seconds.toFixed(1)))
                         : tip.st.state === "running" ? (tip.st.total > 1 ? qsTr("進行中,%1 / %2").arg(tip.st.done).arg(tip.st.total) : qsTr("進行中"))
                         : tip.st.state === "skipped" ? qsTr("跳過") : qsTr("還沒開始")
                 }

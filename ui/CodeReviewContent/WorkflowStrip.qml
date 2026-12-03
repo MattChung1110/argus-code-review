@@ -13,8 +13,11 @@ Item {
     readonly property var counts: Backend.loopCounts
     readonly property int gap: 22
     readonly property real tileWidth: (width - gap * 4) / 5
+    // 格子窄(視窗窄、或日文、德文的字長)時(R7-1):每一格高一點,說明可以折成兩行,
+    // 「每批幾個」的選單移到數字下面、用整格的寬度,不會被擠成「2…」
+    readonly property bool narrowTiles: tileWidth < 240
 
-    implicitHeight: 112
+    implicitHeight: narrowTiles ? 128 : 112
 
     readonly property var stages: [
         { "key": "fresh", "kind": "view", "step": "1", "name": qsTr("待處理"), "tone": Constants.phasePlan,
@@ -98,6 +101,10 @@ Item {
             hoverEnabled: true
             Accessible.name: modelData.name + " " + count
             onClicked: strip.pick(modelData)
+            // 名稱或說明被 … 收起來時(字長的語言),滑過這一格看完整的字(R7-1)
+            ToolTip.visible: hovered && (hintText.truncated || nameText.truncated)
+            ToolTip.delay: 500
+            ToolTip.text: modelData.name + (hintText.visible ? "\n" + hintText.text : "")
 
             background: Rectangle {
                 radius: Constants.cardRadius
@@ -142,7 +149,8 @@ Item {
                         opacity: 0
                         visible: tile.count > 0 && tile.modelData.key !== "resolved"
                         SequentialAnimation on opacity {
-                            running: !Backend.reduceMotion && tile.count > 0 && tile.modelData.key !== "resolved"
+                            // 看得到才呼吸(R5-1):問題頁藏起來之後也一直在跑,整個視窗每一格都要重畫
+                            running: !Backend.reduceMotion && strip.visible && tile.count > 0 && tile.modelData.key !== "resolved"
                             loops: Animation.Infinite
                             NumberAnimation { from: 0; to: 0.55; duration: 1100; easing.type: Easing.OutQuad }
                             NumberAnimation { from: 0.55; to: 0; duration: 1500; easing.type: Easing.InQuad }
@@ -156,14 +164,26 @@ Item {
                     anchors.rightMargin: 6
                     y: 12
                     spacing: 2
-                    Txt { width: parent.width; elide: Text.ElideRight; text: tile.modelData.name; font.weight: Font.Bold; font.pixelSize: Constants.sizeLead }
                     Txt {
+                        id: nameText
+                        width: parent.width
+                        elide: Text.ElideRight
+                        text: tile.modelData.name
+                        font.weight: Font.Bold
+                        font.pixelSize: Constants.sizeLead
+                        fontSizeMode: Text.HorizontalFit          // 放不下時先把字縮小一點(最小 13),再不夠才 …
+                        minimumPixelSize: Constants.sizeSmall
+                    }
+                    Txt {
+                        id: hintText
                         width: parent.width
                         visible: tile.modelData.key !== "fresh"        // 待處理那一格:這裡放「每批幾個」的選單
                         text: tile.modelData.key === "followup" && ((strip.counts.stuck || 0) > 0 || (strip.counts.parked || 0) > 0)
                               ? qsTr("檢測後還在。%1 個超過兩輪沒解決,擱置 %2 個").arg(strip.counts.stuck || 0).arg(strip.counts.parked || 0)
                               : tile.modelData.hint
                         elide: Text.ElideRight
+                        wrapMode: strip.narrowTiles ? Text.Wrap : Text.NoWrap
+                        maximumLineCount: strip.narrowTiles ? 2 : 1
                         muted: true
                         font.pixelSize: Constants.sizeTiny
                     }
@@ -182,9 +202,18 @@ Item {
                 }
 
                 ActionButton {
+                    id: actionButton
                     glyph: strip.actionGlyph(tile.modelData.key)
                     visible: tile.modelData.action !== ""
                     x: 14
+                    width: Math.min(implicitWidth, tile.width - 28)       // 不超出這一格(德文、日文的字比較長)
+                    // 分批的完整說明放不下時,按鈕寫短的「匯出第 1 批」,完整的放在滑鼠提示
+                    readonly property string fullText: tile.modelData.key === "fresh" && (Backend.exportBatches.count || 0) > 1
+                          ? Constants.plural(qsTr("匯出第 1 批(%1 個,共 %2 批)").arg(Backend.exportBatches.first).arg(Backend.exportBatches.count))
+                          : tile.modelData.action
+                    readonly property bool shortened: tile.modelData.key === "fresh" && (Backend.exportBatches.count || 0) > 1
+                          && buttonMetrics.font.pixelSize > 0 && buttonMetrics.advanceWidth(fullText) + 14 * 2 + 22 > tile.width - 28
+                    FontMetrics { id: buttonMetrics; font: actionButton.font }
                     anchors.bottom: parent.bottom
                     anchors.bottomMargin: 10
                     implicitHeight: 28
@@ -192,16 +221,15 @@ Item {
                     primary: tile.count > 0
                     enabled: Backend.state !== "scanning" && (tile.modelData.key !== "followup" || tile.count > 0)
                     // 修改包會分批時(第 6 代):按之前就看得到這次是第幾批、共幾批
-                    text: tile.modelData.key === "fresh" && (Backend.exportBatches.count || 0) > 1
-                          ? qsTr("匯出第 1 批(%1 個,共 %2 批)").arg(Backend.exportBatches.first).arg(Backend.exportBatches.count)
-                          : tile.modelData.action
+                    text: shortened ? qsTr("匯出第 1 批") : fullText
                     onClicked: strip.run(tile.modelData.key)
                     // 第 16 代:滑過去先看這一批有什麼(幾個問題、幾個檔案、最嚴重的是什麼)
-                    ToolTip.visible: hovered && tile.modelData.key === "fresh" && (Backend.exportBatches.first || 0) > 0
+                    ToolTip.visible: hovered && ((tile.modelData.key === "fresh" && (Backend.exportBatches.first || 0) > 0) || truncatedText)
                     ToolTip.delay: 400
-                    ToolTip.text: qsTr("這一批:%1 個問題、%2 個檔案,最嚴重的是%3。同一個檔案的問題放在一起,最嚴重的先。")
+                    readonly property bool truncatedText: implicitWidth > width + 1
+                    ToolTip.text: tile.modelData.key !== "fresh" ? text : (shortened ? fullText + "\n" : "") + Constants.plural(qsTr("這一批:%1 個問題、%2 個檔案,最嚴重的是%3。同一個檔案的問題放在一起,最嚴重的先。")
                                   .arg(Backend.exportBatches.first || 0).arg(Backend.exportBatches.firstFiles || 0)
-                                  .arg(Constants.tx(Backend.exportBatches.firstWorst || ""))
+                                  .arg(Constants.tx(Backend.exportBatches.firstWorst || "")))
                 }
                 // 每批幾個(第 14 代):25、50、100、200、500 或全部一次;專案設定裡可以填任何數字
                 Picker {
@@ -210,8 +238,10 @@ Item {
                     visible: tile.modelData.key === "fresh"
                     anchors.left: badge.right
                     anchors.leftMargin: 10
-                    y: 36                                         // 標題下面(原本說明文字的位置),不和匯出按鈕擠在一起
-                    width: Math.min(160, tile.width - 100)
+                    // 標題下面(原本說明文字的位置),不和匯出按鈕擠在一起;格子窄時移到數字下面,用整格的寬度
+                    y: strip.narrowTiles ? 49 : 36
+                    // 選項多長就多寬,但不蓋到右上角的數字
+                    width: Math.min(fitWidth, tile.width - x - 14 - (strip.narrowTiles ? 0 : number.implicitWidth + 6))
                     implicitHeight: 26
                     font.pixelSize: Constants.sizeTiny
                     readonly property var choices: [25, 50, 100, 200, 500]

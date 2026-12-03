@@ -2,7 +2,7 @@
 
 import warnings as _warnings
 
-__version__ = "0.2.1"      # 唯一的版本號:pyproject、安裝檔、關於頁都從這裡來;發版步驟見 docs/RELEASING.md
+__version__ = "0.3.0"      # 唯一的版本號:pyproject、安裝檔、關於頁都從這裡來;發版步驟見 docs/RELEASING.md
 __author__ = "Chung Chi Cheng"
 FEEDBACK_EMAIL = "mattchung1110@gmail.com"
 # 專案在 GitHub 的位置:回報問題(Issues)、提出建議與提問(Discussions)都從這裡出發;只改這一行

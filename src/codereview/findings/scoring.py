@@ -7,6 +7,11 @@ from codereview.models import Finding, Severity
 
 MIN_CONFIDENCE = 0.6
 HALF_DENSITY = 12.5        # 每千行的加權問題數到這個值時,分數是 50
+# 算法的說明(畫面與報告顯示;英文在 desktop/report_en.FORMULA,介面靠 notices_en 的 SCAN 表換)
+FORMULA = ("(100 × 12.5 ÷ (12.5 + 加權問題數 ÷ 千行數)) × (1 − 架構折扣 ÷ 100)。"
+           "架構折扣 = 循環依賴(每組 2,最多 10)+ 過於複雜的函式(每個 0.5,最多 10)。"
+           "加權:嚴重 10、高 5、中 2、低 0.5。只計入已驗證、信心足夠、沒有被標記的問題。"
+           "每千行加權 12.5 分時是 50 分;問題再多分數會繼續往下,但不會卡在 0 分。")
 
 
 def counted(findings: list[Finding]) -> list[Finding]:
@@ -41,10 +46,7 @@ def _breakdown(weighted: float, count: int, total_loc: int, cycles: int, complex
         "densityPenalty": round(100 - 100 * HALF_DENSITY / (HALF_DENSITY + density), 1),
         "cyclePenalty": cycle_penalty, "complexityPenalty": complexity_penalty,
         "score": _score(weighted, total_loc, cycles, complex_functions),
-        "formula": "(100 × 12.5 ÷ (12.5 + 加權問題數 ÷ 千行數)) × (1 − 架構折扣 ÷ 100)。"
-                   "架構折扣 = 循環依賴(每組 2,最多 10)+ 過於複雜的函式(每個 0.5,最多 10)。"
-                   "加權:嚴重 10、高 5、中 2、低 0.5。只計入已驗證、信心足夠、沒有被標記的問題。"
-                   "每千行加權 12.5 分時是 50 分;問題再多分數會繼續往下,但不會卡在 0 分。",
+        "formula": FORMULA,
     }
 
 

@@ -32,7 +32,7 @@ Popup {
     contentItem: Item {
         Txt {
             id: heading
-            text: qsTr("有 %1 個問題已經兩輪以上沒有解決").arg(dialog.items.length)
+            text: Constants.plural(qsTr("有 %1 個問題已經兩輪以上沒有解決").arg(dialog.items.length))
             font.pixelSize: Constants.sizeTitle
             font.weight: Font.Bold
         }
@@ -102,7 +102,7 @@ Popup {
                             anchors.verticalCenter: parent.verticalCenter
                             font.pixelSize: Constants.sizeTiny
                             color: Constants.high
-                            text: qsTr("%1 輪沒解決").arg(row.modelData.attempts)
+                            text: Constants.plural(qsTr("%1 輪沒解決").arg(row.modelData.attempts))
                         }
                     }
                     Txt {

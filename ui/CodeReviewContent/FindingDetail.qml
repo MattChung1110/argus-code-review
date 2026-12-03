@@ -78,7 +78,8 @@ Rectangle {
                     tagTone: !detail.hasFinding || detail.f.tier === "review" ? Constants.inkMuted : Constants.primary
                 }
                 Tag { label: detail.hasFinding ? Constants.tx(detail.f.categoryLabel) : "" }
-                Tag { label: detail.hasFinding ? Constants.tx(detail.f.sourceLabel) + "  " + detail.f.ruleId : "" }
+                // 同一行另一個工具也回報的規則合進來了(第 38 代 R4-1):兩個規則代號都列出,例如「資料流分析  TAINT-CMD + Bandit B602」
+                Tag { label: detail.hasFinding ? Constants.tx(detail.f.sourceLabel) + "  " + detail.f.ruleId + (detail.f.alsoReported ? " + " + detail.f.alsoReported : "") : "" }
                 Tag { label: detail.hasFinding ? detail.f.cwe : "" }
                 Tag {
                     label: detail.hasFinding && detail.f.source === "ai"
@@ -86,16 +87,16 @@ Rectangle {
                     tagTone: Constants.primary
                 }
                 Tag {
-                    label: detail.hasFinding && detail.f.streak >= 2 ? qsTr("連續 %1 次檢測都在").arg(detail.f.streak) : ""
+                    label: detail.hasFinding && detail.f.streak >= 2 ? Constants.plural(qsTr("連續 %1 次檢測都在").arg(detail.f.streak)) : ""
                     tagTone: detail.hasFinding && detail.f.streak >= 3 ? Constants.high : Constants.inkMuted
                 }
                 Tag { label: detail.hasFinding && detail.f.firstVersion > 0 ? qsTr("第 %1 版出現").arg(detail.f.firstVersion) : "" }
                 Tag {
-                    label: detail.hasFinding && detail.f.reviewDue ? qsTr("接受風險 %1 天了,該複查").arg(detail.f.markDays) : ""
+                    label: detail.hasFinding && detail.f.reviewDue ? Constants.plural(qsTr("接受風險 %1 天了,該複查").arg(detail.f.markDays)) : ""
                     tagTone: Constants.medium
                 }
                 Tag {
-                    label: detail.hasFinding && detail.f.ageDays > 0 ? (detail.f.overdue ? qsTr("已放 %1 天,超過期限").arg(detail.f.ageDays) : qsTr("已放 %1 天").arg(detail.f.ageDays)) : ""
+                    label: detail.hasFinding && detail.f.ageDays > 0 ? (detail.f.overdue ? Constants.plural(qsTr("已放 %1 天,超過期限").arg(detail.f.ageDays)) : Constants.plural(qsTr("已放 %1 天").arg(detail.f.ageDays))) : ""
                     tagTone: detail.hasFinding && detail.f.overdue ? Constants.high : Constants.inkMuted
                 }
                 Tag { label: detail.hasFinding && detail.f.owner ? qsTr("負責人:%1").arg(detail.f.owner) : "" }
@@ -120,12 +121,22 @@ Rectangle {
             // 位置與動作
             Item {
                 id: placeRow
-                // 窄的時候(循環圖模式)位置放一行、按鈕放下一行
-                readonly property bool narrow: width < 720
+                // 按鈕的字有多長(日文、德文比較長)就留多寬:位置和按鈕放不進一行時,位置放一行、按鈕放下一行,
+                // 按鈕本身也會換行,不會跑出右邊(R7-1)
+                readonly property real actionsNatural: {
+                    var total = 0, shown = 0
+                    for (var i = 0; i < actions.children.length; i++) {
+                        var child = actions.children[i]
+                        if (child.visible) { total += child.implicitWidth; shown++ }
+                    }
+                    return total + Math.max(0, shown - 1) * actions.spacing
+                }
+                readonly property bool narrow: width < actionsNatural + 12 + 240
                 width: body.textWidth
-                height: narrow ? 72 : 34
+                height: narrow ? place.implicitHeight + 10 + actions.implicitHeight : 34
 
                 FileLocation {
+                    id: place
                     anchors.left: parent.left
                     anchors.right: placeRow.narrow ? parent.right : actions.left
                     anchors.rightMargin: placeRow.narrow ? 0 : 12
@@ -135,10 +146,13 @@ Rectangle {
                     suffix: detail.hasFinding && detail.f.symbol ? "   " + detail.f.symbol : ""
                     pixelSize: Constants.sizeSmall
                 }
-                Row {
+                Flow {
                     id: actions
+                    // 兩種排法都用 anchors 定位:只拿掉 anchors.right 時 x 會停在舊的位置(按鈕跑出右邊)
+                    anchors.left: placeRow.narrow ? parent.left : undefined
                     anchors.right: placeRow.narrow ? undefined : parent.right
                     anchors.bottom: parent.bottom
+                    width: placeRow.narrow ? parent.width : placeRow.actionsNatural + 1
                     visible: detail.hasFinding && !detail.f.gone
                     spacing: 8
                     ActionButton {
@@ -231,7 +245,7 @@ Rectangle {
                         color: Constants.primary
                         text: variantCard.v.loading ? qsTr("正在找相似的地方…")
                             : variantCard.v.total === 0 ? qsTr("專案裡沒有找到相似的寫法")
-                            : qsTr("找到 %1 個相似的地方(越後面的越可能不是問題,要人判斷)").arg(variantCard.v.total)
+                            : Constants.plural(qsTr("找到 %1 個相似的地方(越後面的越可能不是問題,要人判斷)").arg(variantCard.v.total))
                     }
                     Txt {
                         visible: (variantCard.v.byLevel || []).length > 0
@@ -371,7 +385,7 @@ Rectangle {
                             visible: detail.hasFinding && detail.f.round > 0
                             muted: true
                             font.pixelSize: Constants.sizeTiny
-                            text: detail.hasFinding ? qsTr("已經過 %1 輪").arg(detail.f.round) : ""
+                            text: detail.hasFinding ? Constants.plural(qsTr("已經過 %1 輪").arg(detail.f.round)) : ""
                         }
                     }
                     Txt {
@@ -500,8 +514,8 @@ Rectangle {
                     font.pixelSize: Constants.sizeSmall
                     color: Constants.high
                     text: detail.hasFinding && detail.f.parked
-                          ? qsTr("這個問題已經擱置(%1 輪沒有解決),不會再匯出給代理。要再試一次,寫下延伸指示並存起來;或用最下面的標記結案。").arg(detail.f.attempts || 0)
-                          : qsTr("這個問題已經 %1 輪沒有解決。下一輪的工作單會要求代理除了修改,還要寫出「建議」(繼續修改、需要你決定、建議接受風險、建議標記誤報、需要重新設計、做不到);匯入時會跳出視窗讓你決定。").arg(detail.hasFinding ? (detail.f.attempts || 0) : 0)
+                          ? Constants.plural(qsTr("這個問題已經擱置(%1 輪沒有解決),不會再匯出給代理。要再試一次,寫下延伸指示並存起來;或用最下面的標記結案。").arg(detail.f.attempts || 0))
+                          : Constants.plural(qsTr("這個問題已經 %1 輪沒有解決。下一輪的工作單會要求代理除了修改,還要寫出「建議」(繼續修改、需要你決定、建議接受風險、建議標記誤報、需要重新設計、做不到);匯入時會跳出視窗讓你決定。").arg(detail.hasFinding ? (detail.f.attempts || 0) : 0))
                 }
                 Txt {
                     text: qsTr("下一輪的延伸指示")
@@ -787,8 +801,8 @@ Rectangle {
                         wrapMode: Text.WordWrap
                         font.pixelSize: Constants.sizeSmall
                         color: Constants.medium
-                        text: qsTr("%1 在這個專案已經被標誤報 %2 次(共 %3 個)").arg(noisyRule.hint.rule || "")
-                              .arg(noisyRule.hint.falsePositive || 0).arg(noisyRule.hint.total || 0)
+                        text: Constants.plural(qsTr("%1 在這個專案已經被標誤報 %2 次(共 %3 個)").arg(noisyRule.hint.rule || "")
+                              .arg(noisyRule.hint.falsePositive || 0).arg(noisyRule.hint.total || 0))
                     }
                     ActionButton {
                         glyph: Constants.icoFlag
@@ -796,7 +810,7 @@ Rectangle {
                         implicitHeight: 30
                         text: qsTr("停用這條規則")
                         onClicked: Backend.disableRule(noisyRule.hint.rule,
-                                                       qsTr("在這個專案被標誤報 %1 次(共 %2 個)").arg(noisyRule.hint.falsePositive).arg(noisyRule.hint.total))
+                                                       Constants.plural(qsTr("在這個專案被標誤報 %1 次(共 %2 個)").arg(noisyRule.hint.falsePositive).arg(noisyRule.hint.total)))
                     }
                 }
                 // 這段程式的歷史(第 11 代,已轉正):這一行最後是誰改的(git blame)與這個檔案最近的提交放在一起;
@@ -884,7 +898,7 @@ Rectangle {
                     readonly property int others: detail.hasFinding ? Backend.similarCount(detail.f.fingerprint) : 0
                     visible: others > 0
                     checked: false
-                    text: qsTr("同一條規則(%1)還沒標記的其他 %2 個也一起標").arg(detail.hasFinding ? detail.f.ruleId : "").arg(others)
+                    text: Constants.plural(qsTr("同一條規則(%1)還沒標記的其他 %2 個也一起標").arg(detail.hasFinding ? detail.f.ruleId : "").arg(others))
                 }
                 Row {
                     spacing: 8

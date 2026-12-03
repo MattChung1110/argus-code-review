@@ -231,8 +231,8 @@ def test_demo_project_pages_exports_and_questions(qt_app, store, tmp_path):
     assert target.stat().st_size > 100 and backend.jobProgress() == -1.0
     assert not backend.start_export("pdf", str(project / "inside.pdf"))            # 不能寫進被檢測的專案
     plan = tmp_path / "plan.md"
-    assert backend._start_plan_job("修改包", str(plan), backend._plan_rows(),
-                                   lambda prepared: backend.write_fix_plan(str(plan), backend._plan_rows(), prepared))
+    assert backend._start_plan_job("匯出修改包", str(plan), lambda snapshot: (backend._plan_rows(snapshot), 0, ""),
+                                   lambda result: None, 10)
     _wait(backend, lambda: not backend.job)
     assert plan.is_file() and (tmp_path / "plan_回報範本.md").is_file()
 

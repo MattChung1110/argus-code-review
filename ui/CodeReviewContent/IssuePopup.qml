@@ -121,7 +121,7 @@ Popup {
                 }
 
                 Txt {
-                    text: qsTr("修改過程") + ((popup.card.round || 0) > 0 ? qsTr("(已經 %1 輪)").arg(popup.card.round) : "")
+                    text: qsTr("修改過程") + ((popup.card.round || 0) > 0 ? Constants.plural(qsTr("(已經 %1 輪)").arg(popup.card.round)) : "")
                     font.weight: Font.Bold
                     color: popup.tone
                 }

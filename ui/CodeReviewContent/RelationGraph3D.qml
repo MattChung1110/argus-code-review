@@ -213,12 +213,31 @@ Item {
         return pts
     }
 
+    // 轉動與流動只在醒著的時候跑:停手幾秒後睡著,畫面不再一直重畫;鏡頭動了再補算幾格標籤位置(R5-1)
+    readonly property bool alive: visible && !Backend.reduceMotion && wake.awake
+    IdleWake { id: wake }
+    property int settling: 3
+    function settle() { settling = 3 }
+    onVisibleChanged: if (visible) { wake.poke(); settle() }
+    onGraphChanged: { wake.poke(); settle() }
+    onPickedIndexChanged: wake.poke()
+    onYawChanged: settle()
+    onPitchChanged: settle()
+    onZoomChanged: { settle(); wake.poke() }
+    onWidthChanged: settle()
+    onHeightChanged: settle()
+    onRevealChanged: settle()
+    onMorphChanged: settle()
     FrameAnimation {
-        running: rel.visible && !Backend.reduceMotion
+        running: rel.alive || (rel.visible && rel.settling > 0)
         onTriggered: {
-            rel.time += frameTime
-            if (!drag.active && rel.focusIndex < 0)
-                rel.yaw += frameTime * 2.6                  // 沒在操作時慢慢轉,看得出前後
+            if (rel.settling > 0)
+                rel.settling--
+            if (rel.alive) {
+                rel.time += frameTime
+                if (!drag.active && rel.focusIndex < 0)
+                    rel.yaw += frameTime * 2.6              // 沒在操作時慢慢轉,看得出前後
+            }
             rel.rev++
         }
     }
@@ -231,7 +250,8 @@ Item {
         environment: ExtendedSceneEnvironment {
             backgroundMode: SceneEnvironment.Transparent
             antialiasingMode: SceneEnvironment.MSAA
-            antialiasingQuality: SceneEnvironment.High
+            // 反鋸齒 2 倍(R10-1;原本 4 倍):看不出差別,少佔約 30 MB
+            antialiasingQuality: SceneEnvironment.Medium
             glowEnabled: true
             glowStrength: 0.9
             glowIntensity: 0.9
@@ -477,8 +497,9 @@ Item {
             target: null
             property real y0: 0
             property real p0: 0
-            onActiveChanged: if (active) { y0 = rel.yaw; p0 = rel.pitch }
+            onActiveChanged: if (active) { y0 = rel.yaw; p0 = rel.pitch; wake.poke() }
             onTranslationChanged: {
+                wake.poke()
                 rel.yaw = y0 + translation.x * 0.3
                 rel.pitch = Math.max(-80, Math.min(80, p0 + translation.y * 0.3))
             }
@@ -489,6 +510,7 @@ Item {
         HoverHandler {
             id: hover
             onPointChanged: {
+                wake.pokeAt(point.position)
                 var hit = view.pick(point.position.x, point.position.y)
                 var name = hit.objectHit ? hit.objectHit.objectName : ""
                 rel.hoverIndex = name.indexOf("rel") === 0 ? Number(name.substring(3)) : -1

@@ -36,7 +36,16 @@ Item {
     property bool legendOpen: true
     property bool compact: false                 // 縮成小視窗:不顯示圖例、群的名稱與說明,只留圖
     readonly property bool scanning: Backend.state === "scanning"
-    readonly property bool alive: visible && !Backend.reduceMotion
+    // 動畫(旋轉、脈動、流動的光點)只在醒著的時候跑:停手幾秒後睡著,畫面不再一直重畫;檢測中一直醒著(R5-1)
+    readonly property bool alive: visible && !Backend.reduceMotion && (wake.awake || scanning)
+    IdleWake { id: wake }
+    function poke() { wake.poke() }
+    onVisibleChanged: if (visible) wake.poke()
+    onModeChanged: wake.poke()
+    onFilterTextChanged: wake.poke()
+    onFilterKindChanged: wake.poke()
+    onZoomChanged: wake.poke()
+    onPanChanged: wake.poke()
     // 直接畫進畫面:先畫到另一張圖再貼上的方式,有時會整片空白一格(閃一下;檢測畫面與架構圖都遇過)。
     // 這種畫法沒有發光效果,連線調亮一點補回來(lineBoost)
     // 檢測中、剛開專案背景還在算專案大小時,才直接畫進畫面(那時候先畫到另一張圖再貼上的方式會偶爾空白一格);
@@ -49,6 +58,14 @@ Item {
     readonly property var points: Backend.neuroPoints
     readonly property var info: Backend.neuroIndex
     readonly property var edges: Backend.neuroEdges
+    // 後端的大清單只讀一次(R10-1):每寫一次 Backend.xxx 就把整份清單從 Python 轉成一份新的 JavaScript 陣列。
+    // 原本 levelsOf() 每個光暈都讀一次 neuroLevels(220 個有問題的檔案 = 220 份),函式節點的清單一次讀四份,
+    // 節點移動的每一格都再讀一次 neuroDataPairs:切到 3D 時停住,記憶體也多出好幾份一樣的東西
+    readonly property var levelList: Backend.neuroLevels || []
+    readonly property var symbolRows: Backend.neuroSymbols || []
+    readonly property var callRows: Backend.neuroCalls || []
+    readonly property var dataPairList: Backend.neuroDataPairs || []
+    readonly property var meshRows: Backend.neuroMesh || ({})
     // 正在檢查的節點。檢測時一秒會換幾十個檔案,有些項目還不是檔案(沒有對應的節點);
     // 如果畫面直接跟著換,節點、鏡頭與連線每一格都在跳,整張圖看起來一閃一閃。
     // 所以這裡把它「穩住」:每個節點至少停留 focusHoldMs,中間換過的只取最後一個;沒有對應節點時留在原本那一個
@@ -73,6 +90,7 @@ Item {
     // 目前這種排法佔多大(離中心最遠的節點)。鏡頭距離跟著它,換排法時圖都剛好填滿畫面
     property real reach: 400
     Behavior on reach {
+        enabled: graph.built                       // 剛建立時直接到位,不用每一格重算全部的線(R10-1)
         NumberAnimation {
             duration: Backend.reduceMotion ? 0 : 900
             easing.type: Easing.BezierSpline; easing.bezierCurve: Constants.travelCurve
@@ -188,6 +206,60 @@ Item {
         return warp(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k)
     }
 
+    // ---- 節點的大小與顯示(節點本身與光暈共用)----
+    function isShell(i) { return cellsOn && cellCounts[i] !== undefined }
+    function acrossOf(i) {
+        var node = info[i]
+        if (!node)
+            return 0
+        return node.size * 0.62 * Math.max(1, Math.min(2.2, reach / 420)) * nodeScale
+               * (isShell(i) ? 1.9 * Math.min(2.6, 1 + 0.07 * (spreadNow - 1)) * (fileSpread[i] || 1) : 1)
+    }
+    function nodeShown(i) {
+        return (!follow || related(i)) && (pickedCell < 0 || cellFocus.files[i] === true)
+    }
+    // 節點登場:從小長到原本的大小,一個接一個(每個晚 6 毫秒,最多 1.2 秒)。整張圖共用一個時鐘,
+    // 不是每個節點各自一組動畫(R10-1:原本 320 個節點就有 960 個動畫物件)
+    readonly property int bornSpan: Math.min(info.length * 6, 1200) + Constants.arrive
+    property real born: Backend.reduceMotion ? 1 : 0
+    NumberAnimation on born { running: !Backend.reduceMotion; from: 0; to: 1; duration: graph.bornSpan }
+    function grownOf(i) {
+        if (born >= 1)
+            return 1
+        var k = Math.max(0, Math.min(1, (born * bornSpan - Math.min(i * 6, 1200)) / Constants.arrive))
+        return 1 - Math.pow(1 - k, 3)
+    }
+    // 有光暈的節點(有問題的檔案;檢測中是正在檢查、有問題的):節點自己回報,攢到下一格一起更新一次
+    property var flags: []
+    property int flagRev: 0
+    function setFlag(i, on) {
+        if ((flags[i] === true) === on)
+            return
+        flags[i] = on
+        Qt.callLater(graph.bumpFlags)
+    }
+    function bumpFlags() { flagRev++ }
+    // 光暈的實例表:一個等級一圈,同心:低在最裡面,嚴重在最外面(見 RowInstances 的 rows)
+    readonly property var haloRows: {
+        var rev = flagRev, out = [], n = built ? Math.min(points.length, info.length) : 0
+        for (var i = 0; i < n; i++) {
+            if (flags[i] !== true || !nodeShown(i) || dimmed(i))
+                continue
+            var grown = grownOf(i)
+            if (grown <= 0)
+                continue
+            var p = pointAt(i), base = acrossOf(i) * (isShell(i) ? 56 : 78) * grown
+            var levels = scanning ? ["high"] : levelsOf(i, info[i].severity)
+            for (var l = 0; l < levels.length; l++) {
+                var rank = scanning ? 1 : Math.max(0, levelOrder.indexOf(levels[l]))
+                var c = Qt.lighter(scanning ? Constants.high : severityTone(levels[l]), 1.0), w = base * (1 + 0.16 * rank)
+                // 透明度:嚴重與高 0.75 到 1、其他 0.55 到 0.73(和材質的 0.75 + 0.25 * 節拍相乘)
+                out.push(p.x, p.y, p.z, w, w, w, 0, 0, 0, c.r, c.g, c.b, rank >= 2 ? 1 : 0.73)
+            }
+        }
+        return out
+    }
+
     // ---- 顏色:依賴它的檔案越多,顏色越往右 ----
     readonly property var ramp: Constants.depRamp
     readonly property int mostUsed: {
@@ -210,7 +282,7 @@ Item {
     readonly property var levelOrder: ["low", "medium", "high", "critical"]
     // 這個檔案有哪幾個等級的問題(由輕到重)。舊資料沒有逐級的清單時,只有最嚴重的那一級
     function levelsOf(index, worst) {
-        var listed = (Backend.neuroLevels || [])[index]
+        var listed = levelList[index]
         return listed && listed.length > 0 ? listed : (worst ? [worst] : [])
     }
     function severityTone(level) { return level === "low" ? Constants.lowBright : Constants.severityColor(level) }
@@ -287,6 +359,38 @@ Item {
         })
         return out
     }
+    // 沒畫出來的檔案也要找(R5-1):大型專案只畫行數最多的 320 個,原本搜尋與篩選只看畫出來的,
+    // 「嚴重」加上「asset」會說沒有符合的檔案,其實是有、只是沒畫。沒畫出來的符合檔案列在清單後面,可以要求畫出來
+    readonly property var hiddenHits: filtering && !follow && Backend.neuroHidden > 0
+                                      ? Backend.neuroFindHidden(filterText, filterKind) : ({ "total": 0, "rows": [] })
+    readonly property int matchTotal: matches.length + hiddenHits.total
+    readonly property var matchRows: {
+        var out = []
+        for (var i = 0; i < matches.length; i++)
+            out.push({ "i": matches[i], "f": null })
+        var rows = hiddenHits.rows || []
+        for (var k = 0; k < rows.length; k++)
+            out.push({ "i": -1, "f": rows[k] })
+        return out
+    }
+    // 把沒畫出來的檔案畫出來(它們先佔圖上的位置),畫好之後選到 pickPath
+    property string pendingPick: ""
+    function showHidden(paths, pickPath) {
+        if (paths.length === 0)
+            return
+        pendingPick = pickPath || ""
+        Backend.neuroInclude(paths)
+    }
+    function pickPending() {
+        if (pendingPick === "")
+            return
+        for (var i = 0; i < info.length; i++)
+            if (info[i].path === pendingPick) {
+                pendingPick = ""
+                pick(i)
+                return
+            }
+    }
     function related(i) {
         return centre < 0 || i === centre || (neighbours[centre] !== undefined && neighbours[centre][i] === 1)
     }
@@ -310,7 +414,7 @@ Item {
         pan = Qt.vector3d(0, 0, 0)
         focusPoint = i >= 0 ? pointAt(i) : Qt.vector3d(0, 0, 0)
     }
-    onInfoChanged: if (picked >= info.length) pick(-1)
+    onInfoChanged: { if (picked >= info.length) pick(-1); pickPending() }
 
     // ---- 脈動:一個共用的節拍 ----
     property real beat: 0
@@ -344,13 +448,15 @@ Item {
     // 哪兩個檔案之間有資料流動(一個寫進資料表、另一個讀出來;或處理資料的函式互相呼叫)
     readonly property var dataPairs: {
         var map = {}
-        var pairs = Backend.neuroDataPairs || []
+        var pairs = dataPairList
         for (var i = 0; i < pairs.length; i++)
             map[pairs[i][0] * 100000 + pairs[i][1]] = true
         return map
     }
     readonly property var lines: {
         var normal = [], cycle = [], risk = [], lit = [], data = [], both = []
+        if (!built)
+            return { "normal": normal, "cycle": cycle, "risk": risk, "lit": lit, "data": data, "both": both }
         var seen = {}
         var count = pickedCell >= 0 ? 0 : Math.min(edges.length, Math.ceil(shownAnim)), c = centre
         var keep = keptEdges
@@ -377,7 +483,7 @@ Item {
             }
         }
         // 只有資料流、沒有匯入關係的(例如透過同一張資料表)
-        var pairs = pickedCell >= 0 || scanning ? [] : (Backend.neuroDataPairs || [])
+        var pairs = pickedCell >= 0 || scanning ? [] : dataPairList
         for (var p = 0; p < pairs.length; p++) {
             var x = pairs[p][0], y = pairs[p][1]
             if (seen[x * 100000 + y] || !info[x] || !info[y])
@@ -402,7 +508,7 @@ Item {
     property bool showNames: Constants.graphNames
     onShowNamesChanged: if (Constants.graphNames !== showNames) Constants.graphNames = showNames
     property var pickedNames: []
-    onPickedChanged: pickedNames = picked >= 0 && info[picked] ? Backend.fileSymbols(info[picked].path) : []
+    onPickedChanged: { wake.poke(); pickedNames = picked >= 0 && info[picked] ? Backend.fileSymbols(info[picked].path) : [] }
     // 選到的函式(在選取的檔案裡是第幾個;-1 表示沒有選)。選了之後,圖上只留它、和它有呼叫關係的函式、以及它們之間的線
     property var symbolHits: []                  // 名稱符合搜尋字的函式:[{node, k, name, path, issues}]
     property int pickedCell: -1
@@ -415,7 +521,7 @@ Item {
         var files = {}, cells = {}, list = []
         if (pickedCell < 0 || picked < 0)
             return { "files": files, "cells": cells, "list": list, "out": 0, "into": 0 }
-        var calls = Backend.neuroCalls, out = 0, into = 0
+        var calls = callRows, out = 0, into = 0
         files[picked] = true
         cells[picked + ":" + pickedCell] = true
         list.push({ "i": picked, "k": pickedCell, "chosen": true })
@@ -447,11 +553,11 @@ Item {
     }
     property bool fileTint: Constants.graphTint
     onFileTintChanged: if (Constants.graphTint !== fileTint) Constants.graphTint = fileTint
-    readonly property bool cellsOn: showCells && !follow && !scanning && Backend.neuroSymbols.length > 0
+    readonly property bool cellsOn: showCells && !follow && !scanning && symbolRows.length > 0
     // 每個檔案節點裡面有幾個函式(沒有的就是 undefined)
     readonly property var cellCounts: {
         var map = {}
-        var rows = Backend.neuroSymbols
+        var rows = symbolRows
         for (var r = 0; r < rows.length; r++)
             map[rows[r].i] = rows[r].n
         return map
@@ -459,7 +565,7 @@ Item {
     // 哪兩個檔案之間已經有函式層級的連線(這種就不再畫檔案對檔案的線)
     readonly property var finePairs: {
         var map = {}
-        var calls = Backend.neuroCalls
+        var calls = callRows
         for (var c = 0; c < calls.length; c++) {
             map[calls[c][0] * 100000 + calls[c][2]] = true
             map[calls[c][2] * 100000 + calls[c][0]] = true
@@ -486,9 +592,9 @@ Item {
     }
     readonly property var cells: {
         var links = [], plain = [], hot = []
-        var rows = Backend.neuroSymbols
+        var rows = symbolRows
         var lit = []
-        if (!cellsOn || !settled)
+        if (!cellsOn || !settled || !built)
             return { "links": links, "lit": lit, "plain": plain, "hot": hot, "chosen": [] }
         var drawn = 0, only = pickedCell >= 0 ? cellFocus.cells : null, chosen = []
         for (var r = 0; r < rows.length && drawn < 4200; r++) {
@@ -505,15 +611,14 @@ Item {
                 var p = cellAt(row.i, k, row.n)
                 var mineCell = only && row.i === picked && k === pickedCell
                 var out = mineCell ? chosen : flagged[k] ? hot : plain, e = mineCell ? s * 1.7 : flagged[k] ? s * 1.25 : s
-                var px = Qt.vector3d(p.x + e, p.y, p.z), nx = Qt.vector3d(p.x - e, p.y, p.z)
-                var py = Qt.vector3d(p.x, p.y + e, p.z), ny = Qt.vector3d(p.x, p.y - e, p.z)
-                var pz = Qt.vector3d(p.x, p.y, p.z + e), nz = Qt.vector3d(p.x, p.y, p.z - e)
-                out.push(py, px, pz, py, pz, nx, py, nx, nz, py, nz, px, ny, pz, px, ny, nx, pz, ny, nz, nx, ny, px, nz)
+                // 每個函式節點只給中心與半徑四個數字,八面體的頂點由 CellMesh 組(R5-1:原本每個產生 24 個向量物件,
+                // 大型專案一次十萬個,切到 3D、換排法停下來時畫面停住)
+                out.push(p.x, p.y, p.z, e)
             }
         }
         // 函式呼叫函式:線從一個函式節點拉到另一個函式節點
         var shown = {}
-        var calls = Backend.neuroCalls
+        var calls = callRows
         for (var c = 0; c < calls.length; c++) {
             var call = calls[c], na = cellCounts[call[0]], nb = cellCounts[call[2]]
             if (na === undefined || nb === undefined || call[1] >= na || call[3] >= nb)
@@ -546,6 +651,18 @@ Item {
     readonly property bool quiet: centre >= 0 || (filtering && !follow)      // 有強調的對象時,其餘的線退到背景
     property real frameOpacity: layoutMode === "structure" && pickedCell < 0 ? 1 : 0           // 球面網格只在球狀排法顯示
     Behavior on frameOpacity { NumberAnimation { duration: Backend.reduceMotion ? 0 : 500 } }
+
+    // ---- 第一次建立分段(R10-1)----
+    // 一次全部建好的話,第一格要畫的東西太多(發光效果的畫布、幾百個球、幾千條線與函式節點),
+    // 繪圖執行緒那一格要半秒,畫面停住。分成三格:先只有背景、星塵與發光效果,下一格加上節點,
+    // 再下一格才加上連線、外框、函式節點與光暈。每一格畫完(frameSwapped)才進下一段;看不到這張圖時不往下建
+    property int stage: 0
+    readonly property bool built: stage >= 2
+    Connections {
+        target: graph.Window.window
+        enabled: graph.stage < 2
+        function onFrameSwapped() { if (graph.visible) graph.stage++ }
+    }
 
     // ---- 2D 標籤對位 ----
     property bool ready: false
@@ -641,7 +758,8 @@ Item {
         environment: ExtendedSceneEnvironment {
             backgroundMode: SceneEnvironment.Transparent
             antialiasingMode: SceneEnvironment.MSAA
-            antialiasingQuality: SceneEnvironment.High
+            // 反鋸齒 2 倍(R10-1;原本 4 倍):線與球的邊看不出差別,這一張圖少佔約 30 MB(先畫到另一張圖再貼上的那一張)
+            antialiasingQuality: SceneEnvironment.Medium
             glowEnabled: true
             glowStrength: 0.9
             glowIntensity: 0.85
@@ -753,7 +871,7 @@ Item {
                 geometry: ProceduralMesh {
                     id: outerFrame
                     primitiveMode: ProceduralMesh.Lines
-                    positions: graph.frame(Backend.neuroMesh.outer || [])
+                    positions: graph.built ? graph.frame(graph.meshRows.outer || []) : []
                 }
                 materials: PrincipledMaterial {
                     lighting: PrincipledMaterial.NoLighting
@@ -768,7 +886,7 @@ Item {
                 geometry: ProceduralMesh {
                     id: innerFrame
                     primitiveMode: ProceduralMesh.Lines
-                    positions: graph.frame(Backend.neuroMesh.inner || [])
+                    positions: graph.built ? graph.frame(graph.meshRows.inner || []) : []
                 }
                 materials: PrincipledMaterial {
                     lighting: PrincipledMaterial.NoLighting
@@ -893,7 +1011,7 @@ Item {
             // 選到的那一個函式:白色、大一點
             Model {
                 visible: graph.cells.chosen.length > 0
-                geometry: ProceduralMesh { primitiveMode: ProceduralMesh.Triangles; positions: graph.cells.chosen }
+                geometry: CellMesh { cells: graph.cells.chosen }
                 materials: PrincipledMaterial {
                     lighting: PrincipledMaterial.NoLighting
                     baseColor: Constants.white
@@ -912,7 +1030,7 @@ Item {
             }
             Model {
                 visible: graph.cells.plain.length > 0
-                geometry: ProceduralMesh { primitiveMode: ProceduralMesh.Triangles; positions: graph.cells.plain }
+                geometry: CellMesh { cells: graph.cells.plain }
                 materials: PrincipledMaterial {
                     lighting: PrincipledMaterial.NoLighting
                     baseColor: Constants.cyanSoft
@@ -923,7 +1041,7 @@ Item {
             }
             Model {
                 visible: graph.cells.hot.length > 0
-                geometry: ProceduralMesh { primitiveMode: ProceduralMesh.Triangles; positions: graph.cells.hot }
+                geometry: CellMesh { cells: graph.cells.hot }
                 materials: PrincipledMaterial {
                     lighting: PrincipledMaterial.NoLighting
                     baseColor: Constants.high
@@ -934,9 +1052,10 @@ Item {
             }
 
             // ---- 節點 ----
+            // 每個節點只有一個 Model(R10-1:原本外面再包一個 Node、各自一組登場動畫、有問題的再加光暈的 Loader 與圈)
             Repeater3D {
-                model: Backend.neuro
-                delegate: Node {
+                model: graph.stage >= 1 ? Backend.neuro : null
+                delegate: Model {
                     id: cell
 
                     required property int index
@@ -948,94 +1067,76 @@ Item {
                     required property bool hot
                     required property bool focus
 
+                    readonly property int cellIndex: index
                     readonly property bool dim: graph.dimmed(index)
                     readonly property bool chosen: graph.picked === index && !graph.follow
                     readonly property bool current: graph.focusIndex === index      // 正在檢查(已經穩住的那一個)
                     readonly property bool flagged: graph.scanning ? hot : issues > 0
+                    onFlaggedChanged: graph.setFlag(index, flagged)
+                    Component.onCompleted: graph.setFlag(index, flagged)
                     readonly property color hue: graph.depColor(usedBy)
                     readonly property real rank: graph.depRank(usedBy)
-                    visible: (!graph.follow || graph.related(index))
-                             && (graph.pickedCell < 0 || graph.cellFocus.files[index] === true)
+                    visible: graph.nodeShown(index)
                     // 檢測中:還沒檢查的暗,每檢查完一階亮一階
                     readonly property real lit: graph.scanning ? [0.22, 0.5, 0.78, 1][Math.max(0, Math.min(3, level))] : 1
                     // 裡面有函式節點的檔案:變成一個透明的殼,比原本大,函式節點才放得進去
-                    readonly property bool shell: graph.cellsOn && graph.cellCounts[index] !== undefined
-                    readonly property real across: size * 0.62 * Math.max(1, Math.min(2.2, graph.reach / 420)) * graph.nodeScale * (shell ? 1.9 * Math.min(2.6, 1 + 0.07 * (graph.spreadNow - 1)) * (graph.fileSpread[index] || 1) : 1)
-                    property real grown: Backend.reduceMotion ? 1 : 0
+                    readonly property bool shell: graph.isShell(index)
+                    readonly property real across: graph.acrossOf(index) * graph.grownOf(index)
 
                     position: graph.pointAt(index)
 
-                    SequentialAnimation {
-                        running: !Backend.reduceMotion
-                        PauseAnimation { duration: Math.max(0, Math.min(cell.index * 6, 1200)) }
-                        NumberAnimation {
-                            target: cell; property: "grown"; to: 1; duration: Constants.arrive
-                            easing.type: Easing.BezierSpline; easing.bezierCurve: Constants.arriveCurve
-                        }
-                    }
-
                     // 節點本身:半透明、有高光的玻璃球
-                    Model {
-                        readonly property int cellIndex: cell.index
-                        source: "#Sphere"
-                        pickable: true
-                        scale: Qt.vector3d(cell.across * cell.grown, cell.across * cell.grown, cell.across * cell.grown)
-                        materials: PrincipledMaterial {
-                            baseColor: cell.dim ? Constants.cellDim : cell.shell && !graph.fileTint ? Constants.shellPale : cell.hue
-                            roughness: 0.22
-                            specularAmount: 1
-                            clearcoatAmount: 0.6
-                            clearcoatRoughnessAmount: 0.15
-                            alphaMode: PrincipledMaterial.Blend
-                            // 殼:很透明,而且不寫入深度,所以裡面的函式節點與連線一定看得到,轉到哪個角度都不會被殼切掉
-                            opacity: cell.dim ? (cell.shell ? 0.05 : 0.30)
-                                   : !cell.shell ? 1 : !graph.fileTint ? 0.035 : cell.current || cell.chosen ? 0.24 : 0.10
-                            depthDrawMode: cell.shell ? Material.NeverDepthDraw : Material.OpaqueOnlyDepthDraw
-                            cullMode: cell.shell ? Material.BackFaceCulling : Material.BackFaceCulling
-                            emissiveFactor: {
-                                if (cell.shell) {
-                                    var glow = cell.dim || !graph.fileTint ? 0.02 : 0.05 + 0.12 * cell.rank
-                                    return Qt.vector3d(cell.hue.r * glow, cell.hue.g * glow, cell.hue.b * glow)
-                                }
-                                // 自發光只留一點(暗面不會全黑);立體感來自燈光打出來的亮面與暗面。
-                                // 被依賴越多的自發光越強,核心看起來在發光
-                                var gain = cell.dim ? 0.02 : cell.current || cell.chosen ? 1.1
-                                         : (0.10 + 0.42 * cell.rank * cell.rank) * cell.lit
-                                gain *= graph.inline && !cell.dim ? 1.8 : 1      // 直接畫進畫面時沒有發光效果:節點自己亮一點
-                                return Qt.vector3d(cell.hue.r * gain, cell.hue.g * gain, cell.hue.b * gain)
+                    source: "#Sphere"
+                    pickable: true
+                    scale: Qt.vector3d(across, across, across)
+                    materials: PrincipledMaterial {
+                        baseColor: cell.dim ? Constants.cellDim : cell.shell && !graph.fileTint ? Constants.shellPale : cell.hue
+                        roughness: 0.22
+                        specularAmount: 1
+                        clearcoatAmount: 0.6
+                        clearcoatRoughnessAmount: 0.15
+                        alphaMode: PrincipledMaterial.Blend
+                        // 殼:很透明,而且不寫入深度,所以裡面的函式節點與連線一定看得到,轉到哪個角度都不會被殼切掉
+                        opacity: cell.dim ? (cell.shell ? 0.05 : 0.30)
+                               : !cell.shell ? 1 : !graph.fileTint ? 0.035 : cell.current || cell.chosen ? 0.24 : 0.10
+                        depthDrawMode: cell.shell ? Material.NeverDepthDraw : Material.OpaqueOnlyDepthDraw
+                        cullMode: Material.BackFaceCulling
+                        emissiveFactor: {
+                            if (cell.shell) {
+                                var glow = cell.dim || !graph.fileTint ? 0.02 : 0.05 + 0.12 * cell.rank
+                                return Qt.vector3d(cell.hue.r * glow, cell.hue.g * glow, cell.hue.b * glow)
                             }
-                            Behavior on opacity { NumberAnimation { duration: Backend.reduceMotion ? 0 : 260 } }
+                            // 自發光只留一點(暗面不會全黑);立體感來自燈光打出來的亮面與暗面。
+                            // 被依賴越多的自發光越強,核心看起來在發光
+                            var gain = cell.dim ? 0.02 : cell.current || cell.chosen ? 1.1
+                                     : (0.10 + 0.42 * cell.rank * cell.rank) * cell.lit
+                            gain *= graph.inline && !cell.dim ? 1.8 : 1      // 直接畫進畫面時沒有發光效果:節點自己亮一點
+                            return Qt.vector3d(cell.hue.r * gain, cell.hue.g * gain, cell.hue.b * gain)
                         }
+                        Behavior on opacity { NumberAnimation { duration: Backend.reduceMotion ? 0 : 260 } }
                     }
-                    // 光暈:這個檔案有問題。顏色是最嚴重的問題,會緩慢明暗。沒有問題的節點不建立這個物件
-                    Loader3D {
-                        active: cell.flagged
-sourceComponent: Node {
-                            id: halo
-                            visible: !cell.dim
-                            // 一個等級一圈,同心:低在最裡面,嚴重在最外面。檔案有幾種等級的問題就有幾圈。
-                            // 圈永遠正對鏡頭(把整張圖的旋轉抵銷掉,再轉成鏡頭的方向),所以不管怎麼轉都是正圓
-                            readonly property var levels: graph.scanning ? ["high"] : graph.levelsOf(cell.index, cell.severity)
-                            rotation: spin.sceneRotation.conjugated().times(camera.sceneRotation)
-                            Repeater3D {
-                                model: halo.levels
-                                delegate: Model {
-                                    required property string modelData
-                                    readonly property int rank: graph.scanning ? 1 : Math.max(0, graph.levelOrder.indexOf(modelData))
-                                    geometry: circleGeometry
-                                    readonly property real wide: cell.across * (cell.shell ? 56 : 78) * cell.grown * (1 + 0.16 * rank)
-                                    scale: Qt.vector3d(wide, wide, wide)
-                                    materials: PrincipledMaterial {
-                                        lighting: PrincipledMaterial.NoLighting
-                                        baseColor: graph.scanning ? Constants.high : graph.severityTone(modelData)
-                                        alphaMode: PrincipledMaterial.Blend
-                                        opacity: (rank >= 2 ? 0.75 : 0.55) + 0.25 * graph.beat
-                                        depthDrawMode: Material.NeverDepthDraw
-                                    }
-                                }
-                            }
-                        }
-                    }
+                }
+            }
+
+            // ---- 光暈:這個檔案有問題。顏色是那一級的問題,會緩慢明暗。沒有問題的節點沒有光暈 ----
+            // 一個等級一圈,同心:低在最裡面,嚴重在最外面。檔案有幾種等級的問題就有幾圈。
+            // 全部的圈是同一個 Model(R10-1 instancing:原本一個圈一個 Model,220 個有問題的檔案就是好幾百個物件)。
+            // 圈永遠正對鏡頭(把整張圖的旋轉抵銷掉,再轉成鏡頭的方向:facing),所以不管怎麼轉都是正圓
+            Model {
+                objectName: "neuroHalos"
+                visible: halos.count > 0
+                geometry: circleGeometry
+                instancing: RowInstances {
+                    id: halos
+                    rows: graph.haloRows
+                    facing: spin.sceneRotation.conjugated().times(camera.sceneRotation)
+                }
+                materials: PrincipledMaterial {
+                    lighting: PrincipledMaterial.NoLighting
+                    baseColor: Constants.white
+                    alphaMode: PrincipledMaterial.Blend
+                    opacity: 0.75 + 0.25 * graph.beat
+                    depthDrawMode: Material.NeverDepthDraw
                 }
             }
 
@@ -1143,9 +1244,12 @@ sourceComponent: Node {
         target: null
         acceptedButtons: Qt.LeftButton
         property vector3d from
-        onActiveChanged: if (active) { tilt.stop(); from = pivot.eulerRotation }
-        onTranslationChanged: pivot.eulerRotation = Qt.vector3d(
-            Math.max(-89, Math.min(89, from.x - translation.y * 0.3)), from.y - translation.x * 0.3, 0)
+        onActiveChanged: if (active) { tilt.stop(); from = pivot.eulerRotation; wake.poke() }
+        onTranslationChanged: {
+            wake.poke()
+            pivot.eulerRotation = Qt.vector3d(
+                Math.max(-89, Math.min(89, from.x - translation.y * 0.3)), from.y - translation.x * 0.3, 0)
+        }
     }
     DragHandler {
         id: panDrag
@@ -1169,6 +1273,7 @@ sourceComponent: Node {
         id: pointer
         enabled: !graph.follow
         onPointChanged: {
+            wake.pokeAt(point.position)
             if (turnDrag.active || panDrag.active)
                 return
             var hit = view.pick(point.position.x, point.position.y)
@@ -1217,7 +1322,8 @@ sourceComponent: Node {
             Behavior on opacity { NumberAnimation { duration: Backend.reduceMotion ? 0 : Constants.quick } }
             Txt {
                 anchors.horizontalCenter: parent.horizontalCenter
-                // 依功能、依嚴重度的群組名稱是後端給的中文標籤:換成介面語言(依結構時是資料夾名稱,原樣)
+                // 依功能、依嚴重度的群組名稱是後端給的中文標籤:換成介面語言(依結構時是資料夾名稱,原樣;
+                // 根目錄的檔案那一組「(根目錄)」由後端換成介面語言,見 Backend.neuroGroups)
                 text: graph.layoutMode === "structure" ? tag.modelData.label : Constants.tx(tag.modelData.label)
                 font.pixelSize: graph.layoutMode === "structure" ? Constants.sizeTiny : Constants.sizeSmall
                 font.weight: graph.layoutMode === "structure" ? Font.Normal : Font.Bold
@@ -1229,7 +1335,7 @@ sourceComponent: Node {
             Txt {
                 anchors.horizontalCenter: parent.horizontalCenter
                 visible: graph.layoutMode !== "structure"
-                text: qsTr("%1 個檔案").arg(tag.modelData.count)
+                text: Constants.plural(qsTr("%1 個檔案").arg(tag.modelData.count))
                 color: Constants.inkFaint
                 font.pixelSize: 11
             }
@@ -1297,12 +1403,14 @@ sourceComponent: Node {
         model: {
             var out = []
             if (graph.compact) return out                  // 小視窗裡不放名稱,會把圖蓋住
-            if (graph.focusIndex >= 0) out.push(graph.focusIndex)
+            // 跟隨視角左上角已經寫了正在處理的檔案:不再在節點旁邊標「正在檢查…」(會蓋住「用到幾個檔案」那一行)
+            if (graph.focusIndex >= 0 && !graph.follow) out.push(graph.focusIndex)
             if (!graph.follow && graph.picked >= 0 && out.indexOf(graph.picked) < 0) out.push(graph.picked)
             if (graph.hoveredIndex >= 0 && out.indexOf(graph.hoveredIndex) < 0) out.push(graph.hoveredIndex)
             return out
         }
         delegate: Rectangle {
+            objectName: "nameTag"
             required property int modelData
             readonly property var node: graph.info[modelData] || ({ "label": "", "size": 0.3, "path": "" })
             readonly property vector3d at: graph.project(graph.pointAt(modelData))
@@ -1349,6 +1457,7 @@ sourceComponent: Node {
             font.weight: Font.DemiBold
         }
         Txt {
+            objectName: "followUses"
             visible: graph.focusIndex >= 0 && graph.info[graph.focusIndex] !== undefined
             color: Constants.inkFaint
             font.pixelSize: 11
@@ -1356,8 +1465,8 @@ sourceComponent: Node {
             wrapMode: Text.WordWrap
             lineHeight: 1.35
             text: graph.focusIndex >= 0 && graph.info[graph.focusIndex]
-                  ? qsTr("用到 %1 個檔案,被 %2 個檔案用到")
-                        .arg(graph.info[graph.focusIndex].dependsOn).arg(graph.info[graph.focusIndex].usedBy) : ""
+                  ? Constants.plural(qsTr("用到 %1 個檔案,被 %2 個檔案用到")
+                        .arg(graph.info[graph.focusIndex].dependsOn).arg(graph.info[graph.focusIndex].usedBy)) : ""
         }
     }
 
@@ -1375,7 +1484,12 @@ sourceComponent: Node {
             width: parent.width
             placeholderText: qsTr("搜尋檔案、資料夾或函式名稱")
             onTextChanged: { graph.filterText = text; graph.symbolHits = text.length >= 2 ? Backend.searchSymbols(text) : [] }
-            onAccepted: if (graph.matches.length > 0) graph.pick(graph.matches[0])
+            onAccepted: {
+                if (graph.matches.length > 0)
+                    graph.pick(graph.matches[0])
+                else if (graph.hiddenHits.rows.length > 0)
+                    graph.showHidden([graph.hiddenHits.rows[0].path], graph.hiddenHits.rows[0].path)
+            }
         }
         Flow {
             // 不要伸到右邊那一排工具底下(視窗窄的時候「散開」會蓋住篩選按鈕):放不下就換行
@@ -1422,7 +1536,7 @@ sourceComponent: Node {
         Rectangle {
             visible: graph.filtering
             width: parent.width
-            height: Math.min(300, resultList.contentHeight + 58)
+            height: Math.min(300, resultList.contentHeight + 58 + (showHiddenButton.visible ? 34 : 0))
             radius: Constants.radius + 2
             color: Constants.raised
             border.width: 1
@@ -1433,15 +1547,34 @@ sourceComponent: Node {
                 y: 9
                 color: Constants.inkFaint
                 font.pixelSize: 11
-                text: graph.matches.length === 0 ? qsTr("沒有符合的檔案")
+                width: parent.width - 24
+                elide: Text.ElideRight
+                text: graph.matchTotal === 0 ? qsTr("沒有符合的檔案")
+                    : graph.hiddenHits.total > 0 ? Constants.plural(qsTr("符合 %1 個檔案,%2 個沒有畫出來").arg(graph.matchTotal).arg(graph.hiddenHits.total))
                     : graph.matches.length >= 80 ? qsTr("符合的檔案很多,先列出 80 個")
-                    : qsTr("符合 %1 個檔案").arg(graph.matches.length)
+                    : Constants.plural(qsTr("符合 %1 個檔案").arg(graph.matches.length))
+            }
+            ActionButton {
+                id: showHiddenButton
+                objectName: "showHiddenMatches"
+                visible: graph.hiddenHits.total > 0
+                x: 12
+                y: 28
+                implicitHeight: 28
+                glyph: Constants.icoGraph
+                text: qsTr("把沒畫出來的也畫出來")
+                onClicked: {
+                    var rows = graph.hiddenHits.rows, paths = []
+                    for (var i = 0; i < rows.length; i++)
+                        paths.push(rows[i].path)
+                    graph.showHidden(paths, graph.matches.length === 0 && rows.length > 0 ? rows[0].path : "")
+                }
             }
             Row {
-                visible: graph.matches.length > 0
+                visible: graph.matchTotal > 0
                 anchors.right: parent.right
                 anchors.rightMargin: 14
-                y: 30
+                y: showHiddenButton.visible ? 64 : 30
                 spacing: 0
                 Repeater {
                     model: [qsTr("匯入"), qsTr("被匯入"), qsTr("問題")]
@@ -1458,31 +1591,37 @@ sourceComponent: Node {
             ListView {
                 id: resultList
                 anchors.fill: parent
-                anchors.topMargin: 48
+                anchors.topMargin: showHiddenButton.visible ? 82 : 48
                 anchors.bottomMargin: 6
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 ScrollBar.vertical: ScrollBar {}
-                model: graph.matches
+                model: graph.matchRows
                 delegate: AbstractButton {
                     Accessible.role: Accessible.ListItem
                     Accessible.name: hit.node.path
                     id: hit
-                    required property int modelData
-                    readonly property var node: graph.info[modelData]
+                    required property var modelData
+                    readonly property bool drawn: modelData.i >= 0           // 沒畫出來的檔案:點了先畫出來再選到它
+                    readonly property var node: (drawn ? graph.info[modelData.i] : modelData.f)
                                                 || ({ "path": "", "issues": 0, "severity": "", "usedBy": 0, "dependsOn": 0 })
                     width: ListView.view.width
                     height: 28
                     hoverEnabled: true
+                    ToolTip.visible: !drawn && hovered
+                    ToolTip.text: qsTr("沒有畫在圖上:點一下畫出來")
                     background: Rectangle {
-                        color: hit.modelData === graph.picked ? Constants.selected : hit.hovered ? Constants.hover : "transparent"
+                        color: hit.drawn && hit.modelData.i === graph.picked ? Constants.selected : hit.hovered ? Constants.hover : "transparent"
                     }
                     contentItem: Item {
+                        opacity: hit.drawn ? 1 : 0.72
                         Rectangle {
                             x: 12
                             anchors.verticalCenter: parent.verticalCenter
                             width: 8; height: 8; radius: 4
-                            color: graph.depColor(hit.node.usedBy)
+                            color: hit.drawn ? graph.depColor(hit.node.usedBy) : "transparent"
+                            border.width: hit.drawn ? 0 : 1
+                            border.color: Constants.inkFaint
                         }
                         Txt {
                             x: 28
@@ -1516,7 +1655,7 @@ sourceComponent: Node {
                             }
                         }
                     }
-                    onClicked: graph.pick(modelData)
+                    onClicked: drawn ? graph.pick(modelData.i) : graph.showHidden([node.path], node.path)
                 }
             }
         }
@@ -1545,8 +1684,8 @@ sourceComponent: Node {
             elide: Text.ElideMiddle
             color: Constants.inkFaint
             font.pixelSize: 11
-            text: cellPanel.ofFile ? qsTr("%1 的 %2 個函式與類別").arg(graph.info[graph.picked].label).arg(cellPanel.rows.length)
-                                   : qsTr("名稱符合的函式 %1 個").arg(cellPanel.rows.length)
+            text: cellPanel.ofFile ? Constants.plural(qsTr("%1 的 %2 個函式與類別").arg(graph.info[graph.picked].label).arg(cellPanel.rows.length))
+                                   : Constants.plural(qsTr("名稱符合的函式 %1 個").arg(cellPanel.rows.length))
         }
         Txt {
             x: 12
@@ -1556,8 +1695,8 @@ sourceComponent: Node {
             color: graph.pickedCell >= 0 ? Constants.primaryStrong : Constants.inkFaint
             font.pixelSize: 11
             text: graph.pickedCell >= 0
-                  ? qsTr("只顯示 %1:它呼叫 %2 個函式,被 %3 個函式呼叫。再點一次取消。")
-                        .arg(graph.cellName(graph.picked, graph.pickedCell)).arg(graph.cellFocus.out).arg(graph.cellFocus.into)
+                  ? Constants.plural(qsTr("只顯示 %1:它呼叫 %2 個函式,被 %3 個函式呼叫。再點一次取消。")
+                        .arg(graph.cellName(graph.picked, graph.pickedCell)).arg(graph.cellFocus.out).arg(graph.cellFocus.into))
                   : qsTr("點一個函式,圖上只留它和跟它有呼叫關係的函式。")
         }
         Row {
@@ -1645,7 +1784,7 @@ sourceComponent: Node {
                         anchors.rightMargin: 14
                         y: 4
                         visible: cellHit.modelData.issues > 0
-                        text: qsTr("%1 個問題").arg(cellHit.modelData.issues)
+                        text: Constants.plural(qsTr("%1 個問題").arg(cellHit.modelData.issues))
                         color: Constants.high
                         font.pixelSize: 10
                     }
@@ -1670,37 +1809,42 @@ sourceComponent: Node {
         readonly property bool below: x < finder.x + finder.width + 12
         y: below ? finder.y + finder.height + 8 : 56 + graph.topInset
         spacing: 8
+        // 名稱、滑桿、倍數排成一列:名稱翻成英文(Spread out)變長時,滑桿跟著往右,把手不會壓到字
         Rectangle {
             visible: !graph.scanning
-            width: 268
+            width: spreadRow.implicitWidth + 24
             height: 34
             radius: Constants.radius
             color: Constants.raised
             border.width: 1
             border.color: Constants.line
-            Txt {
+            Row {
+                id: spreadRow
                 x: 12
                 anchors.verticalCenter: parent.verticalCenter
-                text: qsTr("散開")
-                font.weight: Font.Bold
-            }
-            Slider {
-                id: spreadSlider
-                x: 50
-                width: 160
-                anchors.verticalCenter: parent.verticalCenter
-                from: 1
-                to: 40
-                value: graph.spread
-                onMoved: graph.spread = value
-            }
-            Txt {
-                anchors.right: parent.right
-                anchors.rightMargin: 12
-                anchors.verticalCenter: parent.verticalCenter
-                text: "×" + graph.spread.toFixed(1)
-                color: Constants.inkMuted
-                font.family: Constants.numberFamily
+                spacing: 8
+                Txt {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: qsTr("散開")
+                    font.weight: Font.Bold
+                }
+                Slider {
+                    id: spreadSlider
+                    width: 160
+                    anchors.verticalCenter: parent.verticalCenter
+                    from: 1
+                    to: 40
+                    value: graph.spread
+                    onMoved: graph.spread = value
+                }
+                Txt {
+                    width: 40
+                    anchors.verticalCenter: parent.verticalCenter
+                    horizontalAlignment: Text.AlignRight
+                    text: "×" + graph.spread.toFixed(1)
+                    color: Constants.inkMuted
+                    font.family: Constants.numberFamily
+                }
             }
         }
         ActionButton {
@@ -1708,7 +1852,7 @@ sourceComponent: Node {
             implicitHeight: 34
             visible: !graph.scanning
             primary: linePanel.opened
-            text: qsTr("線") + (graph.lineHidden > 0 ? qsTr("(關了 %1 種)").arg(graph.lineHidden) : "")
+            text: qsTr("線") + (graph.lineHidden > 0 ? Constants.plural(qsTr("(關了 %1 種)").arg(graph.lineHidden)) : "")
             onClicked: linePanel.opened ? linePanel.close() : linePanel.open()
             LinePanel { id: linePanel; y: parent.height + 6; x: parent.width - width }
         }
@@ -1736,7 +1880,7 @@ sourceComponent: Node {
         ActionButton {
             glyph: Constants.icoCells
             implicitHeight: 34
-            visible: !graph.scanning && Backend.neuroSymbols.length > 0
+            visible: !graph.scanning && graph.symbolRows.length > 0
             text: graph.showCells ? qsTr("只看檔案") : qsTr("顯示函式")
             onClicked: graph.showCells = !graph.showCells
         }
@@ -1825,8 +1969,8 @@ sourceComponent: Node {
                     model: card.node ? [
                         { "n": card.node.usedBy, "label": qsTr("個檔案匯入它"), "tone": graph.depColor(card.node.usedBy) },
                         { "n": card.node.dependsOn, "label": qsTr("個檔案被它匯入"), "tone": Constants.ink },
-                        { "n": card.node.loc, "label": qsTr("行"), "tone": Constants.ink },
-                        { "n": card.node.issues, "label": qsTr("個問題"),
+                        { "n": card.node.loc, "label": qsTr("行", "", card.node.loc), "tone": Constants.ink },
+                        { "n": card.node.issues, "label": qsTr("個問題", "", card.node.issues),
                           "tone": card.node.issues > 0 ? graph.severityTone(card.node.severity) : Constants.ink }
                     ] : []
                     delegate: Row {
@@ -1924,7 +2068,7 @@ sourceComponent: Node {
         }
     }
 
-    // ---- 左下:圖例。有一塊半透明的底板,文字不會和後面的線疊在一起;按「圖例」可以收起來 ----
+    // ---- 左下:圖例。有一塊不透明的底板,文字不會和後面的線與檔案名稱疊在一起;按「圖例」可以收起來 ----
     AbstractButton {
         id: legendToggle
         visible: !graph.follow && !graph.compact && graph.info.length > 0
@@ -1956,7 +2100,8 @@ sourceComponent: Node {
         width: legendColumn.width + 24
         height: legendColumn.height + 22
         radius: Constants.radius + 4
-        color: Constants.glass
+        // 不透明:「顯示名稱」時後面的檔案名稱不會透出來,和圖例的字疊在一起
+        color: Constants.card
         border.width: 1
         border.color: Constants.tint(Constants.primary, 0.14)
     }
@@ -2160,7 +2305,7 @@ sourceComponent: Node {
         visible: Backend.neuroHidden > 0 && !graph.follow && !graph.compact
         color: Constants.inkFaint
         font.pixelSize: 11
-        text: qsTr("只畫出行數最多的 %1 個檔案,另外 %2 個沒有畫出來").arg(graph.info.length).arg(Backend.neuroHidden)
+        text: Constants.plural(qsTr("只畫出行數最多的 %1 個檔案,另外 %2 個沒有畫出來").arg(graph.info.length).arg(Backend.neuroHidden))
     }
     Txt {
         anchors.centerIn: parent

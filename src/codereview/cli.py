@@ -10,6 +10,7 @@ import os
 import sys
 from pathlib import Path
 
+from codereview import cli_text
 from codereview.ai import extras
 from codereview.ai.providers import make_provider
 from codereview.desktop.insights import layout_graph
@@ -109,7 +110,8 @@ def _parser() -> argparse.ArgumentParser:
                            "寫 auto 會依序找 origin/main、origin/master、main、master(適合放在 PR 的 CI)")
     scan.add_argument("--markdown", help="另外輸出 Markdown 摘要(貼到 PR、聊天室;CI 可以寫到 $GITHUB_STEP_SUMMARY)")
     scan.add_argument("--lang", choices=["zh_TW", "zh_CN", "en"], default="zh_TW",
-                      help="Markdown 摘要、Excel 問題清單與 AI 寫問題用的語言(預設繁體中文)")
+                      help="HTML 報告、Markdown 摘要、Excel、JSON、SARIF、終端輸出與 AI 寫問題用的語言(預設繁體中文);"
+                           "JSON 與 SARIF 的鍵、規則代號不變")
     scan.add_argument("--history-secrets", action="store_true",
                       help="另外找 git 歷史裡已經刪掉、但還查得到的金鑰(最近 500 個提交;唯讀)")
     scan.add_argument("--behaviour", action="store_true",
@@ -229,7 +231,7 @@ def _scan_options(args, root: Path, store: Store) -> ScanOptions:
                        behaviour=behaviour, ai_language=args.lang, **fields)
 
 
-def _branch_only(root: Path, options: ScanOptions, base: str) -> ScanOptions | None:
+def _branch_only(root: Path, options: ScanOptions, base: str, language: str = "zh_TW") -> ScanOptions | None:
     """--since:範圍縮成這個分支相對 base 改了的程式檔(第 18 代)。找不到分支時檢查整個專案並說明;
     什麼都沒改時不檢測(回傳 None,結束碼 0)。"""
     from dataclasses import replace
@@ -239,18 +241,19 @@ def _branch_only(root: Path, options: ScanOptions, base: str) -> ScanOptions | N
 
     info = gitinfo.branch_changes(root, base)
     if info["error"]:
-        print(f"[範圍] {info['error']}這次檢查整個專案。")
+        print(cli_text.line(language, "[範圍] {}這次檢查整個專案。", cli_text.message(language, info["error"])))
         return options
     known = {f.path for f in discover(root, options.excludes)}
     paths = [p for p in info["paths"] if p in known]
     if not paths:
-        print(f"[範圍] 和 {info['base']} 比,沒有改過或新加的程式檔,不用檢測。")
+        print(cli_text.line(language, "[範圍] 和 {} 比,沒有改過或新加的程式檔,不用檢測。", info["base"]))
         return None
-    print(f"[範圍] 這個分支相對 {info['base']}(分岔點 {info['mergeBase']})改了 {len(paths)} 個程式檔,只檢查這些。")
+    print(cli_text.line(language, "[範圍] 這個分支相對 {}(分岔點 {})改了 {} 個程式檔,只檢查這些。",
+                        info["base"], info["mergeBase"], len(paths)))
     return replace(options, scope_paths=tuple(paths), keep_related=True, scope_label=f"這個分支改了的(相對 {info['base']})")
 
 
-def _changed_only(root: Path, store: Store, options: ScanOptions) -> ScanOptions | None:
+def _changed_only(root: Path, store: Store, options: ScanOptions, language: str = "zh_TW") -> ScanOptions | None:
     """--changed:範圍縮成和上一次檢測比異動的檔案(加上匯入了它們的)。還沒檢測過時檢查整個專案;
     什麼都沒改時不檢測(回傳 None,結束碼 0,pre-commit 不會擋)。"""
     from dataclasses import replace
@@ -259,13 +262,14 @@ def _changed_only(root: Path, store: Store, options: ScanOptions) -> ScanOptions
 
     scope = changed_scope(root, store, options.excludes)
     if scope is None:
-        print("[範圍] 這個專案還沒檢測過,這次檢查整個專案;之後就能只檢查異動。")
+        print(cli_text.line(language, "[範圍] 這個專案還沒檢測過,這次檢查整個專案;之後就能只檢查異動。"))
         return options
     if not scope["paths"]:
-        print("[範圍] 和上一次檢測比,沒有改過或新加的程式檔,不用檢測。")
+        print(cli_text.line(language, "[範圍] 和上一次檢測比,沒有改過或新加的程式檔,不用檢測。"))
         return None
-    print(f"[範圍] 只檢查異動:改過 {len(scope['changed'])} 個、新增 {len(scope['added'])} 個、刪除 {len(scope['deleted'])} 個,"
-          f"加上匯入了它們的 {len(scope['related'])} 個,共檢查 {len(scope['paths'])} 個檔案。")
+    print(cli_text.line(language, "[範圍] 只檢查異動:改過 {} 個、新增 {} 個、刪除 {} 個,加上匯入了它們的 {} 個,共檢查 {} 個檔案。",
+                        len(scope["changed"]), len(scope["added"]), len(scope["deleted"]), len(scope["related"]),
+                        len(scope["paths"])))
     return replace(options, scope_paths=tuple(scope["paths"]), keep_related=True, scope_label="只檢查異動")
 
 
@@ -280,16 +284,17 @@ def _scan(parser: argparse.ArgumentParser, args, store: Store) -> int:
     known = _read_baseline(parser, getattr(args, "baseline", None))
     options = _scan_options(args, root, store)
     if args.changed:
-        options = _changed_only(root, store, options)
+        options = _changed_only(root, store, options, args.lang)
         if options is None:
             return 0
     if getattr(args, "since", None):
-        options = _branch_only(root, options, args.since)
+        options = _branch_only(root, options, args.since, args.lang)
         if options is None:
             return 0
     provider = make_provider(args.provider, args.model) if args.mode in AI_MODES else None
     result = run_scan(root, store, mode=args.mode, provider=provider,
-                      progress=lambda stage: print(f"[進行中] {stage}"), options=options)
+                      progress=lambda stage: print(cli_text.line(args.lang, "[進行中] {}", cli_text.stage(args.lang, stage))),
+                      options=options)
     out = _write_outputs(store, result.scan_id, root, out, json_out, xlsx_out, sbom_out, sarif_out, pdf_out,
                          language=args.lang)
     if markdown_out:
@@ -299,12 +304,12 @@ def _scan(parser: argparse.ArgumentParser, args, store: Store) -> int:
         # 附加在後面:CI 的工作摘要檔($GITHUB_STEP_SUMMARY)可能已經有別的步驟寫的內容
         with markdown_out.open("a", encoding="utf-8") as handle:
             handle.write(text)
-    _print_result(result, out)
+    _print_result(result, out, args.lang)
     current = store.current_findings(result.scan_id)
     if baseline_out:
         from codereview import baseline
 
-        print(f"[基準] 記下 {baseline.write(baseline_out, current)} 個還沒處理的問題:{baseline_out}")
+        print(cli_text.line(args.lang, "[基準] 記下 {} 個還沒處理的問題:{}", baseline.write(baseline_out, current), baseline_out))
     if getattr(args, "only_changed_lines", False):
         current = _changed_line_findings(root, args, current)
         if known is None:
@@ -333,12 +338,20 @@ def _changed_line_findings(root: Path, args, current: list[dict]) -> list[dict]:
 
     changed = gitinfo.changed_lines(root, getattr(args, "since", None) or "auto")
     if changed["error"]:
-        print(f"[改到的行] {changed['error']}這次照全部的問題算。")
+        print(cli_text.line(args.lang, "[改到的行] {}這次照全部的問題算。", cli_text.message(args.lang, changed["error"])))
         return current
     kept = gitinfo.on_changed_lines(current, changed)
-    print(f"[改到的行] 相對 {changed['base']} 改到 {sum(len(v) for v in changed['lines'].values())} 行、新增 {len(changed['new'])} 個檔案;"
-          f"落在改到的行上的問題 {len(kept)} 個(全部 {len(current)} 個)。")
+    print(cli_text.line(args.lang, "[改到的行] 相對 {} 改到 {} 行、新增 {} 個檔案;落在改到的行上的問題 {} 個(全部 {} 個)。",
+                        changed["base"], sum(len(v) for v in changed["lines"].values()), len(changed["new"]), len(kept),
+                        len(current)))
     return kept
+
+
+def _title(args, title: str) -> str:
+    """終端列出的問題標題跟著 --lang(和 HTML 報告同一套翻譯)。"""
+    from codereview.reports.export_labels import Localizer
+
+    return Localizer(getattr(args, "lang", "zh_TW")).title(title)
 
 
 def _changed_lines_gate(args, current: list[dict]) -> int:
@@ -346,7 +359,7 @@ def _changed_lines_gate(args, current: list[dict]) -> int:
 
     blocking = baseline.blocking([f for f in current if not f.get("mark") and f.get("verified", True)])
     for f in sorted(blocking, key=lambda d: (d["file_path"], d["line_start"]))[:20]:
-        print(f"  - {f['severity']}  {f['file_path']}:{f['line_start']}  {f['title']}")
+        print(f"  - {f['severity']}  {f['file_path']}:{f['line_start']}  {_title(args, f['title'])}")
     return GATE_FAILED if args.gate and blocking else 0
 
 
@@ -356,9 +369,10 @@ def _baseline_gate(args, current: list[dict], known: set[str]) -> int:
 
     new = baseline.new_findings(current, known)
     blocking = baseline.blocking(new)
-    print(f"[基準] 基準之外新出現 {len(new)} 個問題(其中嚴重、高風險 {len(blocking)} 個);基準裡原本的不算。")
+    print(cli_text.line(args.lang, "[基準] 基準之外新出現 {} 個問題(其中嚴重、高風險 {} 個);基準裡原本的不算。",
+                        len(new), len(blocking)))
     for f in sorted(blocking, key=lambda d: (d["file_path"], d["line_start"]))[:20]:
-        print(f"  - {f['severity']}  {f['file_path']}:{f['line_start']}  {f['title']}")
+        print(f"  - {f['severity']}  {f['file_path']}:{f['line_start']}  {_title(args, f['title'])}")
     return GATE_FAILED if args.gate and blocking else 0
 
 
@@ -369,7 +383,7 @@ def _write_outputs(store: Store, scan_id: int, root: Path, out, json_out, xlsx_o
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(render_report(build_report_context(store, scan_id, language), language=language), encoding="utf-8")
     if json_out:
-        exports.write_json(store, scan_id, json_out)
+        exports.write_json(store, scan_id, json_out, language)
     if xlsx_out:
         exports.write_xlsx(store, scan_id, xlsx_out, language=language)
     if sbom_out:
@@ -377,7 +391,7 @@ def _write_outputs(store: Store, scan_id: int, root: Path, out, json_out, xlsx_o
 
         sbom.write(root, sbom_out)
     if sarif_out:
-        exports.write_sarif(store, scan_id, sarif_out)
+        exports.write_sarif(store, scan_id, sarif_out, language)
     if pdf_out:
         from PySide6.QtGui import QGuiApplication
 
@@ -387,17 +401,23 @@ def _write_outputs(store: Store, scan_id: int, root: Path, out, json_out, xlsx_o
     return out
 
 
-def _print_result(result, out: Path) -> None:
-    print(f"健康分數:{result.health}")
-    print(f"問題數:{len(result.findings)}")
-    print(f"品質門檻:{result.gate['label']}({result.gate['reasons'][0]['text']})")
+def _print_result(result, out: Path, language: str = "zh_TW") -> None:
+    """結果摘要。language 不是繁體中文時,句型、門檻與原因換成那個語言(和 HTML 報告同一套翻譯);路徑照原樣。"""
+    from codereview.reports.export_labels import Localizer
+
+    local = Localizer(language)
+    print(cli_text.line(language, "健康分數:{}", result.health))
+    print(cli_text.line(language, "問題數:{}", len(result.findings)))
+    print(cli_text.line(language, "品質門檻:{}({})", local.label(result.gate["label"]),
+                        local.text(result.gate["reasons"][0]["text"])))
     if result.diff:
         s = result.diff.summary()
-        print(f"與上次比較:新增 {s['new']}、還沒處理 {s['persisting']}、復發 {s['reappeared']}、已修好 {s['fixed']}")
-    print(f"原始碼未被修改:{'是' if not result.changed_files else '否'}")
+        print(cli_text.line(language, "與上次比較:新增 {}、還沒處理 {}、復發 {}、已修好 {}",
+                            s["new"], s["persisting"], s["reappeared"], s["fixed"]))
+    print(cli_text.line(language, "原始碼未被修改:{}", local.label("是" if not result.changed_files else "否")))
     if result.usage.input_tokens:
-        print(f"AI 用量:約 US${result.usage.cost_usd:.2f}")
-    print(f"報告:{out}")
+        print(cli_text.line(language, "AI 用量:約 US${}", f"{result.usage.cost_usd:.2f}"))
+    print(cli_text.line(language, "報告:{}", out))
 
 
 if __name__ == "__main__":

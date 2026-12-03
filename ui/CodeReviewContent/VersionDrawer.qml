@@ -57,7 +57,7 @@ Item {
             anchors.topMargin: 4
             color: Constants.inkMuted
             font.pixelSize: Constants.sizeSmall
-            text: qsTr("共 %1 版。選一版,所有頁面都換成那一次的結果。").arg(drawer.versions.length)
+            text: Constants.plural(qsTr("共 %1 版。選一版,所有頁面都換成那一次的結果。").arg(drawer.versions.length))
         }
         ActionButton {
             anchors.right: parent.right

@@ -53,8 +53,12 @@ def parse_ruff(output: str | None, root: Path) -> list[Finding]:
 
 
 def run_ruff(root: Path, runner: Runner = run_tool) -> list[Finding]:
+    from codereview.discovery import DEFAULT_EXCLUDED
+
+    # 第 38 代:Ruff 自己就不看 site-packages 這類資料夾;代理的工作資料夾(.claude/worktrees 是整個專案的複本)、
+    # 草稿與 plotdeps 也不看,和 Argus 的預設範圍一樣(結果本來就會被濾掉,只是白白多花時間)
     cmd = [sys.executable, "-m", "ruff", "check", "--isolated", "--no-cache", "--exit-zero",
-           "--output-format", "json", "--select", SELECT, "."]
+           "--output-format", "json", "--select", SELECT, "--extend-exclude", ",".join(sorted(DEFAULT_EXCLUDED)), "."]
     return parse_ruff(runner(cmd, root), root)
 
 

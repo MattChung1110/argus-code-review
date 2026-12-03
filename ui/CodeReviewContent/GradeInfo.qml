@@ -83,7 +83,7 @@ Popup {
                             anchors.verticalCenter: parent.verticalCenter
                             muted: true
                             font.pixelSize: Constants.sizeTiny
-                            text: row.modelData.min > 0 ? qsTr("%1 分以上").arg(row.modelData.min) : qsTr("40 分以下")
+                            text: row.modelData.min > 0 ? Constants.plural(qsTr("%1 分以上").arg(row.modelData.min)) : qsTr("40 分以下")
                         }
                     }
                 }
@@ -113,11 +113,11 @@ Popup {
                 wrapMode: Text.WordWrap
                 lineHeight: 1.45
                 font.pixelSize: Constants.sizeSmall
-                text: qsTr("健康分數 %1:還沒解決的確認問題 %2 個,加權 %3,每千行 %4(程式 %5 千行),這一部分得 %6 分;架構折扣:循環依賴 %7、過於複雜的函式 %8。")
+                text: Constants.plural(qsTr("健康分數 %1:還沒解決的確認問題 %2 個,加權 %3,每千行 %4(程式 %5 千行),這一部分得 %6 分;架構折扣:循環依賴 %7、過於複雜的函式 %8。")
                           .arg(Number(info.parts.score || 0).toFixed(1)).arg(info.parts.counted || 0).arg(info.parts.weighted || 0)
                           .arg(info.parts.density || 0).arg(info.parts.kloc || 0).arg(info.parts.densityScore || 0)
-                          .arg(info.parts.cyclePenalty || 0).arg(info.parts.complexityPenalty || 0)
-                      + "\n" + qsTr("還沒解決的嚴重問題 %1 個、高風險問題 %2 個。").arg(info.parts.openCritical || 0).arg(info.parts.openHigh || 0)
+                          .arg(info.parts.cyclePenalty || 0).arg(info.parts.complexityPenalty || 0))
+                      + "\n" + Constants.plural(qsTr("還沒解決的嚴重問題 %1 個、高風險問題 %2 個。").arg(info.parts.openCritical || 0).arg(info.parts.openHigh || 0))
                       + (info.current.capped ? "\n" + info.current.capped + qsTr("(只看分數的話是 %1)。").arg(info.current.byScore) : "")
                       + (info.current.live && (info.current.changedSinceScan || 0) !== 0
                          ? "\n" + qsTr("檢測當時是 %1 分;之後的標記讓分數變成現在的 %2 分。").arg(Number(info.current.stored).toFixed(1)).arg(Number(info.parts.score || 0).toFixed(1)) : "")

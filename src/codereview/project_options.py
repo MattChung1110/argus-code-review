@@ -17,7 +17,10 @@ def project_fields(store, root) -> dict:
     disabled += [d for d in shared["disable"] if d["rule"] not in known]
     return {
         # 存成 null 的設定(畫面清空、手動編輯)當成沒有設定:不能變成字串 "None",也不能讓 tuple(None) 丟例外
-        "excludes": tuple(dict.fromkeys([*(project.get("excludes") or []), *shared["exclude"]])),
+        # 第 38 代:.argus.toml 的 include(預設不檢測、要加回來的資料夾)用「!路徑」放在同一份清單,
+        # 每個拿 excludes 走訪專案的地方(檢測、預覽、只檢查異動)都會照著加回來(discovery.Scope)
+        "excludes": tuple(dict.fromkeys([*(project.get("excludes") or []), *shared["exclude"],
+                                         *(f"!{item}" for item in shared.get("include", []))])),
         "ai_excludes": tuple(dict.fromkeys([*(project.get("ai_excludes") or []), *shared["ai_exclude"]])),
         "disabled_rules": tuple(disabled),
         "severity_overrides": tuple(sorted(shared["severity"].items())),

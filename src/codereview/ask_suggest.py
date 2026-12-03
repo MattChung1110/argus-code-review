@@ -44,10 +44,12 @@ def _repeated_rule(found: list[dict]) -> dict | None:
         return None
     title = Counter(d.get("title", "") for d in found if d.get("rule_id") == rule).most_common(1)[0][0]
     return {"question": f"「{title}」這類問題出現了 {count} 次,有沒有一次解決的做法?",
-            "basis": f"規則 {rule} 是這次最常出現的問題({count} 個)"}
+            "basis": f"規則 {rule} 是這次最常出現的問題({count} 個)", "title": title}
 
 
-def _new_this_time(found: list[dict]) -> dict | None:
+def _new_this_time(found: list[dict], has_previous: bool = True) -> dict | None:
+    if not has_previous:                           # 第一次檢測:每個問題都是「新的」,沒有上一版可以比(R7-1)
+        return None
     new = [d for d in found if d.get("status") in ("new", "reappeared")]
     if not new:
         return None
@@ -76,10 +78,11 @@ def _hotspot(extra: dict) -> dict | None:
             "basis": f"風險地圖第一名:{top.get('reasonText', '')}".rstrip(":")}
 
 
-def suggest(rows: list[dict], extra: dict | None = None, limit: int = LIMIT) -> list[dict]:
-    """[{question, basis, kind}]:kind 是 scan(依這次檢測)或 generic(通用,補到至少 limit 個)。"""
+def suggest(rows: list[dict], extra: dict | None = None, limit: int = LIMIT, has_previous: bool = True) -> list[dict]:
+    """[{question, basis, kind}]:kind 是 scan(依這次檢測)或 generic(通用,補到至少 limit 個)。
+    has_previous:有沒有上一次檢測;沒有時不問「這一版新出現的問題」。"""
     found = _open(rows)
-    picks = [_worst_file(found), _repeated_rule(found), _new_this_time(found), _external_input(found), _hotspot(extra or {})]
+    picks = [_worst_file(found), _repeated_rule(found), _new_this_time(found, has_previous), _external_input(found), _hotspot(extra or {})]
     out = [{**p, "kind": "scan"} for p in picks if p]
     for question, basis in GENERIC:
         if len(out) >= limit:

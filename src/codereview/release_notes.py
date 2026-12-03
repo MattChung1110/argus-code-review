@@ -48,6 +48,14 @@ BUILDS = [
     {"build": 21, "version": "0.2.1", "date": "2026-12-02", "title": "安裝版修正",
      "items": ["安裝版的載入畫面:水晶動畫回來了,中文不再變亂碼", "檢測與按按鈕時不再一直閃出 cmd 視窗",
                "有新版本時畫面右下角提示(一天最多檢查一次,可以關掉)", "套件更新:anthropic 2.16、ruff 0.17.6"]},
+    {"build": 22, "version": "0.3.0", "date": "2026-12-03", "title": "更準確、更順、每種語言都一致",
+     "items": ["修正:安裝版的「實測」頁不能用(0.2.1 打包時少了檔案)",
+               "預設不檢測草稿、AI 代理的工作資料夾、巢狀 worktree 與第三方套件(.argus.toml 的 include 可以加回來)",
+               "同一行 Bandit 與 Argus 自己規則報的同一個問題合併成一個,兩個代號都顯示",
+               "誤報減少:SSRF 只認網頁框架的 request、命令列參數降為低、常數 Popen 不算指令注入、當指紋用的 SHA-1/MD5 不再是嚴重",
+               "HTML、CSV、修改包、全部匯出在背景做,畫面不會停住;大份 HTML 小約 40%",
+               "歷史比較的新增、修好數字和總覽一致;命令列輸出跟著 --lang",
+               "3D 離開就釋放、閒著不重畫;英、日、德、法、西、葡介面的殘留中文、標題、單複數與裁切"]},
 ]
 
 CURRENT = BUILDS[-1]
@@ -55,3 +63,111 @@ CURRENT = BUILDS[-1]
 
 def label() -> str:
     return f"{CURRENT['version']} · 版次 {CURRENT['build']}"
+
+
+# 英文介面(以及日文、韓文…這些後端文字用英文的介面)看的版本紀錄:照上面的中文逐項翻,不多寫沒做的事。
+# 加新版次時這裡也要加一筆(測試會檢查兩邊的版次與項目數一樣)。
+EN = {
+    1: ("First release: a read-only review core",
+        ["Rule engine (Ruff, Bandit, Radon), architecture map, data flow, database schema",
+         "AI review (Claude or local Ollama) and HTML reports", "Command line: codereview scan"]),
+    2: ("Desktop app",
+        ["Qt Design Studio interface; a mock backend lets the screens preview in the design tool",
+         "Organised by project: project list, tabs for each project, project settings"]),
+    3: ("Phases 2 to 4",
+        ["Taint tracking, secret scanning, external tools (Semgrep, gitleaks, pip-audit)",
+         "Import relationships for JavaScript, TypeScript, Java, C# and Go",
+         "Deep scan; Excel, PDF and JSON export; quality gate; CI templates"]),
+    4: ("Black theme and 3D network",
+        ["3D network with files as nodes and imports as lines; shows progress while scanning",
+         "Version drawer, data flow grouped by feature, change orders to hand to AI agents"]),
+    5: ("Tests page",
+        ["Runs functions in a copy of the project; database, network and commands are replaced by stand-ins that only record",
+         "Builds a test database from the table schema; saves the cases you ran as pytest files"]),
+    6: ("Trust",
+        ["Self-check before scanning; issue levels (confirmed, likely, for reference)",
+         "Hash-chained audit log, built-in test set and accuracy measurement"]),
+    7: ("0.2.0: new score formula and challenge tests",
+        ["The score is now based on issue density (it used to get stuck at 0)",
+         "Tests with planted bugs; behaviour baselines (did behaviour change after the code changed)",
+         "Strict \"fixed\" check: code that was not changed is never counted as fixed"]),
+    8: ("Five scan modes, and the name Argus",
+        ["Quick, Run, Standard, Deep, Full", "The network shows function nodes and function calls",
+         "Product renamed to Argus, with a new icon and splash screen"]),
+    9: ("The fix loop",
+        ["Export a fix pack (worksheet + report template), import the report, confirm item by item",
+         "Five states: to do, in progress, needs follow-up, awaiting rescan, resolved",
+         "Fix progress chart and five reports"]),
+    10: ("Grades and performance",
+         ["Grades A to E", "Screen updates use narrow signals, so large projects are no longer recomputed in full",
+          "Costs page, project control table, collapsible sidebar"]),
+    11: ("Argus reviews Argus (fix packs, rounds 1 to 10)",
+         ["Found and fixed more than two hundred of its own issues",
+          "Knowledge base: AI review methods and how each rule decides",
+          "\"Not worth changing\" conclusions"]),
+    12: ("Switching projects and cancelling",
+         ["Switching projects shows loading progress; the screen no longer freezes",
+          "Cancelling a scan stops within a second (it used to take more than ten)",
+          "AI review can send several files at once"]),
+    13: ("Large projects",
+         ["Scan by module, memory protection, a log of every run",
+          "Per-file checks run in worker processes (a 6,000-file project went from 11 to 6.5 minutes)",
+          "Stress tests and go-live risk checks (PRD001 to PRD012)"]),
+    14: ("Feature map and incident log",
+         ["Look up how features relate, from the screens or from the code, with a 3D relationship map",
+          "Operate the project's own QML interface directly",
+          "Settings → Incidents: crashes and serious errors are recorded"]),
+    15: ("Scan desk",
+         ["Three scopes: whole project, chosen scope, changes only",
+          "File layer map, module layer map and 3D; click, box select, quick picks, search",
+          "Language overview in the knowledge base; network lines can be filtered by kind and colour"]),
+    16: ("Fix pack round 11",
+         ["45 issues fixed (SQL statement splitting, data flow, Dockerfile, AI refusals and more)",
+          "Worker processes are always closed when a scan is interrupted"]),
+    17: ("Pre-release checks",
+         ["Fixed an occasional crash when closing the app", "Command-line error messages and output encoding",
+          "Pauses the first time some pages open on large projects"]),
+    18: ("AI security",
+         ["Prompt-injection defence: code is data, not instructions; source markers that cannot be forged",
+          "AI conclusions can no longer overturn the rule engine's results",
+          "New rule AI-INJ001: flags text that tries to manipulate AI",
+          "Issues found by a local AI are no longer dropped wholesale"]),
+    19: ("Version and architecture",
+         ["Version and build shown at the bottom left",
+          "Settings → System architecture: component diagram, code architecture in 2D and 3D",
+          "Settings → Release notes; the scan flow follows the current system"]),
+    20: ("Release preparation",
+         ["Interface in three languages: Traditional Chinese, Simplified Chinese, English, switchable live in Settings",
+          "Asks whether you trust a project before running its code for the first time",
+          "Settings → About and maintenance: licence, privacy notice, third-party licences, diagnostics bundle, "
+          "backup and restore, check for updates",
+          "AI connection test (no charge), first-run tour", "Windows installer and small-screen (1366×768) layout"]),
+    21: ("Installer fixes",
+         ["Installed version's loading screen: the crystal animation is back and Chinese text is no longer garbled",
+          "No more cmd windows flashing during scans and button presses",
+          "A notice at the bottom right when a new version is available (checked at most once a day; can be turned off)",
+          "Package updates: anthropic 2.16, ruff 0.17.6"]),
+    22: ("More accurate, smoother, consistent in every language",
+         ["Fixed: the Trial page did not work in the installed version (0.2.1 was missing files)",
+          "Draft folders, AI-agent work folders, nested worktrees and vendored packages are skipped by default "
+          "(include in .argus.toml brings them back)",
+          "The same issue reported on the same line by Bandit and by Argus's own rules is shown once, with both rule IDs",
+          "Fewer false alarms: SSRF only for web-framework requests, command-line arguments are low risk, "
+          "constant Popen is not command injection, SHA-1/MD5 used as fingerprints are no longer critical",
+          "HTML, CSV, fix-pack and batch exports run in the background; large HTML reports are about 40% smaller",
+          "History comparison counts match the overview; command-line output follows --lang",
+          "3D views are released when you leave and stop redrawing when idle; leftover Chinese, titles, plurals "
+          "and clipping fixed in English, Japanese, German, French, Spanish and Portuguese"]),
+}
+
+
+def notes(english: bool = False) -> list[dict]:
+    """設定 → 版本紀錄用的清單,新的在前面。english=True 時標題與項目用 EN 表(表裡沒有的版次留原文);
+    简体中文由介面那一層整句轉換。"""
+    out = []
+    for build in reversed(BUILDS):
+        row = {**build, "items": list(build["items"])}
+        if english and build["build"] in EN:
+            row["title"], row["items"] = EN[build["build"]][0], list(EN[build["build"]][1])
+        out.append(row)
+    return out

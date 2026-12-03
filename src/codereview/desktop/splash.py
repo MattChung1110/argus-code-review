@@ -405,6 +405,7 @@ class _Bridge(QObject):
 def serve(version: str) -> int:
     """另一個行程的進入點:顯示啟動畫面,從標準輸入讀進度,讀到 quit 或主程式結束就關掉。"""
     app = QApplication.instance() or QApplication(sys.argv[:1])
+    fonts.install_fallbacks()                     # Linux 沒裝 Noto Sans CJK TC 時,換成裝了的中文字型
     splash = Splash(version)
     splash.show()
     bridge = _Bridge()

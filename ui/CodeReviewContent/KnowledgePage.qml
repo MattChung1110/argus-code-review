@@ -65,17 +65,20 @@ Item {
         id: title
         x: page.side
         y: 20
+        // 不蓋到右邊的「新增檢測方法」:放不下時折行(德文、法文的句子比較長)(R7-1)
+        width: parent.width - page.side * 2 - addButton.width - 16
+        wrapMode: Text.WordWrap
         font.pixelSize: Constants.sizeSmall
         muted: true
-        text: qsTr("%1 個規則檢查,%2 條 AI 審查的規則,%3 個 AI 檢測方法(已採用,會用在 AI 審查)。另有 %4 個候選、%5 個提過但沒有採用。")
-              .arg(page.stats.rules || 0).arg(page.stats.aiRules || 0).arg(page.stats.ai || 0).arg(page.stats.candidates || 0).arg(page.stats.rejected || 0)
+        text: Constants.plural(qsTr("%1 個規則檢查,%2 條 AI 審查的規則,%3 個 AI 檢測方法(已採用,會用在 AI 審查)。另有 %4 個候選、%5 個提過但沒有採用。")
+              .arg(page.stats.rules || 0).arg(page.stats.aiRules || 0).arg(page.stats.ai || 0).arg(page.stats.candidates || 0).arg(page.stats.rejected || 0))
     }
     ActionButton {
         id: addButton
         glyph: Constants.icoAdd
         anchors.right: parent.right
         anchors.rightMargin: page.side
-        anchors.verticalCenter: title.verticalCenter
+        y: 12
         primary: false
         text: qsTr("新增檢測方法")
         onClicked: { addError.text = ""; addDialog.open() }
@@ -84,9 +87,8 @@ Item {
     Field {
         id: search
         x: page.side
-        anchors.top: title.bottom
-        anchors.topMargin: 16
-        width: 360
+        y: Math.max(title.y + title.height + 16, addButton.y + addButton.height + 8)
+        width: Math.max(220, Math.min(360, page.width * 0.26))
         placeholderText: qsTr("搜尋名稱、說明或規則代號")
         onTextChanged: page.query = text
     }
@@ -119,6 +121,8 @@ Item {
         anchors.leftMargin: 12
         anchors.verticalCenter: search.verticalCenter
         segmentWidth: 104
+        // 右邊留給「列出幾筆」;放不下時(德文、法文)先縮成字的寬度,再不行換成下拉選單(R7-1)
+        maxWidth: page.width - page.side - (search.x + search.width + 12) - (countText.visible ? countText.implicitWidth + 16 : 0)
         options: [{ "key": "langs", "label": qsTr("語言總覽") }, { "key": "", "label": qsTr("全部") }, { "key": "rule", "label": qsTr("規則檢查") },
                   { "key": "ai", "label": qsTr("AI 審查") }, { "key": "practice", "label": qsTr("審查做法") },
                   { "key": "rejected", "label": qsTr("沒有採用") }]
@@ -126,6 +130,7 @@ Item {
         onChosen: function (key) { page.kind = key; page.group = "" }
     }
     Txt {
+        id: countText
         anchors.right: parent.right
         anchors.rightMargin: page.side
         anchors.verticalCenter: search.verticalCenter

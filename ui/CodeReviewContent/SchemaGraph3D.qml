@@ -3,6 +3,7 @@ import QtQuick3D
 import QtQuick3D.Helpers
 import CodeReview
 import CodeReviewBackend
+import "Declutter.js" as Declutter
 
 // 資料庫結構的立體圖。重點是「方向」:誰參照誰一眼看得出來。
 //   一張資料表是一塊板子(像一張卡片),欄位越多板子越厚。
@@ -21,7 +22,21 @@ Item {
     property string picked: ""
     signal chosen(string name)
 
-    readonly property bool alive: visible && !Backend.reduceMotion
+    // 轉動與光點只在醒著的時候跑:停手幾秒後睡著,不再每一格都重畫(R5-1)
+    readonly property bool alive: visible && !Backend.reduceMotion && wake.awake
+    IdleWake { id: wake }
+    onVisibleChanged: if (visible) { wake.poke(); settle() }
+    onPickedChanged: wake.poke()
+    onAllNamesChanged: { wake.poke(); settle() }
+    // 名稱與層的說明跟著畫面重算位置:動畫在跑時每一格算;睡著之後只有鏡頭動了才再算幾格
+    property int settling: 3
+    function settle() { settling = 3 }
+    onYawChanged: settle()
+    onPitchChanged: settle()
+    onZoomChanged: settle()
+    onWidthChanged: settle()
+    onHeightChanged: settle()
+    onTablesChanged: settle()
     readonly property real layerGap: 150               // 兩層之間的高度
     property real yaw: 28
     property real pitch: -18
@@ -43,6 +58,42 @@ Item {
         return level[i] === 0 || busiest.indexOf(i) >= 0
     }
     property real flow: 0                              // 光點沿著管子走到哪裡(0 到 1,一直循環)
+    // 這張表的名稱要不要出現在候選裡(選了一張表時只留它和有外鍵關係的表;否則照 named)
+    function wantsName(i) {
+        if (!(linked(i) || i === hoverIndex))
+            return false
+        return focusing ? linked(i) || i === hoverIndex : named(i)
+    }
+    // 名稱標籤不疊在一起(R5-1):選到的、滑鼠指著的先放,再來是第一層與被參照最多的表,最後其他的;
+    // 和已經放好的重疊就不顯示(滑鼠指過去照樣看得到名稱)。標籤大小照名稱的字數估(程式字型,每個字約 6.7 像素)
+    readonly property var labelShown: {
+        var bump = rev
+        if (!visible || view.width <= 0)
+            return ({})
+        var rects = [], count = Math.min(tables.length, 150)
+        for (var i = 0; i < count; i++) {
+            if (!wantsName(i))
+                continue
+            var at = view.mapFrom3DScene(spin.mapPositionToScene(points[i] || Qt.vector3d(0, 0, 0)))
+            if (at.z <= 0)
+                continue
+            var chosen = i === pickedIndex
+            var w = (tables[i].name || "").length * 6.7 + 16 + (chosen ? 48 : 0)
+            var prio = chosen || i === hoverIndex ? 3 : focusing ? 2 : level[i] === 0 || busiest.indexOf(i) >= 0 ? 1 : 0
+            rects.push({ "i": i, "x": at.x - w / 2, "y": at.y + 14, "w": w, "h": 22, "prio": prio })
+        }
+        // 已經佔住的地方:每一層的說明、下面的說明文字與右下角的按鈕。名稱不壓在它們上面
+        var blocked = []
+        for (var k = 0; k < layerTags.count; k++) {
+            var tag = layerTags.itemAt(k)
+            if (tag && tag.visible)
+                blocked.push({ "x": tag.x, "y": tag.y, "w": tag.width, "h": tag.height })
+        }
+        blocked.push({ "x": hintText.x, "y": hintText.y, "w": hintText.width, "h": hintText.height })
+        if (namesButton.visible)
+            blocked.push({ "x": namesButton.x, "y": namesButton.y, "w": namesButton.width, "h": namesButton.height })
+        return Declutter.keep(rects, 4, blocked)
+    }
 
     readonly property var indexOf: {
         var map = {}
@@ -162,8 +213,10 @@ Item {
     }
 
     FrameAnimation {
-        running: graph.visible
+        running: graph.visible && (graph.alive || graph.settling > 0)
         onTriggered: {
+            if (graph.settling > 0)
+                graph.settling--
             if (graph.alive && !rotate.active && !pointer.hovered)
                 graph.yaw = (graph.yaw + frameTime * 6) % 360
             if (graph.alive)
@@ -181,7 +234,8 @@ Item {
         environment: SceneEnvironment {
             backgroundMode: SceneEnvironment.Transparent
             antialiasingMode: SceneEnvironment.MSAA
-            antialiasingQuality: SceneEnvironment.High
+            // 反鋸齒 2 倍(R10-1;原本 4 倍):看不出差別,少佔約 30 MB
+            antialiasingQuality: SceneEnvironment.Medium
         }
         PerspectiveCamera { id: camera; z: (graph.span * 1.95 + 260) * graph.zoom; fieldOfView: 34; clipFar: 9000 }
         DirectionalLight { eulerRotation: Qt.vector3d(-40, 35, 0); brightness: 2.4; color: Constants.lightWarm }
@@ -299,20 +353,30 @@ Item {
         }
     }
 
-    // 每一層的說明:貼在那一層的環的左邊
+    // 每一層的說明:貼在那一層的環「畫面上最左邊的那一點」旁邊(R5-1)。
+    // 原本固定貼在畫面左邊、高度用環的中心,轉動之後環傾斜了,說明就對不上那一圈
     Repeater {
+        id: layerTags
         model: graph.rings.length
         delegate: Txt {
+            objectName: "layerLabel"
             required property int index
             readonly property var ring: graph.rings[index]
             readonly property vector3d at: {
                 var bump = graph.rev
                 if (!graph.visible || view.width <= 0)
                     return Qt.vector3d(0, 0, -1)
-                return view.mapFrom3DScene(spin.mapPositionToScene(Qt.vector3d(0, ring.y - 16, 0)))
+                var r = Math.max(ring.radius, 60) + 70, best = null
+                for (var s = 0; s < 36; s++) {
+                    var a = s / 36 * 2 * Math.PI
+                    var p = view.mapFrom3DScene(spin.mapPositionToScene(Qt.vector3d(Math.cos(a) * r, ring.y - 16, Math.sin(a) * r)))
+                    if (p.z > 0 && (best === null || p.x < best.x))
+                        best = p
+                }
+                return best === null ? Qt.vector3d(0, 0, -1) : best
             }
             visible: at.z > 0 && graph.links.length > 0
-            x: 18
+            x: Math.max(8, Math.round(at.x - implicitWidth - 10))
             y: Math.round(at.y - height / 2)
             color: index === 0 ? Constants.primary : Constants.inkFaint
             font.pixelSize: 11
@@ -334,8 +398,8 @@ Item {
                     return Qt.vector3d(0, 0, -1)
                 return view.mapFrom3DScene(spin.mapPositionToScene(graph.points[index] || Qt.vector3d(0, 0, 0)))
             }
-            visible: at.z > 0 && (graph.linked(index) || index === graph.hoverIndex)
-                     && (graph.focusing ? graph.linked(index) || index === graph.hoverIndex : graph.named(index))
+            objectName: "tableLabel"
+            visible: at.z > 0 && graph.labelShown[index] === true
             x: Math.round(at.x - width / 2)
             y: Math.round(at.y + 14)
             width: label.implicitWidth + 16
@@ -347,7 +411,7 @@ Item {
             Txt {
                 id: label
                 anchors.centerIn: parent
-                text: parent.table.name + (parent.chosen ? qsTr(" · %1 欄").arg(parent.table.columns.length) : "")
+                text: parent.table.name + (parent.chosen ? Constants.plural(qsTr(" · %1 欄").arg(parent.table.columns.length)) : "")
                 font.family: Constants.codeFamily
                 font.pixelSize: 11
                 color: parent.chosen ? Constants.ink : Constants.inkMuted
@@ -359,6 +423,7 @@ Item {
         id: pointer
         // 滑鼠移到哪一塊,就知道是哪一張表
         onPointChanged: {
+            wake.pokeAt(point.position)
             if (!hovered || rotate.active) {
                 graph.hoverIndex = -1
                 return
@@ -385,13 +450,14 @@ Item {
         Txt {
             id: tip
             anchors.centerIn: parent
-            text: parent.table ? parent.table.name + "\n" + qsTr("%1 個欄位").arg(parent.table.columns.length)
+            text: parent.table ? parent.table.name + "\n" + Constants.plural(qsTr("%1 個欄位").arg(parent.table.columns.length))
                                  + (parent.table.hasPk === false ? qsTr(",沒有主鍵") : "") : ""
             font.pixelSize: Constants.sizeSmall
         }
     }
     // 表很多時,名稱預設只標重要的;這個按鈕可以全部標出來
     ActionButton {
+        id: namesButton
         glyph: Constants.icoNames
         visible: graph.tables.length > 60
         anchors.right: parent.right
@@ -399,7 +465,7 @@ Item {
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 14
         z: 40
-        text: graph.allNames ? qsTr("只標重要的名稱") : qsTr("標出全部名稱(%1 張)").arg(Math.min(graph.tables.length, 150))
+        text: graph.allNames ? qsTr("只標重要的名稱") : Constants.plural(qsTr("標出全部名稱(%1 張)").arg(Math.min(graph.tables.length, 150)))
         onClicked: graph.allNames = !graph.allNames
     }
     DragHandler {
@@ -407,14 +473,15 @@ Item {
         target: null
         property real startYaw: 0
         property real startPitch: 0
-        onActiveChanged: if (active) { startYaw = graph.yaw; startPitch = graph.pitch }
+        onActiveChanged: if (active) { startYaw = graph.yaw; startPitch = graph.pitch; wake.poke() }
         onTranslationChanged: {
+            wake.poke()
             graph.yaw = (startYaw + translation.x * 0.4) % 360
             graph.pitch = Math.max(-80, Math.min(80, startPitch - translation.y * 0.3))
         }
     }
     WheelHandler {
-        onWheel: function (event) { graph.zoom = Math.max(0.45, Math.min(2.2, graph.zoom * (event.angleDelta.y > 0 ? 0.9 : 1.1))) }
+        onWheel: function (event) { wake.poke(); graph.zoom = Math.max(0.45, Math.min(2.2, graph.zoom * (event.angleDelta.y > 0 ? 0.9 : 1.1))) }
     }
     TapHandler {
         onTapped: function (point) {
@@ -442,12 +509,14 @@ Item {
         }
     }
     Txt {
+        id: hintText
         anchors.left: parent.left
         anchors.leftMargin: 16
         anchors.right: parent.right
-        anchors.rightMargin: 16
+        anchors.rightMargin: namesButton.visible ? namesButton.width + 30 : 16      // 不要跑到右下角的按鈕底下(R5-1)
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 12
+        objectName: "schemaHint"
         wrapMode: Text.WordWrap
         color: Constants.inkFaint
         font.pixelSize: 11

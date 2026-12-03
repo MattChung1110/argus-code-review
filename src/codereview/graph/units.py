@@ -38,8 +38,11 @@ def _marker_folders(root):
     import os
     from pathlib import Path
 
+    from codereview.discovery import prune_default
+
     found = []
     for folder, dirnames, filenames in os.walk(root):
+        prune_default(folder, dirnames)              # 第 38 代:.claude/worktrees 這類複本裡的部署設定不算專案的部署單位
         dirnames[:] = [d for d in dirnames if d not in SKIPPED_FOLDERS]
         relative = Path(folder).relative_to(root).as_posix()
         found += [("" if relative == "." else relative, MARKERS[name]) for name in filenames if name in MARKERS]

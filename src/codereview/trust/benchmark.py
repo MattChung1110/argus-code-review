@@ -34,6 +34,13 @@ def _family_of(rule_id: str, family: str) -> bool:
     return rule_id.startswith(FAMILIES[family][1])
 
 
+def _in_family(d: dict, family: str) -> bool:
+    """這個問題屬不屬於這一類:主規則,或同一行合進來的另一個工具的規則(findings/merge.py)。"""
+    from codereview.findings.merge import rules_of
+
+    return any(_family_of(rule, family) for rule in (d["rule_id"], *rules_of(d.get("also_reported"))))
+
+
 def _scan_cases(cases: list[dict], store, runner, run_scan) -> tuple[list[dict], dict, dict]:
     """把題目寫成暫存的專案,用快速檢測跑一次。回傳 (問題, 各工具的狀態, 可信度分級);暫存的專案用完就刪。"""
     workspace = Path(tempfile.mkdtemp(prefix="codereview_benchmark_"))
@@ -106,7 +113,7 @@ def run(store=None, cases: list[dict] | None = None, runner=None) -> dict:
     for case in cases:
         stats = per_family[case["family"]]
         stats["cases"] += 1
-        related = [d for d in by_path.get(case["path"], []) if _family_of(d["rule_id"], case["family"])]
+        related = [d for d in by_path.get(case["path"], []) if _in_family(d, case["family"])]
         hits, stray, outcome = _grade_case(case, related, stats)
         if outcome == "missed":
             missed.append({"name": case["name"], "path": case["path"], "family": stats["label"], "note": case.get("note", "")})

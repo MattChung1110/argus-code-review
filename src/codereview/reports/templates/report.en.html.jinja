@@ -109,7 +109,8 @@
 </tbody></table>
 {% endif %}
 
-<h2>Findings</h2>
+<h2>Findings</h2>{% if light %}
+<p><small>This scan has many findings ({{ findings | length }}), so the report is lighter: a code snippet repeated in the same file is shown once, long snippets show only their beginning (up to {{ snippet_lines }} lines), and each rule's risk and suggested fix are written once under "Rule notes" after the list. Everything else is complete; full snippets are in the JSON export and on each finding's page in Argus.</small></p>{% endif %}
 <input id="filter" placeholder="Type a file path or keyword to filter" style="width:100%;padding:6px;box-sizing:border-box">
 <table id="findings">
 <thead><tr><th>Severity</th><th>Finding</th><th>Location</th><th>Source</th><th>Status</th></tr></thead>
@@ -117,12 +118,12 @@
 {% for f in findings %}
 <tr class="{{ '' if f.verified and not f.mark else 'pending' }}">
   <td class="sev sev-{{ f.severity }}">{{ severity_labels[f.severity] }}{% if review_labels.get(f.fingerprint) %}<br><small>{{ review_labels.get(f.fingerprint) }}</small>{% endif %}</td>
-  <td><details><summary>[{{ f.rule_id }}] {{ f.title }}</summary>
+  <td><details><summary>[{{ rule_text(f) }}] {{ f.title }}</summary>
     <p>{{ f.message }}</p>
-    {% if f.risk %}<p><b>Why it is risky: </b>{{ f.risk }}</p>{% endif %}
-    {% if f.suggestion %}<p><b>Suggested fix (for reference only; Argus never changes your code): </b>{{ f.suggestion }}</p>{% endif %}
-    {% if f.cwe %}<p><small>Reference: {{ f.cwe }}</small></p>{% endif %}
-    <pre>{{ f.snippet }}</pre>
+    {% if f.risk and not f.shared %}<p><b>Why it is risky: </b>{{ f.risk }}</p>{% endif %}
+    {% if f.suggestion and not f.shared %}<p><b>Suggested fix (for reference only; Argus never changes your code): </b>{{ f.suggestion }}</p>{% endif %}
+    {% if f.cwe and not f.shared %}<p><small>Reference: {{ f.cwe }}</small></p>{% endif %}
+    {% if f.snippet_same %}<p><small>Same code snippet as the finding at {{ f.snippet_same }}.</small></p>{% else %}<pre>{{ f.snippet }}</pre>{% if f.snippet_cut %}<p><small>Long snippet: only the beginning is shown (lines in the full snippet: {{ f.snippet_cut }}); the full snippet is in the JSON export and on the finding's page in Argus.</small></p>{% endif %}{% endif %}
   </details></td>
   <td>{{ f.file_path }}:{{ f.line_start }}<br><small>{{ f.symbol }}</small>{% set p = people.get(f.fingerprint) if people else None %}{% if p and p.owner %}<br><small>Owner: {{ p.owner }}</small>{% endif %}{% if p and p.days > 0 %}<br><small>Open {{ people[f.fingerprint].days }} days{% if p.overdue %},<b>overdue</b>{% endif %}</small>{% endif %}</td>
   <td>{% if tiers.get(f.fingerprint) %}<b>{{ tiers.get(f.fingerprint) }}</b><br>{% endif %}{{ f.source }}{% if f.source == 'ai' %}<br><small>confidence {{ '%.2f' | format(f.confidence) }}</small>{% endif %}</td>
@@ -132,7 +133,12 @@
 <tr><td colspan="5">No findings.</td></tr>
 {% endfor %}
 </tbody>
-</table>
+</table>{% if rule_notes %}
+<h2>Rule notes</h2>
+<p><small>Each rule's risk and suggested fix are written here once (findings of the same rule in the list do not repeat them).</small></p>
+<table><thead><tr><th>Rule</th><th>Why it is risky</th><th>Suggested fix (for reference only; Argus never changes your code)</th><th>Reference</th></tr></thead><tbody>
+{% for n in rule_notes %}<tr><td>{{ n.rule_id }}</td><td>{{ n.risk }}</td><td>{{ n.suggestion }}</td><td>{{ n.cwe }}</td></tr>
+{% endfor %}</tbody></table>{% endif %}
 
 <h2>Scan history</h2>
 <table><thead><tr><th>Scan</th><th>Finished</th><th>Health score</th><th>Findings</th></tr></thead><tbody>

@@ -8,8 +8,8 @@ import CodeReviewBackend
 Card {
     id: runs
     title: qsTr("每一次執行")
-    note: qsTr("%1 次,其中失敗 %2 次").arg(Backend.scanRuns.length)
-              .arg(Backend.scanRuns.filter(function (r) { return r.outcome === "failed" || r.outcome === "interrupted" }).length)
+    note: Constants.plural(qsTr("%1 次,其中失敗 %2 次").arg(Backend.scanRuns.length)
+              .arg(Backend.scanRuns.filter(function (r) { return r.outcome === "failed" || r.outcome === "interrupted" }).length))
 
     property int expanded: -1
 
@@ -101,7 +101,7 @@ Card {
                         muted: true
                         font.pixelSize: Constants.sizeSmall
                         text: Constants.tx(row.modelData.modeLabel) + qsTr("檢測,") + row.modelData.scopeText
-                              + qsTr(",%1 個檔案").arg(row.modelData.files)
+                              + Constants.plural(qsTr(",%1 個檔案").arg(row.modelData.files))
                               + (row.modelData.duration !== "" ? qsTr(",花了 %1").arg(row.modelData.duration) : "")
                     }
                     Row {

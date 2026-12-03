@@ -166,3 +166,27 @@ def test_highlight_boxes_come_from_the_real_positions_of_the_elements(store, mon
     monkeypatch.setattr("codereview.desktop.app.UI_DIR", Path("Z:/no/such/folder"))
     assert backend._tutorial_areas() == {}
     assert "Backend.tutorialAreas[current.key || current.shot]" in PAGE
+
+
+def test_english_worksheet_is_the_english_fix_pack():
+    """第 37 代 R9-1:英文的工作單是英文介面真的匯出的(fixpack_en),不能是中文的工作單。"""
+    sheet = (SHOTS / "en" / "worksheet.md").read_text(encoding="utf-8")
+    assert sheet.startswith(r"# Fix plan: demo\_shop") and "## Start check" in sheet and "| T001 |" in sheet
+    assert not re.findall("[\u3040-\u30ff\u3400-\u9fff]", sheet)                # 沒有中文、日文假名
+    assert "\r" not in (SHOTS / "en" / "worksheet.md").read_bytes().decode("utf-8")
+    assert (SHOTS / "zh_TW" / "worksheet.md").read_text(encoding="utf-8").startswith("# 修改計畫")
+
+
+def test_every_image_the_tutorial_shows_exists_in_english_and_traditional_chinese():
+    """教學頁引用的每一張截圖(含同一張圖的不同標註)在 en 與 zh_TW 都有,標註框也都有。"""
+    import json
+
+    names = set(filter(None, re.findall(r'"shot": "([^"]*)"', PAGE)))
+    assert len(names) == 23
+    for lang in ("en", "zh_TW"):
+        areas = json.loads((SHOTS / lang / "areas.json").read_text(encoding="utf-8"))
+        for name in names:
+            image = SHOTS / lang / f"{name}.jpg"
+            assert image.is_file() and 20_000 < image.stat().st_size < 400_000, (lang, name)
+            assert image.read_bytes()[:2] == b"\xff\xd8", (lang, name)             # 真的是 JPEG
+            assert name in areas, (lang, name)

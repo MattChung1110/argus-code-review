@@ -50,6 +50,11 @@ def _child(job_file: str, out_file: str) -> None:
     import multiprocessing as mp
 
     mp.current_process()._config["daemon"] = False             # 這個行程自己也要開子行程(同時讀很多檔案)
+    parent = mp.parent_process()
+    if parent is not None:                                      # macOS、Linux:主程式結束時一起結束(Windows 靠工作物件)
+        from codereview import memory
+
+        memory.end_with_parent(parent.pid)
     from codereview.desktop import featuremap
 
     job = safe_pickle.loads(Path(job_file).read_bytes())

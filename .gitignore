@@ -45,3 +45,4 @@ Desktop.ini
 *~
 # 公開版匯出的資料夾
 public-export/
+.claude/worktrees/

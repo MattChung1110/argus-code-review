@@ -16,7 +16,7 @@ def _block(text: str, marker: str, size: int = 700) -> str:
 def test_architecture_legend_sits_on_an_opaque_plate():
     text = (UI / "ArchitecturePage.qml").read_text(encoding="utf-8")
     around = _block(text, "id: legendRow")
-    assert "color: Constants.card" in around and "width: legendRow.implicitWidth + 12" in around
+    assert "color: Constants.card" in around and "width: legendRow.width + 12" in around      # R7-1:圖例換行時跟著變寬變高
 
 
 def test_hidden_files_note_sits_on_an_opaque_plate():

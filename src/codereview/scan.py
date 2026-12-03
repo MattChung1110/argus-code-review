@@ -51,6 +51,7 @@ from codereview.trust import reach as reach_check
 from codereview.trust import stress as stress_check
 from codereview.trust import feedback, provenance, selfcheck, tiers
 from codereview.findings.enrich import dedupe, enrich
+from codereview.findings.merge import fingerprints_of, mark_of, merge as merge_same_line
 from codereview.findings.gate import evaluate as evaluate_gate
 from codereview.findings.scoring import counted, health_score, module_risk
 from codereview.graph.architecture import build_module_graph, cycle_findings, find_cycles, to_cytoscape
@@ -443,28 +444,39 @@ class _Reporter:
             self.note(f"{label}:沒有安裝或不適用,跳過。")
 
 
+def _scope_notes(excludes: tuple[str, ...], skipped_files: list[dict], note) -> int:
+    """檢測紀錄寫上範圍:專案設定排除的、.argus.toml 加回來的(「!路徑」)、略過的資料夾與檔案。
+    回傳略過的「檔案」數(預設略過的資料夾不算)。"""
+    excluded = [e for e in excludes if not e.startswith("!")]
+    included = [e[1:] for e in excludes if e.startswith("!")]
+    if excluded:
+        note("依專案設定排除:" + "、".join(excluded))
+    if included:
+        note("依 .argus.toml 加回預設不檢測的資料夾:" + "、".join(included))
+    for skipped in skipped_files[:50]:
+        note(f"略過 {skipped['path']}:{skipped['reason']}", "warn")
+    return sum(1 for s in skipped_files if not s.get("folder"))
+
+
 def _discover_and_parse(root: Path, options: "ScanOptions", runner: Runner, progress, report: "_Reporter", detail):
     """探索檔案、讀內容、解析 Python 與其他語言的匯入關係。回傳下面會用到的每一樣東西。"""
     note, conclude = report.note, report.conclude
     progress("探索檔案")
     files, skipped_files = discover_report(root, options.excludes)
-    if options.excludes:
-        note("依專案設定排除:" + "、".join(options.excludes))
-    for skipped in skipped_files[:50]:
-        note(f"略過 {skipped['path']}:{skipped['reason']}", "warn")
+    skipped_count = _scope_notes(options.excludes, skipped_files, note)
     if detail:
         detail({"type": "files", "files": [{"path": f.path, "loc": f.loc, "language": f.language} for f in files]})
     before = snapshot(files)
     tool_hits: list[str] = []
     if runner is run_tool:
         # 專案內容和上次完全一樣時,檢查工具的輸出直接沿用(只包住預設的執行方式;測試傳進來的假工具不包)
-        runner = cached(runner, root, tree_state(root), tool_hits)
+        runner = cached(runner, root, tree_state(root, options.excludes), tool_hits)
     sources = {f.path: read_text(root, f.path) for f in files}
     python_files = [f for f in files if f.language == "python"]
     by_language = Counter(f.language for f in files)
     conclude(f"找到 {len(files)} 個程式檔,共 {sum(f.loc for f in files):,} 行("
              + "、".join(f"{LANGUAGE_LABELS.get(k, k)} {n}" for k, n in by_language.most_common()) + ")。"
-             + (f"略過 {len(skipped_files)} 個檔案(過大或是產生的檔案)。" if skipped_files else "")
+             + (f"略過 {skipped_count} 個檔案(過大或是產生的檔案)。" if skipped_count else "")
              if files else "這個資料夾裡沒有支援的程式檔。")
     kinds = config_kinds(root, files, sources)
     code_files = [f for f in files if f.language in CODE_LANGUAGES]
@@ -1050,10 +1062,34 @@ def _apply_suppressions(findings: list[Finding], sources: dict[str, str], option
     for problem in options.config_notes:
         note(problem)
     _override_severity(findings, dict(options.severity_overrides), note)
+    # 同一行 Bandit 和自己的規則報了同一件事(表裡列出的組合):合成一個,兩個規則代號都留著(第 38 代 R4-1)。
+    # 在略過與停用之後才合併:用註解略過、或停用其中一條規則時,另一條照舊單獨出現
+    findings, merged = merge_same_line(findings)
+    if merged:
+        note(f"同一行由兩個工具回報的同一個問題合成一個:{merged} 個重複的回報併進另一個規則"
+             "(兩個規則代號都列在問題上)。")
     for f in findings:
         check_cancel()
-        f.mark = mark_details.get(f.fingerprint, {}).get("mark", "")
+        f.mark = mark_of(f, mark_details)
     return findings, suppressed, disabled
+
+
+def _share_merged_marks(store: Store, root: Path, findings: list[Finding], mark_details: dict) -> None:
+    """合併的問題(同一行兩個工具):標記在任何一個規則的指紋上都算數。只補沒有標記的那幾個指紋,
+    不改已經有的標記:以前標在 B105 上的誤報,合併後的 SEC001 也是誤報;合併後標的,哪天只剩其中一個工具回報也還在。
+    畫面、匯出讀標記表時只看指紋,所以要寫進標記表,不能只在這次檢測裡算。"""
+    for f in findings:
+        others = fingerprints_of(f.also_reported)
+        if not others or not f.mark:
+            continue
+        group = [f.fingerprint, *others]
+        source = next((mark_details[fp] for fp in group if mark_details.get(fp, {}).get("mark")), None)
+        if source is None:
+            continue
+        for fp in group:
+            if not mark_details.get(fp, {}).get("mark"):
+                store.set_mark(root, fp, source["mark"], source.get("reason", ""))
+                mark_details[fp] = dict(source)
 
 
 def _override_severity(findings: list[Finding], overrides: dict[str, str], note) -> None:
@@ -1370,12 +1406,46 @@ def _summary_facts(project: str, health: float, previous_info, current: list[Fin
         "previous_health": previous_info["health_score"] if previous_info else "無",
         "counts": {s.value: sum(1 for f in current if f.severity == s) for s in Severity},
         "total": len(current), "gate": gate, "cycles": cycles,
-        "tainted": sum(1 for fl in flows if fl.tainted), "diff": diff.summary() if diff else None,
-        "top": [{"severity": f.severity.label, "file": f.file_path, "line": f.line_start, "title": f.title}
-                for f in sorted(current, key=lambda f: -f.severity.weight)[:12]],
+        "tainted": sum(1 for fl in flows if fl.tainted), "diff": _counted_diff(diff, current) if diff else None,
+        "top": _top_findings(current),
         "files": [{"path": p, "score": round(s, 1), "count": sum(1 for f in current if f.file_path == p)}
                   for p, s in sorted(weighted.items(), key=lambda kv: -kv[1])[:6]],
     }
+
+
+def _counted_diff(diff, current: list[Finding]) -> dict[str, int]:
+    """摘要裡「和上次比」的數字:只算和總數同一批的問題(確認的、沒有標記的),
+    不然同一頁上「共有 28 個待處理」旁邊會寫「還有 35 個沒處理」(多算了僅供參考的推測與已標記的)。"""
+    kept = {id(f) for f in current}
+
+    def n(items: list[Finding]) -> int:
+        return sum(1 for f in items if id(f) in kept)
+
+    return {"new": n(diff.new), "persisting": n(diff.persisting) + n(diff.carried), "reappeared": n(diff.reappeared),
+            "fixed": len(diff.fixed), "carried": n(diff.carried)}
+
+
+def _top_findings(current: list[Finding], limit: int = 12) -> list[dict]:
+    """總評「建議的處理順序」的材料:嚴重的先;一樣嚴重時正式程式先、測試與樣本(tests/、fixtures/)後。
+    同一個檔案、同一條規則、同一個標題的合成一項,記下每一行與次數(不然同一句話會連列三次)。"""
+    from codereview.trust.reach import is_test_code
+
+    ordered = sorted(current, key=lambda f: (-f.severity.weight, is_test_code(f.file_path), f.file_path, f.line_start))
+    groups: dict[tuple, dict] = {}
+    for f in ordered:
+        key = (f.file_path, f.rule_id, f.title)
+        if key not in groups:
+            if len(groups) >= limit:
+                continue
+            groups[key] = {"severity": f.severity.label, "file": f.file_path, "line": f.line_start, "title": f.title,
+                           "rule": f.rule_id, "lines": [], "count": 0}
+        group = groups[key]
+        group["count"] += 1
+        if f.line_start and f.line_start not in group["lines"]:
+            group["lines"].append(f.line_start)
+    for group in groups.values():
+        group["lines"].sort()
+    return list(groups.values())
 
 
 def _compare_text(diff, previous_id, health: float, gate: dict) -> str:
@@ -1517,16 +1587,20 @@ def _table_notes(tables: list[dict], report: "_Reporter") -> None:
                     + ("" if table["hasPk"] else ",沒有主鍵"), "info" if table["hasPk"] else "found")
 
 
-def _in_project(findings: list[Finding], sources: dict[str, str], root: Path) -> list[Finding]:
+def _in_project(findings: list[Finding], sources: dict[str, str], root: Path, excludes: tuple[str, ...] = ()) -> list[Finding]:
     """問題必須落在被檢測的檔案,或專案裡真的存在的檔案(requirements.txt、各種 lock 檔);路徑不能往上跳出專案。
     第 29 代:程式檔卻不在被檢測的檔案裡(安裝好的第三方套件、備份、專案設定排除的資料夾),外部工具(Bandit、Ruff…)
     自己走整個資料夾找到的也不算:真實專案裡一個 .work/…/site-packages 就有上萬個。"""
-    from codereview.discovery import language_of
+    from codereview.discovery import Scope, language_of
+
+    scope = Scope(excludes)
 
     def keep(f: Finding) -> bool:
         if f.file_path in sources:
             return True
         if not f.file_path or ".." in f.file_path or not (root / f.file_path).is_file():
+            return False
+        if scope.path_excluded(root, f.file_path):  # 第 38 代:.claude/worktrees、.work 這類資料夾裡的相依清單也不算
             return False
         return language_of(root / f.file_path) is None or f.file_path.rsplit("/", 1)[-1].lower() in _MANIFEST_NAMES
 
@@ -2120,7 +2194,7 @@ def _run_scan(root: Path | str, store: Store, mode: str = "standard",
         by_path=by_path, summary_paths=summary_paths, file_workers=file_workers)
 
     # 問題必須落在被檢測的檔案,或專案裡真的存在的相依套件清單(requirements.txt、各種 lock 檔)
-    findings = _in_project(findings, sources, root)
+    findings = _in_project(findings, sources, root, options.excludes)
     traits = project_traits(root, files_all, sources)
     enrich(findings, sources, by_path)
 
@@ -2268,5 +2342,6 @@ def _run_scan(root: Path | str, store: Store, mode: str = "standard",
                 gate=gate["result"], gatePolicy=gate["policyText"], selfCheck=self_check["ok"],
                 app=extra["provenance"]["app"])
     _audit_egress(store, root, scan_id, ai_egress)
+    _share_merged_marks(store, root, findings, mark_details)
     conclude(f"已存成第 {scan_id} 次檢測,共 {len(findings)} 個問題。")
     return ScanResult(scan_id, findings, health, diff, changed, usage, len(files), loc, cycles, gate, extra)

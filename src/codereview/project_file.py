@@ -6,6 +6,8 @@
     [scan]
     exclude = ["generated", "legacy/old_api"]       # 不檢查的資料夾(名稱或相對路徑)
     ai_exclude = ["config/secrets"]                  # 不送給 AI 的路徑
+    include = [".work", "lib/site-packages"]         # 第 38 代:把預設不檢測的資料夾加回來(.claude、.work、site-packages、
+                                                     # plotdeps、備份、巢狀的 git worktree…);名稱或相對路徑
 
     [rules.disable]
     B101 = "測試裡的 assert 是預期的寫法"            # 停用的規則:一定要寫理由,沒寫理由的不生效
@@ -29,7 +31,7 @@ _RULE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_\-]{0,60}$")
 
 def load(root: Path | str) -> dict:
     """回傳 {exclude, ai_exclude, disable: [{rule, reason}], severity: {rule: level}, problems: [...]};沒有檔案時都是空的。"""
-    empty = {"exclude": [], "ai_exclude": [], "disable": [], "severity": {}, "problems": [], "found": False}
+    empty = {"exclude": [], "include": [], "ai_exclude": [], "disable": [], "severity": {}, "problems": [], "found": False}
     path = Path(root) / FILE_NAME
     if not path.is_file() or path.is_symlink():
         return empty
@@ -41,6 +43,7 @@ def load(root: Path | str) -> dict:
     result = {**empty, "found": True}
     scan = data.get("scan") if isinstance(data.get("scan"), dict) else {}
     result["exclude"] = _paths(scan.get("exclude"), "scan.exclude", result["problems"])
+    result["include"] = _paths(scan.get("include"), "scan.include", result["problems"])
     result["ai_exclude"] = _paths(scan.get("ai_exclude"), "scan.ai_exclude", result["problems"])
     rules = data.get("rules") if isinstance(data.get("rules"), dict) else {}
     result["disable"] = _disabled(rules.get("disable"), result["problems"])

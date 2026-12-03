@@ -186,8 +186,8 @@ Item {
                 id: tipText
                 x: 12; y: 8
                 font.pixelSize: Constants.sizeSmall
-                text: chart.hot ? chart.hot.path + "\n" + qsTr("%1 行,%2 個問題(加權 %3),被 %4 個檔案依賴。點一下看它的問題。")
-                                      .arg(chart.hot.loc).arg(chart.hot.issues).arg(chart.hot.risk).arg(chart.hot.usedBy) : ""
+                text: chart.hot ? chart.hot.path + "\n" + Constants.plural(qsTr("%1 行,%2 個問題(加權 %3),被 %4 個檔案依賴。點一下看它的問題。")
+                                      .arg(chart.hot.loc).arg(chart.hot.issues).arg(chart.hot.risk).arg(chart.hot.usedBy)) : ""
             }
         }
     }

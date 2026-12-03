@@ -321,7 +321,7 @@ Item {
         visible: Backend.answerFeedback.rated > 0
         muted: true
         font.pixelSize: Constants.sizeTiny
-        text: qsTr("你評過 %1 個回答:有用 %2、答錯 %3").arg(Backend.answerFeedback.rated)
-              .arg(Backend.answerFeedback.useful).arg(Backend.answerFeedback.wrong)
+        text: Constants.plural(qsTr("你評過 %1 個回答:有用 %2、答錯 %3").arg(Backend.answerFeedback.rated)
+              .arg(Backend.answerFeedback.useful).arg(Backend.answerFeedback.wrong))
     }
 }

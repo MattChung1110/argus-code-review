@@ -23,6 +23,8 @@ Item {
     readonly property int colGap: 88
     readonly property int rowGap: 22
     readonly property int margin: 32
+    // 圖例浮在圖的左下角:圖底下要多留這麼高,最後一排方塊才捲得到圖例上面
+    readonly property real legendSpace: legendBox.height + 12
 
     property string viewMode: "2d"          // 2d / 3d
     // 方塊的顏色依什麼:issues(問題的風險)或 change(這次改動的風險與影響範圍;第 3 代,參考 Trail of Bits 的 differential-review)
@@ -37,7 +39,7 @@ Item {
     function hit(n) { return query === "" || n.id.toLowerCase().indexOf(query.toLowerCase()) >= 0 }
     function setZoom(value) { zoom = Math.max(0.2, Math.min(3, value)) }
     function fit() {
-        setZoom(Math.min(1, (frame.width - 4) / (margin * 2 + graphW + 60), (frame.height - 4) / (margin * 2 + graphH)))
+        setZoom(Math.min(1, (frame.width - 4) / (margin * 2 + graphW + 60), (frame.height - 4 - legendSpace) / (margin * 2 + graphH)))
     }
     // 選到第一個符合的模組,並把畫面捲到它
     function jump() {
@@ -86,6 +88,35 @@ Item {
         anchors.leftMargin: 12
         anchors.verticalCenter: title.verticalCenter
     }
+    // 左上的摘要:工具列寬的時候(2D)只放得下一小段,所以用短句;完整的說明放在滑鼠提示裡。
+    // 3D 網狀圖和 2D 分層圖算的不是同一群檔案(3D 含設定檔與文件,依行數選;2D 只算程式模組,依重要性選),
+    // 所以 3D 的時候摘要講 3D 的數字,和網狀圖右下角那句用同一組數字(畫出來的 + 沒畫的 = 全部)
+    readonly property bool archChanged: Backend.hasDiff && (Backend.archDiff.addedModules.length
+                                                            + Backend.archDiff.removedModules.length
+                                                            + Backend.archDiff.addedDependencies.length) > 0
+    readonly property string diffText: archChanged
+        ? Constants.plural(qsTr("。和上次比:多了 %1 個檔案、少了 %2 個檔案、多了 %3 條依賴")
+              .arg(Backend.archDiff.addedModules.length).arg(Backend.archDiff.removedModules.length)
+              .arg(Backend.archDiff.addedDependencies.length))
+        : ""
+    readonly property string summaryShort: viewMode === "3d"
+        ? (Backend.neuroHidden > 0
+           ? Constants.plural(qsTr("%1 個有內容的檔案(含設定檔與文件),畫出行數最多的 %2 個")
+                 .arg(Backend.neuroTotal).arg(Backend.neuroTotal - Backend.neuroHidden))
+           : Constants.plural(qsTr("%1 個有內容的檔案(含設定檔與文件)").arg(Backend.neuroTotal)))
+        : (graphData.hidden || 0) > 0
+          ? Constants.plural(qsTr("畫出 %1 / %2 個檔案,%3 條依賴").arg(nodes.length).arg(graphData.total).arg(edges.length))
+          : Constants.plural(qsTr("%1 個檔案,%2 條依賴").arg(nodes.length).arg(edges.length))
+    readonly property string summaryFull: (viewMode === "3d"
+        ? (Backend.neuroHidden > 0
+           ? Constants.plural(qsTr("3D 網狀圖:共 %1 個有內容的檔案(含設定檔與文件),只畫出行數最多的 %2 個,另外 %3 個沒有畫出來。")
+                 .arg(Backend.neuroTotal).arg(Backend.neuroTotal - Backend.neuroHidden).arg(Backend.neuroHidden))
+           : Constants.plural(qsTr("3D 網狀圖:%1 個有內容的檔案(含設定檔與文件),全部都畫出來了。").arg(Backend.neuroTotal)))
+          + "\n" + qsTr("2D 分層圖只算有匯入關係的程式模組(%1 個),所以兩邊的數字不一樣。").arg(graphData.total || nodes.length)
+        : (graphData.hidden || 0) > 0
+          ? Constants.plural(qsTr("共 %1 個檔案,圖上只畫最重要的 %2 個(問題多、被很多檔案依賴、風險高),%3 條依賴")
+                .arg(graphData.total).arg(nodes.length).arg(edges.length)) + diffText
+          : Constants.plural(qsTr("%1 個檔案,%2 條依賴").arg(nodes.length).arg(edges.length)) + diffText)
     Txt {
         id: title
         x: page.side
@@ -94,16 +125,11 @@ Item {
         elide: Text.ElideRight
         font.pixelSize: Constants.sizeSmall
         muted: true
-        text: ((page.graphData.hidden || 0) > 0
-               ? qsTr("共 %1 個檔案,圖上只畫最重要的 %2 個(問題多、被很多檔案依賴、風險高),%3 條依賴")
-                     .arg(page.graphData.total).arg(page.nodes.length).arg(page.edges.length)
-               : qsTr("%1 個檔案,%2 條依賴").arg(page.nodes.length).arg(page.edges.length))
-              + (Backend.hasDiff && (Backend.archDiff.addedModules.length + Backend.archDiff.removedModules.length
-                                     + Backend.archDiff.addedDependencies.length) > 0
-                 ? qsTr("。和上次比:多了 %1 個檔案、少了 %2 個檔案、多了 %3 條依賴")
-                       .arg(Backend.archDiff.addedModules.length).arg(Backend.archDiff.removedModules.length)
-                       .arg(Backend.archDiff.addedDependencies.length)
-                 : "")
+        text: page.summaryShort + (page.viewMode === "3d" ? "" : page.diffText)
+        HoverHandler { id: titleHover }
+        ToolTip.visible: titleHover.hovered
+        ToolTip.delay: 400
+        ToolTip.text: page.summaryFull
     }
 
     // 工具列:搜尋模組、縮放、2D 與 3D 切換
@@ -114,52 +140,23 @@ Item {
         y: 10
         spacing: 8
 
-        Field {
+        // 和資料庫平面圖同一個工具列(MapTools,第 37 代);畫面窄時縮短,不擠出頁面左邊
+        MapTools {
+            id: mapTools
+            objectName: "archTools"
             visible: page.viewMode === "2d"
-            width: 220
-            implicitHeight: 34
-            placeholderText: qsTr("搜尋檔案,按 Enter 跳過去")
-            onTextChanged: page.query = text
-            onAccepted: page.jump()
-        }
-        ActionButton {
-            glyph: Constants.icoZoomOut
-            visible: page.viewMode === "2d"
-            implicitHeight: 34
-            Accessible.name: qsTr("縮小")
-            ToolTip.visible: hovered
-            ToolTip.delay: 500
-            ToolTip.text: qsTr("縮小")
-            onClicked: page.setZoom(page.zoom / 1.2)
-        }
-        ActionButton {
-            glyph: Constants.icoZoom
-            visible: page.viewMode === "2d"
-            implicitHeight: 34
-            text: Math.round(page.zoom * 100) + "%"
-            ToolTip.visible: hovered
-            ToolTip.delay: 500
-            ToolTip.text: qsTr("回到 100%")
-            onClicked: page.setZoom(1)
-        }
-        ActionButton {
-            glyph: Constants.icoZoomIn
-            visible: page.viewMode === "2d"
-            implicitHeight: 34
-            Accessible.name: qsTr("放大")
-            ToolTip.visible: hovered
-            ToolTip.delay: 500
-            ToolTip.text: qsTr("放大")
-            onClicked: page.setZoom(page.zoom * 1.2)
-        }
-        ActionButton {
-            glyph: Constants.icoFit
-            visible: page.viewMode === "2d"
-            implicitHeight: 34
-            text: qsTr("符合畫面")
-            onClicked: page.fit()
+            // 畫面窄、或切換的字長(法文、德文)時縮短,不擠出頁面左邊(R7-1)
+            compact: page.width < 1200 || page.width - page.side * 2 - 180 - viewSwitch.naturalWidth - 8 < 480
+            zoom: page.zoom
+            onQueryChanged: page.query = query
+            onZoomRequested: function (value) { page.setZoom(value) }
+            onFitRequested: page.fit()
+            onJumpRequested: page.jump()
         }
         Segmented {
+            id: viewSwitch
+            // 左邊的摘要至少留 180;再放不下就換成下拉選單
+            maxWidth: page.width - page.side * 2 - 180 - (mapTools.visible ? mapTools.width + 8 : 0)
             options: [{ "key": "2d", "label": qsTr("2D 分層圖") }, { "key": "3d", "label": qsTr("3D 網狀圖") },
                       { "key": "matrix", "label": qsTr("風險矩陣") }, { "key": "treemap", "label": qsTr("樹狀地圖") },
                       { "key": "dsm", "label": qsTr("依賴矩陣") }, { "key": "calls", "label": qsTr("呼叫鏈") }]
@@ -223,6 +220,9 @@ Item {
             id: neuroLoader
             anchors.fill: parent
             active: page.viewMode === "3d" && page.visible
+            // 拿掉立體場景之後整理記憶體(R5-1):JavaScript 的垃圾回收與繪圖快取,實測可以還給系統約 100 MB;
+            // 不整理的話,換回平面之後記憶體一點都沒少
+            onActiveChanged: if (!active) Backend.tidyMemory(true); else Backend.makeRoomFor3d()
             asynchronous: true
             sourceComponent: NeuroGraph {}
         }
@@ -263,7 +263,7 @@ Item {
         LoadingVeil {
             busy: stagedNodes.busy
             progress: stagedNodes.progress
-            text: qsTr("正在畫出 %1 個模組…").arg(page.nodes.length)
+            text: Constants.plural(qsTr("正在畫出 %1 個模組…").arg(page.nodes.length))
         }
 
         Flickable {
@@ -272,7 +272,8 @@ Item {
             anchors.margins: 1
             clip: true
             contentWidth: Math.max(width, (page.margin * 2 + page.graphW + 60) * page.zoom)
-            contentHeight: Math.max(height, (page.margin * 2 + page.graphH) * page.zoom)
+            // 底下多留圖例的高度:捲到最下面時,最後一排方塊在圖例上面,不會被它蓋住
+            contentHeight: Math.max(height, (page.margin * 2 + page.graphH) * page.zoom + page.legendSpace)
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar {}
             ScrollBar.horizontal: ScrollBar {}
@@ -375,7 +376,8 @@ Item {
                 model: stagedNodes.model
                 delegate: AbstractButton {
                     Accessible.role: Accessible.ListItem
-                    Accessible.name: node.modelData.label
+                    Accessible.name: node.modelData.folder ? qsTr("%1(%2)").arg(node.modelData.label).arg(node.modelData.folder)
+                                                           : node.modelData.label
                     id: node
                     required property int i
                     readonly property var modelData: page.nodes[i] || ({ "id": "", "col": 0, "row": 0, "risk": 0 })
@@ -426,29 +428,45 @@ Item {
                       active: node.shown
                       sourceComponent: Item {
                         Txt {
+                            id: nodeName
                             x: 14
                             y: 9
-                            width: parent.width - 24
+                            width: Math.min(implicitWidth, parent.width - 24 - (folderTag.visible ? Math.min(folderTag.implicitWidth, 80) + 6 : 0))
                             text: node.modelData.label
                             elide: Text.ElideRight
                             font.family: Constants.codeFamily
                             font.pixelSize: Constants.sizeSmall
                             font.weight: Font.DemiBold
                         }
+                        // 同名的檔案(兩個 util、兩個 smoke):名稱後面用小字標出它的上層資料夾
                         Txt {
+                            id: folderTag
+                            visible: (node.modelData.folder || "") !== ""
+                            x: nodeName.x + nodeName.width + 6
+                            anchors.baseline: nodeName.baseline
+                            width: Math.min(implicitWidth, parent.width - 10 - x)
+                            text: node.modelData.folder || ""
+                            elide: Text.ElideLeft
+                            color: Constants.inkFaint
+                            font.family: Constants.codeFamily
+                            font.pixelSize: Constants.sizeTiny
+                        }
+                        Txt {
+                            objectName: "archNodeStats"
                             x: 14
                             y: 31
                             width: parent.width - 24
                             elide: Text.ElideRight
                             font.pixelSize: Constants.sizeTiny
+                            // 單數與複數(第 37 代):qsTr 的第三個參數是數量,英文 1 個是 issue、其他是 issues
                             text: page.byChange
-                                  ? (node.modelData.change ? qsTr("%1的改動,影響 %2 個檔案").arg(Constants.tx(node.modelData.changeLabel))
-                                                                 .arg(node.modelData.impact.length)
+                                  ? (node.modelData.change ? Constants.plural(qsTr("%1的改動,影響 %2 個檔案").arg(Constants.tx(node.modelData.changeLabel))
+                                                                 .arg(node.modelData.impact.length))
                                      : node.modelData.affectedBy > 0 ? qsTr("受 %1 個高風險改動影響").arg(node.modelData.affectedBy)
                                      : qsTr("這次沒有改"))
                                   : node.modelData.issues > 0
-                                  ? qsTr("%1 個問題,%2 行").arg(node.modelData.issues).arg(node.modelData.loc)
-                                  : qsTr("%1 行").arg(node.modelData.loc)
+                                  ? qsTr("%n 個問題,%1 行", "", node.modelData.issues).arg(node.modelData.loc)
+                                  : Constants.plural(qsTr("%1 行").arg(node.modelData.loc))
                             color: page.byChange ? (node.modelData.change ? node.tone
                                                     : node.modelData.affectedBy > 0 ? Constants.high : Constants.inkFaint)
                                    : node.modelData.issues > 0 ? node.tone : Constants.inkMuted
@@ -462,24 +480,35 @@ Item {
         }
 
         // 圖例與操作提示:浮在圖上,墊一層底,圖捲到下面時不會和節點名稱疊在一起
+        // (圖底下多留了 legendSpace,最後一排方塊捲得到圖例上面)
         Rectangle {
+            id: legendBox
             x: 10
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 6
-            width: legendRow.implicitWidth + 12
-            height: legendRow.implicitHeight + 12
+            width: legendRow.width + 12
+            height: legendRow.height + 12
             radius: 6
             color: Constants.card                  // 不透明:下面的節點名稱不會透出來
             border.width: 1
             border.color: Constants.line
-            Row {
+            // 圖例放不進一行時換行(法文、德文的字比較長,以前左右兩端被圖的邊切掉)(R7-1)
+            Flow {
                 id: legendRow
                 anchors.centerIn: parent
                 spacing: 16
+                readonly property real natural: {
+                    var total = 0, shown = 0
+                    for (var i = 0; i < children.length; i++) {
+                        var child = children[i]
+                        if (child.visible && child.implicitWidth > 0) { total += child.implicitWidth; shown++ }
+                    }
+                    return total + Math.max(0, shown - 1) * spacing
+                }
+                width: Math.min(natural, legendBox.parent.width - 32)
                 Segmented {
                     objectName: "archColorBy"
                     visible: page.graphData.changeKnown || false
-                    anchors.verticalCenter: parent.verticalCenter
                     segmentWidth: 84
                     value: page.colorBy
                     options: [{ "key": "issues", "label": qsTr("問題") }, { "key": "change", "label": qsTr("這次改動") }]
@@ -531,7 +560,7 @@ Item {
             lineHeight: 1.45
             text: qsTr("每個方塊是一個檔案(一個模組就是一個檔案)。點一個,會亮出它依賴誰、誰依賴它,並列出它的問題。\n\n左邊是入口,越往右越底層;箭頭指向被匯入的檔案。紅色箭頭代表循環依賴。")
                   + (Backend.units.limits.length > 0
-                     ? "\n\n" + Constants.tx(Backend.units.styleLabel) + qsTr("。") + Backend.units.limits.join("") : "")
+                     ? "\n\n" + Constants.tx(Backend.units.styleLabel) + qsTr("。") + "\n" + Backend.units.limits.join("\n") : "")
         }
 
         Flickable {
@@ -559,9 +588,9 @@ Item {
                     spacing: 22
                     Repeater {
                         model: page.hasPick ? [
-                            { "n": page.picked.issues, "label": qsTr("個問題"), "tone": Constants.riskColor(page.picked.risk) },
-                            { "n": page.picked.loc, "label": qsTr("行"), "tone": Constants.ink },
-                            { "n": page.picked.impact.length, "label": qsTr("個檔案受影響"), "tone": Constants.primary }
+                            { "n": page.picked.issues, "label": qsTr("個問題", "", page.picked.issues), "tone": Constants.riskColor(page.picked.risk) },
+                            { "n": page.picked.loc, "label": qsTr("行", "", page.picked.loc), "tone": Constants.ink },
+                            { "n": page.picked.impact.length, "label": qsTr("個檔案受影響", "", page.picked.impact.length), "tone": Constants.primary }
                         ] : []
                         delegate: Column {
                             required property var modelData
@@ -621,9 +650,10 @@ Item {
                             }
                             contentItem: Item {
                                 Txt {
+                                    id: issueLevel
                                     x: 6
                                     y: 5
-                                    width: 30
+                                    width: Math.max(30, implicitWidth)       // 英文的 Critical 比兩個中文字寬
                                     text: Constants.tx(issueRow.modelData.severityLabel)
                                     font.pixelSize: Constants.sizeSmall
                                     font.weight: Font.Bold
@@ -631,9 +661,9 @@ Item {
                                 }
                                 Txt {
                                     id: issueText
-                                    x: 42
+                                    x: issueLevel.x + issueLevel.width + 6
                                     y: 5
-                                    width: parent.width - 48
+                                    width: parent.width - x - 6
                                     wrapMode: Text.WordWrap
                                     maximumLineCount: 2
                                     elide: Text.ElideRight

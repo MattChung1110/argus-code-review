@@ -75,8 +75,11 @@ Item {
                 page.startLive(page.liveScreen)
         }
     }
+    // 自動開只限已經信任的專案:沒信任時要等使用者按「執行這個專案的介面」(第 36 代:一打開這一頁就跳出
+    // 「信任這個專案嗎?」,換到別頁對話框還留著)。信任的詢問仍然要問,只是一定是按了按鈕之後。
     function ensureLive() {
-        if (page.visible && Backend.page === "features" && map.ready && uiMode && look === "live" && leftOpen && live.state === "off")
+        if (page.visible && Backend.page === "features" && map.ready && uiMode && look === "live" && leftOpen
+                && live.state === "off" && Backend.projectTrusted)
             page.startLive(liveStart)
     }
     // 圖變了之後下一輪再整理。用自己的 Timer 而不是 Qt.callLater:換頁時這一頁已經刪掉,Timer 會跟著刪掉,不會去叫已經不在的函式
@@ -132,7 +135,7 @@ Item {
         font.pixelSize: Constants.sizeSmall
         text: !page.map.ready ? (page.map.reason !== "" ? page.map.reason
                                  : qsTr("正在整理程式之間的關係") + ((page.map.progress || -1) >= 0 ? " " + Math.round(page.map.progress * 100) + "%" : "…"))
-            : qsTr("共 %1 個項目").arg(page.map.total)
+            : Constants.plural(qsTr("共 %1 個項目").arg(page.map.total))
     }
     Row {
         id: topButtons
@@ -177,6 +180,8 @@ Item {
             onChosen: function (key) { page.angle = key }
         }
         Txt {
+            id: codeHeading
+            objectName: "codeHeading"
             x: 14
             anchors.verticalCenter: angleSwitch.verticalCenter
             visible: !page.map.hasUi
@@ -184,8 +189,10 @@ Item {
             text: qsTr("從程式查")
         }
         Txt {
-            anchors.left: page.map.hasUi ? angleSwitch.right : parent.left
-            anchors.leftMargin: page.map.hasUi ? 12 : 96
+            objectName: "angleHint"
+            // 沒有 QML 介面時接在「從程式查」後面(英文的標題比中文長,固定的位移會壓到標題)
+            anchors.left: page.map.hasUi ? angleSwitch.right : codeHeading.right
+            anchors.leftMargin: 12
             anchors.right: parent.right
             anchors.rightMargin: 14
             anchors.verticalCenter: angleSwitch.verticalCenter
@@ -252,7 +259,7 @@ Item {
                 anchors.rightMargin: 14
                 anchors.verticalCenter: lookSwitch.verticalCenter
                 glyph: Constants.icoPlay
-                text: qsTr("重新開始")
+                text: page.live.state === "off" ? qsTr("執行介面") : qsTr("重新開始")
                 onClicked: page.startLive(page.liveStart)
             }
 
@@ -291,7 +298,7 @@ Item {
                     }
                     ToolTip.visible: hovered
                     ToolTip.delay: 400
-                    ToolTip.text: modelData.label + (modelData.sub ? "\n" + modelData.sub : "") + qsTr("\n%1 個可以查的按鈕").arg(modelData.count)
+                    ToolTip.text: modelData.label + (modelData.sub ? "\n" + modelData.sub : "") + Constants.plural(qsTr("\n%1 個可以查的按鈕").arg(modelData.count))
                     background: Rectangle {
                         radius: Constants.radius
                         color: thumb.current ? Constants.primarySoft : thumb.hovered ? Constants.hover : "transparent"
@@ -396,12 +403,19 @@ Item {
                         wrapMode: Text.WordWrap
                         muted: true
                         lineHeight: 1.4
-                        text: page.live.state === "failed" ? page.live.reason : qsTr("介面還沒啟動。")
+                        text: page.live.state === "failed" ? page.live.reason
+                            : qsTr("這裡可以直接操作專案自己的介面。它會在另一個行程、專案的複本裡執行專案的程式(用預覽資料),按下按鈕才會啟動。")
                     }
                     Row {
                         anchors.horizontalCenter: parent.horizontalCenter
                         spacing: 10
-                        ActionButton { glyph: Constants.icoReset; text: qsTr("重新開始"); onClicked: page.startLive(page.liveStart) }
+                        ActionButton {
+                            visible: page.live.state === "off"
+                            glyph: Constants.icoPlay
+                            text: qsTr("執行這個專案的介面")
+                            onClicked: page.startLive(page.liveStart)
+                        }
+                        ActionButton { visible: page.live.state === "failed"; glyph: Constants.icoReset; text: qsTr("重新開始"); onClicked: page.startLive(page.liveStart) }
                         ActionButton { glyph: Constants.icoPicture; text: qsTr("改看截圖"); onClicked: page.look = "shot" }
                     }
                 }
@@ -799,7 +813,7 @@ Item {
                             anchors.rightMargin: 10
                             anchors.verticalCenter: parent.verticalCenter
                             visible: row.modelData.depth === 2 ? false : true
-                            text: row.modelData.kind === "module" ? qsTr("%1 個函式").arg(row.modelData.count) : row.modelData.count
+                            text: row.modelData.kind === "module" ? Constants.plural(qsTr("%1 個函式").arg(row.modelData.count)) : row.modelData.count
                             muted: true
                             font.pixelSize: Constants.sizeTiny
                         }
@@ -887,7 +901,7 @@ Item {
                 wrapMode: Text.WordWrap
                 muted: true
                 font.pixelSize: Constants.sizeTiny
-                text: qsTr("%1 個相關的項目,%2 條關係").arg(Math.max(0, page.view.nodes.length - 1)).arg(page.view.edges.length)
+                text: Constants.plural(qsTr("%1 個相關的項目,%2 條關係").arg(Math.max(0, page.view.nodes.length - 1)).arg(page.view.edges.length))
                       + ((page.view.hidden || 0) > 0 ? qsTr(";太多了,另外 %1 個沒有畫出來").arg(page.view.hidden) : "")
             }
         }
@@ -1043,7 +1057,7 @@ Item {
                 muted: true
                 font.pixelSize: Constants.sizeTiny
                 text: (codePanel.c.path || "") + (codePanel.c.focus ? qsTr("  第 %1 行").arg(codePanel.c.focus) : "")
-                      + ((codePanel.c.more || 0) > 0 ? qsTr("  (後面還有 %1 行沒有顯示)").arg(codePanel.c.more) : "")
+                      + ((codePanel.c.more || 0) > 0 ? Constants.plural(qsTr("  (後面還有 %1 行沒有顯示)").arg(codePanel.c.more)) : "")
             }
             Row {
                 id: codeButtons

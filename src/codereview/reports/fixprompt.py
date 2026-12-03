@@ -5,6 +5,8 @@
 """
 from __future__ import annotations
 
+from codereview.findings.merge import label as also_label
+
 SEVERITY_NAMES = {"critical": "嚴重", "high": "高", "medium": "中", "low": "低"}
 _ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3}
 
@@ -125,14 +127,54 @@ def language_of(path: str) -> str:
     return LANGUAGE_BY_SUFFIX.get(path[dot:].lower(), "") if dot >= 0 else ""
 
 
-def _listing(items: list[str], limit: int = 12) -> str:
+def _listing(items: list[str], limit: int = 12, lang: str = "zh_TW") -> str:
+    if lang == "en":
+        if not items:
+            return "none"
+        shown = ", ".join(code(item) for item in items[:limit])
+        return shown + (f", and {len(items) - limit} more" if len(items) > limit else "")
     if not items:
         return "沒有"
     shown = "、".join(code(item) for item in items[:limit])
     return shown + (f",還有 {len(items) - limit} 個" if len(items) > limit else "")
 
 
-def _problem(finding: dict) -> list[str]:
+def finding_words(finding: dict, lang: str = "zh_TW") -> dict:
+    """問題的標題、說明、風險、建議:英文的修改包用介面同一套樣板翻成英文(比對不到的照原文)。"""
+    words = {key: (finding.get(key) or "") for key in ("title", "message", "risk", "suggestion")}
+    if lang != "en":
+        return words
+    from codereview.desktop.sentences import finding_text, finding_title
+
+    return {key: (finding_title(value, "en") if key == "title" else finding_text(value.strip(), "en"))
+            for key, value in words.items()}
+
+
+def _problem_en(finding: dict) -> list[str]:
+    from codereview.reports import fixpack_en as en
+
+    where = f"{code(finding['file_path'])} line {finding['line_start']}"
+    if (finding.get("line_end") or finding["line_start"]) > finding["line_start"]:
+        where += f" to {finding['line_end']}"
+    if finding.get("symbol"):
+        where += f" ({code(finding['symbol'])})"
+    words = finding_words(finding, "en")
+    lines = [f"- Location: {where}",
+             f"- Severity: {en.SEVERITY_NAMES.get(finding['severity'], finding['severity'])}; rule: {finding['rule_id']}"
+             + (f" (also reported on the same line by {also})" if (also := also_label(finding.get("also_reported"))) else "")
+             + (f"; {finding['cwe']}" if finding.get("cwe") else "")]
+    lines.append(f"- What happens: {escape(words['message'].strip() or words['title'])}")
+    if words["risk"].strip():
+        lines.append(f"- Why it is dangerous: {escape(words['risk'].strip())}")
+    if words["suggestion"].strip():
+        lines.append("- Fix suggested by the review tool (a better approach is fine, but explain why): "
+                     f"{escape(words['suggestion'].strip())}")
+    return lines
+
+
+def _problem(finding: dict, lang: str = "zh_TW") -> list[str]:
+    if lang == "en":
+        return _problem_en(finding)
     where = f"{code(finding['file_path'])} 第 {finding['line_start']} 行"
     if (finding.get("line_end") or finding["line_start"]) > finding["line_start"]:
         where += f" 到 {finding['line_end']} 行"
@@ -140,6 +182,7 @@ def _problem(finding: dict) -> list[str]:
         where += f"({code(finding['symbol'])})"
     lines = [f"- 位置:{where}",
              f"- 嚴重度:{SEVERITY_NAMES.get(finding['severity'], finding['severity'])};規則:{finding['rule_id']}"
+             + (f"(同一行 {also} 也回報了同一個問題)" if (also := also_label(finding.get("also_reported"))) else "")
              + (f";{finding['cwe']}" if finding.get("cwe") else "")]
     # 欄位可能存在但是 None(資料庫或 JSON 的 null),不能直接 .strip()
     message, risk, suggestion = ((finding.get(key) or "").strip() for key in ("message", "risk", "suggestion"))
@@ -151,8 +194,33 @@ def _problem(finding: dict) -> list[str]:
     return lines
 
 
-def _surroundings(finding: dict, context: dict) -> list[str]:
+def _surroundings_en(context: dict) -> list[str]:
+    from codereview.reports.fixpack_en import flow_label
+
+    lines = []
+    if "usedBy" in context:
+        lines.append("- Modules that import this file directly (a change affects them directly): "
+                     f"{_listing(context.get('usedBy', []), lang='en')}")
+        lines.append(f"- Modules affected indirectly: {_listing(context.get('impact', []), lang='en')}")
+        lines.append(f"- Modules this file imports: {_listing(context.get('dependsOn', []), lang='en')}")
+    for flow in context.get("flows", [])[:4]:
+        inputs = ", ".join(flow_label(i["label"]) + (" (unvalidated external input)" if i.get("tainted") else "")
+                           for i in flow["inputs"]) or "none"
+        outputs = ", ".join(flow_label(o["label"]) + (" (dangerous operation)" if o.get("tainted") else "")
+                            for o in flow["outputs"]) or "none"
+        lines.append(f"- Data flow of {code(flow['symbol'])}: inputs {escape(inputs)}; outputs {escape(outputs)}")
+    if context.get("tables"):
+        lines.append(f"- Database tables this file reads or writes: {_listing(context['tables'], lang='en')}")
+    if context.get("sameFile"):
+        lines.append("- Other findings in the same file (do not handle them now, but do not make them worse): "
+                     + "; ".join(escape(item) for item in context["sameFile"][:6]))
+    return lines
+
+
+def _surroundings(finding: dict, context: dict, lang: str = "zh_TW") -> list[str]:
     """context:{usedBy, impact, dependsOn, flows, tables, sameFile}。都是選填。"""
+    if lang == "en":
+        return _surroundings_en(context)
     lines = []
     if "usedBy" in context:
         lines.append(f"- 直接匯入這個檔案的模組(改了會直接影響它們):{_listing(context.get('usedBy', []))}")
@@ -170,8 +238,15 @@ def _surroundings(finding: dict, context: dict) -> list[str]:
     return lines
 
 
-def _checks(finding: dict) -> list[str]:
+def _checks(finding: dict, lang: str = "zh_TW") -> list[str]:
     language = language_of(finding["file_path"])
+    if lang == "en":
+        from codereview.reports import fixpack_en as en
+
+        category = {"bug": "reliability", "logic": "reliability", "resource": "reliability",
+                    "data-consistency": "database"}.get(finding["category"], finding["category"])
+        return (en.checks(en.TEST_COMMANDS.get(language, en.DEFAULT_TEST_COMMAND))
+                + en.CATEGORY_CHECKS.get(category, en.CATEGORY_CHECKS["reliability"]) + [en.LAST_CHECK])
     command = TEST_COMMANDS.get(language, "專案的建置與測試指令")
     checks = [
         f"建置與既有測試:執行 {command}。全部要通過;修改前就失敗的測試要另外列出,不能算在這次。",
@@ -207,13 +282,57 @@ REPORT = [
 ]
 
 
+def _fix_prompt_en(finding: dict, context: dict, project: str, level: int, title: str, report_hint: str,
+                   extra: list[str] | None) -> str:
+    """fix_prompt 的英文版(第 36 代:英文介面匯出的修改包整份用英文)。"""
+    from codereview.reports import fixpack_en as en
+
+    h1, h2 = "#" * level, "#" * (level + 1)
+    out = [f"{h1} {title or 'Fix task: ' + escape(finding_words(finding, 'en')['title'])}", ""]
+    out.append("You are the engineering agent responsible for changing "
+               + (f"\"{escape(project)}\"" if project else "this project")
+               + ". These instructions come from a code review tool; it only describes the problem and has not changed "
+               "any code. Handle only the one finding below, follow \"Steps\", complete every item of "
+               "\"Definition of done\", and report as described in \"Report format\".")
+    out += ["", en.DATA_NOTICE]
+    if extra:
+        out += ["", *extra]
+    out += ["", f"{h2} Finding", "", *_problem(finding, "en")]
+    snippet = (finding.get("snippet") or "").rstrip()
+    if snippet == "(整個專案)":                       # 整個專案的問題:片段欄是工具的說明,不是程式碼
+        snippet = en.WHOLE_PROJECT
+    if snippet:
+        out += ["", f"Current code (starting at line {finding['line_start']}):", "",
+                *fence(snippet, LANGUAGE_TAGS.get(language_of(finding["file_path"]), ""))]
+    fix_at = context.get("fixAt") or {}
+    if fix_at.get("code"):
+        out += ["", f"Where it goes wrong: {code(fix_at['path'])} line {fix_at['line']} (the finding is reported at "
+                "the call; this is usually what needs to change):", "",
+                *fence(fix_at["code"], LANGUAGE_TAGS.get(language_of(fix_at["path"]), ""))]
+    around = _surroundings(finding, context, "en")
+    if around:
+        out += ["", f"{h2} Where this code sits in the project", "", *around]
+    out += ["", f"{h2} Rules you must follow", "", *[f"{i}. {rule}" for i, rule in enumerate(en.RULES, 1)]]
+    out += ["", f"{h2} Steps", "", *en.STEPS]
+    out += ["", f"{h2} Definition of done (do every item and include the results in the report; "
+                "reports without evidence are not accepted)", "",
+            *[f"- [ ] {check}" for check in _checks(finding, "en")]]
+    out += ["", f"{h2} Report format", ""]
+    out += [report_hint] if report_hint else [f"- {line}" for line in en.REPORT]
+    out.append("")
+    return "\n".join(out)
+
+
 def fix_prompt(finding: dict, context: dict | None = None, project: str = "", level: int = 1, title: str = "",
-               report_hint: str = "", extra: list[str] | None = None) -> str:
+               report_hint: str = "", extra: list[str] | None = None, lang: str = "zh_TW") -> str:
     """一個問題的完整修改指令(Markdown),可以直接貼給 AI 編程代理。level:最上層標題用幾個 #。
 
     extra:放在「問題」前面的段落(修改批次的任務資訊、這一輪的要求、前幾輪的紀錄)。
+    lang:"en" 整份用英文(第 36 代);其他照舊用繁體中文。
     """
     context = context or {}
+    if lang == "en":
+        return _fix_prompt_en(finding, context, project, level, title, report_hint, extra)
     h1, h2 = "#" * level, "#" * (level + 1)
     out = [f"{h1} {title or '修改任務:' + escape(finding['title'])}", ""]
     out.append("你是負責修改" + (f"「{escape(project)}」" if project else "這個專案") + "的工程代理。"

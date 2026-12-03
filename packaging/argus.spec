@@ -12,12 +12,15 @@ UI = ROOT / "ui"
 
 
 def ui_files():
-    """介面檔:不含 Design Studio 用的假後端(mock)與翻譯的原始檔(.ts、.json)。"""
+    """介面檔:不含 Design Studio 用的假後端(mock)與翻譯的原始檔(.ts、<代碼>.json)。
+    backend_<代碼>.json 要帶上:程式執行時會讀(英文的固定標籤與匯出的英文檔名、翻譯檔沒有的後端字;
+    第 38 代 R9-1 的冒煙測試發現打包版少了它)。"""
     out = []
     for path in UI.rglob("*"):
         if not path.is_file() or "mock" in path.parts or "__pycache__" in path.parts:
             continue
-        if path.suffix in (".ts", ".json") and path.parent.name == "i18n":
+        if path.parent.name == "i18n" and (path.suffix == ".ts" or
+                                           (path.suffix == ".json" and not path.name.startswith("backend_"))):
             continue
         if path.suffix in (".qmlproject", ".pyc"):
             continue
@@ -45,6 +48,9 @@ datas += [(str(ROOT / "src/codereview/knowledge/methods.json"), "codereview/know
 datas += [(str(ROOT / "src/codereview/desktop/system_map.json"), "codereview/desktop")]
 datas += [(str(ROOT / "src/codereview/reports/templates"), "codereview/reports/templates")]
 datas += [(str(ROOT / "src/codereview/sample/demo_shop.zip"), "codereview/sample")]          # 教學用的樣本專案
+# 實測執行專案的函式時,用 Argus.exe 當 python 執行這個腳本(trial/runner.py 的 HARNESS):要是磁碟上真的檔案,
+# 只在程式庫壓縮檔(PYZ)裡的話每一組資料都會「行程當掉」(第 38 代 R9-1 的冒煙測試發現)
+datas += [(str(ROOT / "src/codereview/trial/harness.py"), "codereview/trial")]
 datas += [(str(ROOT / "docs/legal"), "docs/legal"), (str(ROOT / "docs/使用說明.md"), "docs"), (str(ROOT / "LICENSE"), ".")]
 datas += collect_data_files("opencc")
 datas += collect_data_files("bandit")

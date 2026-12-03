@@ -217,10 +217,10 @@ Popup {
                             anchors.baseline: name.baseline
                             color: Constants.inkMuted
                             font.pixelSize: Constants.sizeTiny
-                            text: qsTr("%1 個檔案").arg(row.modelData.files)
+                            text: Constants.plural(qsTr("%1 個檔案").arg(row.modelData.files))
                                   + (row.modelData.changed + row.modelData.added > 0
                                      ? qsTr(",%1 個改過或新加").arg(row.modelData.changed + row.modelData.added) : "")
-                                  + (row.modelData.open > 0 ? qsTr(",%1 個問題").arg(row.modelData.open) : "")
+                                  + (row.modelData.open > 0 ? Constants.plural(qsTr(",%1 個問題").arg(row.modelData.open)) : "")
                         }
                         Txt {
                             anchors.left: rank.right

@@ -36,8 +36,8 @@ Item {
         maximumLineCount: 2
         elide: Text.ElideRight
         text: Backend.trialPool.loading ? qsTr("正在讀取專案裡的函式(大型專案要幾秒鐘)…")
-              : qsTr("%1 個函式可以直接測,其中 %2 個被檢測出問題。抽幾個出來實際跑一次。")
-                  .arg(Backend.trialPool.total).arg(Backend.trialPool.withIssues)
+              : Constants.plural(qsTr("%1 個函式可以直接測,其中 %2 個被檢測出問題。抽幾個出來實際跑一次。")
+                  .arg(Backend.trialPool.total).arg(Backend.trialPool.withIssues))
     }
     Txt {
         x: page.side
@@ -198,7 +198,7 @@ Item {
                              : row.modelData.issueCount > 0 ? Constants.high : Constants.inkFaint
                         text: row.modelData.running ? qsTr("執行中 %1/%2").arg(row.modelData.done).arg(row.modelData.total)
                             : row.modelData.done > 0 ? row.modelData.worstLabel
-                            : row.modelData.issueCount > 0 ? qsTr("%1 個問題").arg(row.modelData.issueCount) : qsTr("還沒執行")
+                            : row.modelData.issueCount > 0 ? Constants.plural(qsTr("%1 個問題").arg(row.modelData.issueCount)) : qsTr("還沒執行")
                     }
                 }
                 onClicked: Backend.selectTrial(modelData.symbol)
@@ -281,14 +281,15 @@ Item {
                             required property var modelData
                             spacing: 10
                             Txt {
-                                width: 34
+                                id: trialLevel
+                                width: Math.max(34, implicitWidth)       // 英文的 Critical 比兩個中文字寬
                                 text: Constants.tx(modelData.severityLabel)
                                 font.pixelSize: Constants.sizeSmall
                                 font.weight: Font.Bold
                                 color: Constants.severityColor(modelData.severity)
                             }
                             Txt {
-                                width: body.width - 44
+                                width: body.width - trialLevel.width - 10
                                 wrapMode: Text.WordWrap
                                 font.pixelSize: Constants.sizeSmall
                                 text: qsTr("%1(第 %2 行)").arg(modelData.title).arg(modelData.line)
@@ -330,8 +331,8 @@ Item {
                                 font.pixelSize: Constants.sizeSmall
                                 color: Constants.inkMuted
                                 text: Backend.trialDatabase.length > 0
-                                      ? qsTr("測試資料庫:依專案的資料表結構建了 %1 張表,每張 3 筆資料。函式的查詢是真的執行在這些資料上,每次執行都重建。")
-                                            .arg(Backend.trialDatabase.length)
+                                      ? Constants.plural(qsTr("測試資料庫:依專案的資料表結構建了 %1 張表,每張 3 筆資料。函式的查詢是真的執行在這些資料上,每次執行都重建。")
+                                            .arg(Backend.trialDatabase.length))
                                       : qsTr("這個專案沒有找到資料表結構,資料庫查詢會回傳一筆固定的假資料。")
                             }
                             ActionButton {

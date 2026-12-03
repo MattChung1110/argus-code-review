@@ -98,7 +98,8 @@ class FileRow(Base):
 
 
 # 一次檢測的問題分成哪幾種(歷史頁用)
-EMPTY_TALLY = {"open": 0, "open_critical": 0, "open_high": 0, "marked": 0, "reference": 0}
+# fresh:這次新出現(含復發)而且算進數字的(確認的、沒有標記的),和總覽「新出現」同一批(第 38 代 R8-1)
+EMPTY_TALLY = {"open": 0, "open_critical": 0, "open_high": 0, "marked": 0, "reference": 0, "fresh": 0}
 
 
 class FindingRow(Base):
@@ -124,6 +125,7 @@ class FindingRow(Base):
     verified: Mapped[bool] = mapped_column(Boolean, default=True)
     status: Mapped[str] = mapped_column(String(16), default="new")
     mark: Mapped[str] = mapped_column(String(32), default="")
+    also_reported: Mapped[str] = mapped_column(Text, default="")      # findings/merge.py:同一行另一個工具也回報了的規則
 
 
 class AuditRow(Base):
@@ -164,14 +166,19 @@ def local_time(value: str, length: int = 16) -> str:
     return moment.astimezone().strftime("%Y-%m-%d %H:%M:%S")[:length]
 
 
-def duration_text(seconds: float) -> str:
-    """把秒數寫成人看的:「45 秒」「3 分 05 秒」「1 小時 12 分」。"""
+_DURATION_UNITS = {"zh_TW": ("秒", "分", "小時"), "zh_CN": ("秒", "分", "小时"), "en": ("sec", "min", "hr")}
+
+
+def duration_text(seconds: float, language: str = "zh_TW") -> str:
+    """把秒數寫成人看的:「45 秒」「3 分 05 秒」「1 小時 12 分」。
+    language 是介面的內容語言(zh_TW、zh_CN、en):English 是「45 sec」「3 min 05 sec」「1 hr 12 min」。"""
+    sec, minute, hour = _DURATION_UNITS.get(language, _DURATION_UNITS["en"] if language else _DURATION_UNITS["zh_TW"])
     seconds = int(round(seconds))
     if seconds < 60:
-        return f"{seconds} 秒"
+        return f"{seconds} {sec}"
     if seconds < 3600:
-        return f"{seconds // 60} 分 {seconds % 60:02d} 秒"
-    return f"{seconds // 3600} 小時 {seconds % 3600 // 60:02d} 分"
+        return f"{seconds // 60} {minute} {seconds % 60:02d} {sec}"
+    return f"{seconds // 3600} {hour} {seconds % 3600 // 60:02d} {minute}"
 
 
 def _actor() -> str:
@@ -304,6 +311,10 @@ class Store:
         if "settings_json" not in {c["name"] for c in inspect(self.engine).get_columns("projects")}:
             with self.engine.begin() as connection:
                 connection.execute(text("ALTER TABLE projects ADD COLUMN settings_json TEXT DEFAULT '{}'"))
+        if "also_reported" not in {c["name"] for c in inspect(self.engine).get_columns("findings")}:
+            # 第 38 代 R4-1:同一行另一個工具也回報了的規則。舊的紀錄是空字串;舊版程式讀不到這一欄也不影響
+            with self.engine.begin() as connection:
+                connection.execute(text("ALTER TABLE findings ADD COLUMN also_reported TEXT DEFAULT ''"))
 
     def _project_id(self, session: Session, root, create: bool) -> int | None:
         key = _key(root)
@@ -772,6 +783,8 @@ class Store:
                 row.update(tallies.get(row["id"], dict(EMPTY_TALLY)))
                 if row["id"] in compacted:                       # 只留摘要的那幾次:數量用清理前存下來的
                     row.update(compacted[row["id"]], compacted=True)
+                    if "fresh" not in compacted[row["id"]]:     # 第 38 代以前清理的:沒有存,用當時的新增加復發
+                        row["fresh"] = row["new"] + row["reappeared"]
             return rows
 
     @staticmethod
@@ -792,10 +805,11 @@ class Store:
         舊的檢測用當時存下來的標記;最新一次用現在的標記(檢測之後才標記的也算),所以和總覽、問題頁的數字一致。
         """
         out: dict[int, dict] = {}
-        query = (select(FindingRow.scan_id, FindingRow.fingerprint, FindingRow.severity, FindingRow.verified, FindingRow.mark)
+        query = (select(FindingRow.scan_id, FindingRow.fingerprint, FindingRow.severity, FindingRow.verified, FindingRow.mark,
+                        FindingRow.status)
                  .join(Scan, Scan.id == FindingRow.scan_id).where(Scan.project_id == project_id))
         marks = None
-        for scan_id, fingerprint, severity, verified, stored_mark in session.execute(query):
+        for scan_id, fingerprint, severity, verified, stored_mark, status in session.execute(query):
             mark = stored_mark
             tally = out.setdefault(scan_id, dict(EMPTY_TALLY))
             if scan_id == latest_id:
@@ -809,6 +823,8 @@ class Store:
                 tally["marked"] += 1
             else:
                 tally["open"] += 1
+                if status in ("new", "reappeared"):
+                    tally["fresh"] += 1
                 if severity in ("critical", "high"):
                     tally["open_" + severity] += 1
         return out

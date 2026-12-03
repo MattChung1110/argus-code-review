@@ -87,11 +87,11 @@ QtObject {
     property var graph: {
         "columns": 3, "rows": 2,
         "nodes": [
-            { "id": "app.api.orders", "label": "orders", "path": "app/api/orders.py", "package": "app.api", "risk": 9.0, "loc": 420, "issues": 4, "col": 0, "row": 0, "dependsOn": ["app.service"], "usedBy": [], "impact": [] },
-            { "id": "app.cli", "label": "cli", "path": "app/cli.py", "package": "app", "risk": 0.0, "loc": 96, "issues": 0, "col": 0, "row": 1, "dependsOn": ["app.service"], "usedBy": [], "impact": [] },
-            { "id": "app.db", "label": "db", "path": "app/db.py", "package": "app", "risk": 21.5, "loc": 310, "issues": 6, "col": 1, "row": 0, "dependsOn": ["app.service", "app.util"], "usedBy": ["app.service"], "impact": ["app.api.orders", "app.cli", "app.service"] },
-            { "id": "app.service", "label": "service", "path": "app/service.py", "package": "app", "risk": 14.0, "loc": 540, "issues": 5, "col": 1, "row": 1, "dependsOn": ["app.db"], "usedBy": ["app.api.orders", "app.cli", "app.db"], "impact": ["app.api.orders", "app.cli", "app.db"] },
-            { "id": "app.util", "label": "util", "path": "app/util.py", "package": "app", "risk": 3.5, "loc": 120, "issues": 4, "col": 2, "row": 0, "dependsOn": [], "usedBy": ["app.db"], "impact": ["app.api.orders", "app.cli", "app.db", "app.service"] }
+            { "id": "app.api.orders", "label": "orders", "path": "app/api/orders.py", "package": "app.api", "risk": 9.0, "loc": 420, "issues": 4, "col": 0, "row": 0, "dependsOn": ["app.service"], "usedBy": [], "impact": [], "folder": "" },
+            { "id": "app.cli", "label": "cli", "path": "app/cli.py", "package": "app", "risk": 0.0, "loc": 96, "issues": 0, "col": 0, "row": 1, "dependsOn": ["app.service"], "usedBy": [], "impact": [], "folder": "" },
+            { "id": "app.db", "label": "db", "path": "app/db.py", "package": "app", "risk": 21.5, "loc": 310, "issues": 6, "col": 1, "row": 0, "dependsOn": ["app.service", "app.util"], "usedBy": ["app.service"], "impact": ["app.api.orders", "app.cli", "app.service"], "folder": "" },
+            { "id": "app.service", "label": "service", "path": "app/service.py", "package": "app", "risk": 14.0, "loc": 540, "issues": 5, "col": 1, "row": 1, "dependsOn": ["app.db"], "usedBy": ["app.api.orders", "app.cli", "app.db"], "impact": ["app.api.orders", "app.cli", "app.db"], "folder": "" },
+            { "id": "app.util", "label": "util", "path": "app/util.py", "package": "app", "risk": 3.5, "loc": 120, "issues": 4, "col": 2, "row": 0, "dependsOn": [], "usedBy": ["app.db"], "impact": ["app.api.orders", "app.cli", "app.db", "app.service"], "folder": "" }
         ],
         "edges": [
             { "source": 0, "target": 3, "cycle": false, "weight": 1 },
@@ -442,7 +442,11 @@ return True", "good": "except MailError:
             {"from": "t:users", "to": "m:app/db.py", "a": 6, "b": 4, "kind": "read", "tainted": false, "count": 1, "label": "find_user"},
             {"from": "m:app/api/orders.py", "to": "o:http", "a": 2, "b": 7, "kind": "output", "tainted": false, "count": 4, "label": "create_order"},
             {"from": "m:app/db.py", "to": "o:log", "a": 4, "b": 8, "kind": "output", "tainted": false, "count": 2, "label": "insert_order"}]}
+    property var flowGraphInfo: ({ "hidden": flowGraph.hidden, "tables": flowGraph.tables, "tablesTotal": flowGraph.tablesTotal,
+                                   "testModules": flowGraph.testModules || 0, "testsHidden": flowGraph.testsHidden || false, "rows": flowGraph.rows })
     property var flowNode: ({})
+    property bool flowHideTests: false
+    function setFlowHideTests(hide) { flowHideTests = hide }
     function selectFlowNode(id) {
         if (id === "") { flowNode = {}; return }
         for (var i = 0; i < flowGraph.nodes.length; i++)
@@ -702,6 +706,12 @@ return True", "good": "except MailError:
     property var launchAdvice: ({ "kind": "changed", "text": "只改了 3 個檔案(約 6%),建議只檢查異動,其他沿用上一次的結果,最快。" })
     function launchChecks(mode) { return [{ "level": "ok", "text": "需要的檢查工具都裝好了。" }, { "level": "warn", "text": "沒有設定 AI:這個方式裡 AI 的部分會跳過。" }] }
     function setProjectDefaultMode(mode) { projectDefaultMode = mode }
+    // 檢測台先選的方式:點過的優先;沒點過用預設,AI 不能用時不預選要 AI 的方式(和 backend.py 的 launchMode 一致)
+    property bool aiUsable: true
+    property string launchPicked: ""
+    readonly property string launchMode: launchPicked !== "" ? launchPicked
+        : (!aiUsable && ["standard", "deep", "full"].indexOf(projectDefaultMode) >= 0 ? "quick" : projectDefaultMode)
+    function chooseLaunchMode(mode) { launchPicked = mode }
     function featureCode(nodeId) { return { "ok": true, "title": "start", "path": "app/scan.py", "focus": 8, "more": 0, "reason": "", "lines": [{ "n": 8, "t": "def start(mode):" }, { "n": 9, "t": "    return run(mode)" }] } }
     function openInEditor(path) {}
     // 異常紀錄(設定頁)
@@ -889,6 +899,8 @@ return True", "good": "except MailError:
     function clearApiKey() { claudeKeySaved = false }
     function testOllama() { ollamaStatus = "已連上,找到 2 個模型。"; ollamaModels = ["qwen2.5-coder:14b", "llama3.3"] }
     function dismissNotice() { notice = "" }
+    // 快捷鍵的寫法跟著系統(真的後端在 macOS 把 Ctrl+K 寫成 ⌘K)
+    function keyText(keys) { return Qt.platform.os === "osx" ? keys.replace(/Ctrl\+/g, "⌘").replace(/Shift\+/g, "⇧") : keys }
 
     // ---- 立體網狀圖 ----
     property ListModel neuro: ListModel {
@@ -944,6 +956,7 @@ return True", "good": "except MailError:
     property var neuroGroups: ({"structure": [{"key": "app/api", "label": "app/api", "count": 9, "x": -0.557, "y": 3.275, "z": 0.814}, {"key": "app/services", "label": "app/services", "count": 7, "x": 2.154, "y": -1.476, "z": -2.208}, {"key": "app", "label": "app", "count": 6, "x": 0.166, "y": 3.405, "z": -0.276}, {"key": "tests", "label": "tests", "count": 6, "x": -0.607, "y": -3.365, "z": 0.055}, {"key": "app/db", "label": "app/db", "count": 5, "x": 2.362, "y": 1.712, "z": 1.785}, {"key": "web/src", "label": "web/src", "count": 5, "x": 0.562, "y": -3.35, "z": 0.4}, {"key": "scripts", "label": "scripts", "count": 2, "x": -2.177, "y": -1.519, "z": -2.157}], "category": [{"key": "security", "label": "資安", "count": 6, "x": 0.0, "y": 1.681, "z": -5.696}, {"key": "logic", "label": "邏輯錯誤", "count": 3, "x": 4.027, "y": 1.479, "z": -4.027}, {"key": "data-consistency", "label": "資料一致性", "count": 3, "x": 5.696, "y": 1.479, "z": 0.0}, {"key": "maintainability", "label": "可維護性", "count": 5, "x": 4.027, "y": 1.623, "z": 4.027}, {"key": "performance", "label": "效能", "count": 2, "x": 0.0, "y": 1.38, "z": 5.696}, {"key": "architecture", "label": "架構", "count": 1, "x": -4.027, "y": 1.24, "z": 4.027}, {"key": "error-handling", "label": "錯誤處理", "count": 4, "x": -5.696, "y": 1.557, "z": 0.0}, {"key": "resource", "label": "資源管理", "count": 2, "x": -4.027, "y": 1.38, "z": -4.027}, {"key": "", "label": "沒有問題", "count": 14, "x": 0.0, "y": 2.001, "z": 0.0}], "severity": [{"key": "critical", "label": "嚴重", "count": 1, "x": 0.0, "y": 1.24, "z": -6.028}, {"key": "high", "label": "高", "count": 4, "x": 6.028, "y": 1.557, "z": 0.0}, {"key": "medium", "label": "中", "count": 8, "x": 0.0, "y": 1.78, "z": 6.028}, {"key": "low", "label": "低", "count": 13, "x": -6.028, "y": 1.97, "z": 0.0}, {"key": "", "label": "沒有問題", "count": 14, "x": 0.0, "y": 2.001, "z": 0.0}]})
     property real neuroRadius: 8.713
     property int neuroHidden: 0
+    property int neuroTotal: neuroIndex.length + neuroHidden
     property int neuroFocus: state === "scanning" ? 12 : -1
     property string scanningPath: state === "scanning" ? projectPath : ""
     property string fixPrompt: "# 修改任務:以字串組合 SQL,可能遭 SQL 注入\n\n你是負責修改「OrderService」的工程代理。這份指令來自程式碼檢測工具,它只描述問題,沒有改過任何程式。請只處理下面這一個問題,照「步驟」做,做完「修改後的查核」,最後依「回報格式」回報。\n\n## 問題\n- 位置:`app/db.py` 第 6 行 到 7 行(`app.db.get_user`)\n- 嚴重度:嚴重;規則:B608;CWE-89\n- 發生什麼事:使用者輸入的 user_id 直接用 % 組進 SQL 字串。\n- 為什麼危險:攻擊者可以在 user_id 放入 ' OR '1'='1,讀出或刪除整張資料表。\n- 檢測工具建議的修法(可以用更好的做法,但要說明理由):改用參數化查詢:cur.execute(\"SELECT * FROM users WHERE id = ?\", (user_id,))\n\n目前的程式(從第 6 行開始):\n\n```\ncur = conn.cursor()\ncur.execute(\"SELECT * FROM users WHERE id = '%s'\" % user_id)\n```\n\n## 這段程式在專案裡的位置\n- 直接匯入這個檔案的模組(改了會直接影響它們):`app.service`、`app.api.orders`\n- 間接也會受影響的模組:`app.main`\n- 這個檔案匯入的模組:`app.config`\n- 這個檔案讀寫的資料表:`users`\n\n## 修改時必須遵守的規則\n1. 只改解決這個問題需要的地方。不要順手重構、改名、調整格式或升級套件。\n2. 不要改變對外的行為:函式名稱、參數、回傳值的型別與意義、丟出的例外。如果一定要改,先列出所有呼叫端,並在同一次修改裡一起改好。\n3. 不要用關掉檢查的方式讓問題消失:不能加 `# noqa`、`# nosec`、`// eslint-disable`、`@SuppressWarnings`,不能刪除或跳過測試。\n4. 不要接住例外之後什麼都不做,也不要把錯誤改成回傳 None 或空值來掩蓋。\n5. 不要新增相依套件。真的需要的話先停下來問使用者。\n6. 如果讀完程式後判斷這不是問題(誤報),不要修改,直接在回報裡說明理由和證據。\n7. 有不確定的地方(需求不明、找不到呼叫端、測試跑不起來)就停下來問,不要猜。\n\n## 步驟\n1. 先讀懂:讀完這個檔案裡相關的整個函式或類別,再讀上面列出的呼叫端怎麼使用它。還不要動手。\n2. 說出成因:用一兩句話寫出問題真正的原因,以及你打算怎麼改、會動到哪些檔案。\n3. 先寫測試:寫一個現在會失敗的測試來重現問題(做得到的話)。\n4. 修改:做最小的修改讓測試通過。\n5. 查核:逐項完成下面的「修改後的查核」。任何一項失敗就回到第 4 步,不要帶著失敗交付。\n6. 回報:依「回報格式」寫出結果。\n\n## 修改後的查核(每一項都要做,並回報結果)\n- [ ] 建置與既有測試:執行 python -m pytest(有設定 Ruff 或 mypy 的話也要跑)。全部要通過;修改前就失敗的測試要另外列出,不能算在這次。\n- [ ] 新增一個測試來證明問題修好了:它在修改前會失敗、修改後會通過。做不到的話要說明原因,並寫出手動驗證的步驟。\n- [ ] 逐一檢查呼叫端:上面列出的每一個受影響模組,確認它們呼叫這段程式的方式(參數、回傳值、例外)仍然成立。\n- [ ] 看一次完整的 diff:只能包含解決這個問題需要的修改。出現無關的檔案、格式變動或改名就還原。\n- [ ] 搜尋整個專案有沒有同樣的寫法。找到的列在回報裡,不要順手改(除非它們和這個問題是同一個函式)。\n- [ ] 用惡意的輸入實際測一次(例如 SQL 注入用 `' OR '1'='1`、指令注入用 `; ls`、路徑用 `../../etc/passwd`、XSS 用 `<script>`),確認已經無效。\n- [ ] 用正常的輸入(含中文、空白、引號、很長的字串)測一次,確認原本的功能沒有壞。\n- [ ] 確認沒有把密碼、金鑰或個資寫進程式、紀錄檔或錯誤訊息。\n- [ ] 最後請使用者用程式碼檢測工具重新檢測一次:這個問題應該列在「已修好」,而且「新增」不能多出問題。\n\n## 回報格式\n- 結論:已修好、判斷是誤報、或做不到(擇一)。\n- 原因:問題真正的成因,一兩句話。\n- 修改內容:每個檔案改了什麼、為什麼這樣改。\n- 影響範圍:檢查了哪些呼叫端,各自的結論。\n- 查核結果:上面每一項查核各自的結果(通過、失敗、沒有做與原因),附上實際執行的指令與輸出的重點。\n- 還有的風險:沒有涵蓋到的情況、需要人工確認的地方、專案裡其他同樣的寫法。\n"
@@ -1081,8 +1094,30 @@ return True", "good": "except MailError:
     function searchSymbols(text) {
         return [{ "node": 3, "k": 1, "name": "cancel_order", "kind": "function", "path": "app/api/orders.py", "issues": 0 }]
     }
+    // 網狀圖的搜尋也找沒畫出來的檔案(R5-1):這份假資料的沒畫出來的檔案
+    property var neuroHiddenFiles: []
+    function neuroFindHidden(text, kind) {
+        var rows = []
+        for (var i = 0; i < neuroHiddenFiles.length; i++) {
+            var f = neuroHiddenFiles[i]
+            if (kind === "issues" && f.issues === 0) continue
+            if (kind === "core" && !f.core) continue
+            if (["critical", "high", "medium", "low"].indexOf(kind) >= 0 && f.severity !== kind) continue
+            if (text !== "" && f.path.toLowerCase().indexOf(text.toLowerCase()) < 0) continue
+            rows.push(f)
+        }
+        return { "total": (text === "" && kind === "") ? 0 : rows.length, "rows": (text === "" && kind === "") ? [] : rows.slice(0, 80) }
+    }
+    property var neuroIncluded: []
+    function neuroInclude(paths) { neuroIncluded = paths }
+    function tidyMemory(graphics) {}
+    signal makeRoom()
+    function makeRoomFor3d() { makeRoom() }
 
     property var neuroCalls: [[0, 0, 3, 1], [1, 1, 10, 1], [2, 2, 17, 1], [3, 0, 24, 1], [4, 1, 31, 1], [5, 2, 38, 1], [6, 0, 5, 1], [7, 1, 12, 1], [8, 2, 19, 1], [9, 0, 26, 1], [10, 1, 33, 1], [11, 2, 0, 1], [12, 0, 7, 1], [13, 1, 14, 1], [14, 2, 21, 1], [15, 0, 28, 1], [16, 1, 35, 1], [17, 2, 2, 1], [18, 0, 9, 1], [19, 1, 16, 1], [20, 2, 23, 1], [21, 0, 30, 1], [22, 1, 37, 1], [23, 2, 4, 1], [24, 0, 11, 1], [25, 1, 18, 1], [26, 2, 25, 1], [27, 0, 32, 1], [28, 1, 39, 1], [29, 2, 6, 1], [30, 0, 13, 1], [31, 1, 20, 1], [32, 2, 27, 1], [33, 0, 34, 1], [34, 1, 1, 1], [35, 2, 8, 1], [36, 0, 15, 1], [37, 1, 22, 1], [38, 2, 29, 1], [39, 0, 36, 1], [0, 0, 5, 2], [2, 0, 27, 2], [4, 0, 9, 2], [6, 0, 31, 2], [8, 0, 13, 2], [10, 0, 35, 2], [12, 0, 17, 2], [14, 0, 39, 2], [16, 0, 21, 2], [18, 0, 3, 2], [20, 0, 25, 2], [22, 0, 7, 2], [24, 0, 29, 2], [26, 0, 11, 2], [28, 0, 33, 2], [30, 0, 15, 2], [32, 0, 37, 2], [34, 0, 19, 2], [36, 0, 1, 2], [38, 0, 23, 2]]
 
     property var modeCoverage: {"mode": "standard", "level": 2, "modeLabel": "標準", "rows": [{"name": "危險的寫法、弱加密、部署設定、有漏洞的套件", "since": 0, "did": true, "caught": 9, "text": "抓到 9 個", "miss": "只認得出已知的寫法。"}, {"name": "外部輸入流到危險操作(含經過別的函式、物件屬性)", "since": 0, "did": true, "caught": 2, "text": "抓到 2 個", "miss": "執行時才決定呼叫誰的追不到。"}, {"name": "邏輯改壞了:同樣的輸入,結果和以前不同", "since": 1, "did": true, "caught": 1, "text": "抓到 1 個", "miss": "模擬資料沒有走到的那幾行抓不到。"}, {"name": "AI 讀程式找到的問題:邏輯、錯誤處理、並行、資源", "since": 2, "did": true, "caught": 6, "text": "抓到 6 個", "miss": "AI 會漏、也會誤報。"}, {"name": "跨檔案的問題;第二個 AI 反方審查", "since": 3, "did": false, "caught": 0, "text": "這次的檢測方式不包含這一項", "miss": ""}, {"name": "處理外部請求的函式有沒有確認身分與權限", "since": 4, "did": false, "caught": 0, "text": "這次的檢測方式不包含這一項", "miss": "這是 AI 的判斷,不是規則。"}], "modes": [{"key": "quick", "label": "快速"}, {"key": "dynamic", "label": "實測"}, {"key": "standard", "label": "標準"}, {"key": "deep", "label": "深度"}, {"key": "full", "label": "完整"}]}
+    // 可信度頁一次讀四份(真的後端在背景算;loading 為真時頁面蓋上「正在計算…」)
+    property var trustPanels: ({ "loading": false, "noiseFilter": noiseFilter, "modeCoverage": modeCoverage,
+                                 "ruleStats": ruleStats, "cwe25": cweCoverage, "audit": auditRows, "auditCheck": auditCheck })
 }

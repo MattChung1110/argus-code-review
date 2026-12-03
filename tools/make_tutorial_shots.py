@@ -6,6 +6,8 @@
 
 用法:python tools/make_tutorial_shots.py --home C:\\ArgusData\\tutorial --lang zh_TW en zh_CN
 輸出:ui/CodeReviewContent/images/tutorial/<語言>/*.jpg 與 worksheet.md(工作單的開頭,教學頁直接顯示)
+英文介面匯出的是英文的修改包(第 36 代起),所以英文的 worksheet.md 是英文的,模擬的回報也用英文填。
+要在真的視窗上拍(不要設 QT_QPA_PLATFORM=offscreen):offscreen 找不到微軟正黑體 UI,字會換成 Bahnschrift,3D 也畫不出來。
 """
 from __future__ import annotations
 
@@ -195,29 +197,67 @@ def areas_from(items: dict[str, list], lang: str) -> dict[str, list]:
     return out
 
 
-def fill_report(template: str) -> str:
-    """模擬 AI 代理:照工作單改好之後,把每個任務的結果填進回報範本。"""
+# 英文介面的修改包是英文的(第 36 代起):模擬的代理也用英文回報;問題標題是英文的,用英文的關鍵字對
+REPLY_FIXED_EN = {
+    "SQL": ("External input was formatted into the SQL string", "Parameterised query (? placeholder), value passed as a parameter",
+            "shop/api.py:17, shop/api.py:44", REPLY_FIXED["SQL"][3]),
+    "B608": ("Same as above: SQL built from a string", "Parameterised query", "shop/api.py:17", REPLY_FIXED["B608"][3]),
+    "B602": ("shell=True with external input", "List arguments without a shell; host checked to letters, digits, dots and dashes",
+             "shop/api.py:31-34", REPLY_FIXED["B602"][3]),
+    "system command": REPLY_FIXED["system command"],
+    "timeout": REPLY_FIXED["timeout"],
+    "AWS": ("Key written in the code", "Read it from an environment variable; asked the admin to revoke this key",
+            "shop/config.py:5", REPLY_FIXED["AWS"][3]),
+    "Password": REPLY_FIXED["Password"],
+    "password": REPLY_FIXED["Password"],
+    "B105": REPLY_FIXED["Password"],
+    "file path": REPLY_FIXED["file path"],
+    "encoding": REPLY_FIXED["encoding"],
+}
+# 回報範本的欄位與結論(兩種語言):(未處理, 已修正, 不值得修改, 根本原因, 怎麼改, 修改的檔案, 測試, 理由, 還有的風險, 開工確認, 代理, 完成時間)
+REPORT_WORDS = {
+    "zh_TW": ("- 結論:未處理", "- 結論:已修正", "- 結論:不值得修改", "- 根本原因:", "- 怎麼改:", "- 修改的檔案:",
+              "- 測試:", "- 理由:", "- 還有的風險:", "- 開工確認:", "- 代理:", "- 完成時間:"),
+    "en": ("- Conclusion: Not handled", "- Conclusion: Fixed", "- Conclusion: Won't fix", "- Root cause:", "- Fix approach:",
+           "- Files changed:", "- Tests:", "- Reason:", "- Remaining risk:", "- Start confirmed:", "- Agent:", "- Finished:"),
+}
+REPORT_TEXT = {
+    "zh_TW": ("python -m pytest → 6 passed;新增 test_orders_rejects_injection", "無",
+              "不影響任何功能,只是寫法提醒;要改得動到好幾個呼叫端,目前沒有測試能證明改完行為不變。"),
+    "en": ("python -m pytest -> 6 passed; added test_orders_rejects_injection", "none",
+           "No effect on behaviour, only a style note; fixing it touches several callers and no test proves the behaviour stays the same."),
+}
+
+
+def fill_report(template: str, lang: str = "zh_TW") -> str:
+    """模擬 AI 代理:照工作單改好之後,把每個任務的結果填進回報範本(英文介面的範本是英文的)。"""
+    lang = "en" if lang == "en" else "zh_TW"
+    (todo, fixed, wontfix, cause_k, how_k, files_k, tests_k, reason_k, risk_k,
+     start_k, agent_k, done_k) = REPORT_WORDS[lang]
+    tests, risk, reason = REPORT_TEXT[lang]
+    replies = REPLY_FIXED_EN if lang == "en" else REPLY_FIXED
+    sep = " " if lang == "en" else ""                 # 英文的欄位冒號後面空一格
+
+    def put(block: str, key: str, value: str) -> str:
+        return block.replace(f"{key}\n", f"{key}{sep}{value}\n")
+
     out = []
     for block in re.split(r"(?=^## T\d{3})", template, flags=re.M):
         match = re.search(r"<!-- (.*?)-->", block)
         title = match.group(1) if match else ""
-        reply = next((v for k, v in REPLY_FIXED.items() if k in title), None)
+        reply = next((v for k, v in replies.items() if k in title), None)
         if block.startswith("## T") and reply:
             cause, how, files, diff = reply
-            block = (block.replace("- 結論:未處理", "- 結論:已修正").replace("- 根本原因:\n", f"- 根本原因:{cause}\n")
-                     .replace("- 怎麼改:\n", f"- 怎麼改:{how}\n").replace("- 修改的檔案:\n", f"- 修改的檔案:{files}\n")
-                     .replace("```diff\n```", f"```diff\n{diff}\n```")
-                     .replace("- 測試:\n", "- 測試:python -m pytest → 6 passed;新增 test_orders_rejects_injection\n")
-                     .replace("- 還有的風險:\n", "- 還有的風險:無\n"))
+            block = block.replace(todo, fixed).replace("```diff\n```", f"```diff\n{diff}\n```")
+            for key, value in ((cause_k, cause), (how_k, how), (files_k, files), (tests_k, tests), (risk_k, risk)):
+                block = put(block, key, value)
         elif block.startswith("## T"):
-            block = (block.replace("- 結論:未處理", "- 結論:不值得修改")
-                     .replace("- 理由:\n", "- 理由:不影響任何功能,只是寫法提醒;要改得動到好幾個呼叫端,目前沒有測試能證明改完行為不變。\n")
-                     .replace("- 還有的風險:\n", "- 還有的風險:無\n"))
+            block = put(put(block.replace(todo, wontfix), reason_k, reason), risk_k, risk)
         out.append(block)
     text = "".join(out)
-    text = re.sub(r"- 開工確認:.*", "- 開工確認:2026-12-01 10:05", text)
-    text = re.sub(r"- 代理:.*", "- 代理:Claude Code", text)
-    return re.sub(r"- 完成時間:.*", "- 完成時間:2026-12-01 10:40", text)
+    text = re.sub(rf"^{re.escape(start_k)}.*", f"{start_k}{sep}2026-12-01 10:05", text, flags=re.M)
+    text = re.sub(rf"^{re.escape(agent_k)}.*", f"{agent_k}{sep}Claude Code", text, flags=re.M)
+    return re.sub(rf"^{re.escape(done_k)}.*", f"{done_k}{sep}2026-12-01 10:40", text, flags=re.M)
 
 
 def shoot(lang: str, home: Path) -> None:
@@ -309,7 +349,12 @@ def child(lang: str, home: Path) -> None:
     backend.openSampleProject()
     shot("02-launch", 4)
     backend.startScan("quick")
-    shot("03-scanning", 1.2)
+    # 等到第三個階段(架構圖)才拍:前兩個階段還在找檔案,網狀圖是空的;樣本很小,整個檢測只要幾秒
+    for _ in range(200):
+        pump(0.05)
+        if backend.property("stageIndex") >= 2 or backend._worker is None:
+            break
+    shot("03-scanning", 0.3)
     wait_scan()
     backend.setPage("overview")
     shot("04-overview", 4)
@@ -328,16 +373,24 @@ def child(lang: str, home: Path) -> None:
     template = Path(backend.write_fix_plan(str(sheet), rows))
     text = sheet.read_text(encoding="utf-8")
     head = text[:text.index("\n---", text.index("| T0"))] if "| T0" in text else text[:3000]
-    (target / "worksheet.md").write_text(head.strip() + "\n", encoding="utf-8")
+    (target / "worksheet.md").write_text(head.strip() + "\n", encoding="utf-8", newline="\n")
     backend.setPage("findings")
     shot("07-fixpack", 3)
     # 模擬 AI 代理:照工作單改樣本、填好回報
     root = Path(backend._project_path)
     (root / "shop" / "api.py").write_text(FIXED_API, encoding="utf-8")
     (root / "shop" / "config.py").write_text(FIXED_CONFIG, encoding="utf-8")
-    report = out / "demo_shop_report.md"
-    report.write_text(fill_report(template.read_text(encoding="utf-8")), encoding="utf-8")
-    backend.load_fix_report(str(report))
+    # 照工作單指定的檔名存(英文介面是 demo_shop_report_<批次>.md),對話框才不會多一條「檔名不對」的提醒
+    report = out / (backend.report_name(backend._last_batch) or "demo_shop_report.md")
+    report.write_text(fill_report(template.read_text(encoding="utf-8"), lang), encoding="utf-8")
+    # 和按「匯入回報」一樣在背景讀檔與確認(第 37 代),做完才打開對話框
+    if backend.start_fix_report_import(str(report)):
+        for _ in range(300):
+            pump(0.1)
+            if getattr(backend, "_job", None) is None:
+                break
+    else:
+        backend.load_fix_report(str(report))
     shot("08-import", 3)
     backend.applyFixReport()
     pump(2)
@@ -393,7 +446,8 @@ def child(lang: str, home: Path) -> None:
     import json
 
     (home / "items.json").write_text(json.dumps(dumps, ensure_ascii=False), encoding="utf-8")
-    (target / "areas.json").write_text(json.dumps(areas_from(dumps, lang), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    (target / "areas.json").write_text(json.dumps(areas_from(dumps, lang), ensure_ascii=False, indent=1) + "\n", encoding="utf-8",
+                                         newline="\n")
     if leaks:
         print("畫面上看得到這台電腦的路徑,截圖不能用:", *leaks[:10], sep="\n")
         raise SystemExit(1)
@@ -413,7 +467,7 @@ def main() -> int:
         for lang in args.lang:
             items = json.loads((Path(args.home) / lang / "items.json").read_text(encoding="utf-8"))
             (OUT / lang / "areas.json").write_text(json.dumps(areas_from(items, lang), ensure_ascii=False, indent=1) + "\n",
-                                                   encoding="utf-8")
+                                                   encoding="utf-8", newline="\n")
         return 0
     if args.child:
         child(args.child, Path(args.home))

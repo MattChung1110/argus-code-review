@@ -9,6 +9,7 @@ from markupsafe import Markup
 
 from codereview.analyzers.external import TOOL_LABELS
 from codereview.desktop.insights import layout_graph
+from codereview.findings.merge import rule_text
 from codereview.models import SEVERITY_LABELS
 from codereview.desktop.insights import CATEGORY_LABELS
 from codereview.desktop.neuro import brain_layout, links_from_graph
@@ -40,9 +41,16 @@ def build_report_context(store: Store, scan_id: int, language: str = "zh_TW") ->
     from codereview.storage.db import local_time
 
     scan = {**scan, "finished_at": local_time(scan["finished_at"]), "started_at": local_time(scan["started_at"])}
+    light = len(findings) > LIGHT_AT
+    if light:
+        findings = lighten(findings)
     context = {
-        "scan": scan, "findings": findings, "counts": counts, "graph_svg": Markup(graph_svg(layout)),
-        "neuro_svg": Markup(neuro_svg(web)), "neuro_hidden": web["hidden"],
+        "light": light, "snippet_lines": SNIPPET_LINES, "rule_notes": [],
+        # 兩張圖是 Argus 自己畫的 SVG,裡面的檔名與標籤都先 escape 過(exports.graph_svg / neuro_svg)
+        "scan": scan, "findings": findings, "counts": counts,
+        "graph_svg": Markup(graph_svg(layout, language)),  # argus: ignore[B704] 自己產生、標籤已跳脫的 SVG
+        "neuro_svg": Markup(neuro_svg(web, language)),  # argus: ignore[B704] 自己產生、標籤已跳脫的 SVG
+        "neuro_hidden": web["hidden"],
         "diff": scan["diff"],
         "history": [{**row, "finished_at": local_time(row["finished_at"])} for row in store.scans_of(scan["root_path"])],
         "severity_labels": SEVERITY_LABELS, "status_labels": STATUS_LABELS, "mark_labels": MARK_LABELS,
@@ -55,8 +63,66 @@ def build_report_context(store: Store, scan_id: int, language: str = "zh_TW") ->
         "tiers": {fp: g.get("label", "") for fp, g in extra.get("trust", {}).items()},
         "review_labels": {d.get("fingerprint", ""): label_text(label_of(d)) for d in findings},
         "people": _people(scan, findings, store.scans_of(scan["root_path"]), extra),
+        # 規則欄:同一行另一個工具也回報、合進這一個的規則也列出來(TAINT-CMD + B602;第 38 代 R4-1)
+        "rule_text": rule_text,
     }
-    return _english(context) if language == "en" else context
+    context = _english(context) if language == "en" else context
+    if light:
+        context["findings"] = [{**f, "snippet": _pre_text(f["snippet"])} if f.get("snippet") else f
+                               for f in context["findings"]]
+        context["rule_notes"] = rule_notes(context["findings"])
+    return context
+
+
+def _pre_text(text: str) -> Markup:
+    """放在 <pre> 裡的程式碼只跳脫 & < >(引號在元素的文字裡不用跳脫;大報告裡 &#39; 與 &#34; 會讓片段大三成)。"""
+    return Markup(text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))  # argus: ignore[B704] 已跳脫 & < >,只放在元素文字裡
+
+
+def rule_notes(findings: list[dict]) -> list[dict]:
+    """大報告的「規則說明」:每個規則的風險、修正建議、參考寫一次(lighten 標了 shared 的問題就不再重複)。"""
+    notes: dict[str, dict] = {}
+    for f in findings:
+        if f.get("shared") and f["rule_id"] not in notes:
+            notes[f["rule_id"]] = {key: f.get(key) or "" for key in ("rule_id", "risk", "suggestion", "cwe")}
+    return sorted(notes.values(), key=lambda n: n["rule_id"])
+
+
+# 第 38 代:大專案的報告變輕(三萬多個問題的報告原本 41 MB,一半是程式碼片段;複雜度的問題把整個函式放進片段)。
+# 問題超過 LIGHT_AT 個時才會這樣做:一般專案(樣本專案)的報告一個字都不變。
+LIGHT_AT = 2000
+SNIPPET_LINES = 20             # 片段最多列幾行
+LINE_CHARS = 300               # 一行最多幾個字(一行很長的壓縮檔)
+
+
+def lighten(findings: list[dict]) -> list[dict]:
+    """大報告:同一個規則的風險、建議、參考只寫一次(標 shared,列在「規則說明」);
+    同一個檔案裡一模一樣的片段只放第一次,後面的寫「和 檔案:行 的問題相同」;太長的片段只列前 SNIPPET_LINES 行、每行最多 LINE_CHARS 個字(並寫明共幾行,完整的在 JSON 匯出與 Argus 的問題頁)。
+    其他欄位不動。"""
+    seen: dict[tuple[str, str], str] = {}
+    rules: dict[str, tuple] = {}
+    out = []
+    for f in findings:
+        note = (f.get("risk") or "", f.get("suggestion") or "", f.get("cwe") or "")
+        if any(note) and rules.setdefault(f["rule_id"], note) == note:
+            f = {**f, "shared": True}           # 風險、建議、參考和這個規則的第一個問題一樣:寫在「規則說明」一次
+        snippet = f.get("snippet") or ""
+        if not snippet or snippet == WHOLE_PROJECT:
+            out.append(f)
+            continue
+        key = (f["file_path"], snippet)
+        first = seen.get(key)
+        if first is not None:
+            out.append({**f, "snippet": "", "snippet_same": first})
+            continue
+        seen[key] = f"{f['file_path']}:{f['line_start']}"
+        lines = snippet.split("\n")
+        shown = [line if len(line) <= LINE_CHARS else line[:LINE_CHARS] + "…" for line in lines[:SNIPPET_LINES]]
+        if shown != lines:
+            out.append({**f, "snippet": "\n".join(shown), "snippet_cut": len(lines)})
+        else:
+            out.append(f)
+    return out
 
 
 def _people(scan: dict, findings: list[dict], history: list[dict], extra: dict) -> dict:
@@ -120,7 +186,8 @@ def _english(context: dict) -> dict:
 
     local = Localizer("en")
     texts = ("message", "risk", "suggestion")
-    findings = [{**f, "title": local.title(f["title"]), **{k: local.text(f.get(k) or "") for k in texts}}
+    findings = [{**f, "title": local.title(f["title"]), **{k: local.text(f.get(k) or "") for k in texts},
+                 "snippet": WHOLE_PROJECT_EN if f.get("snippet") == WHOLE_PROJECT else f.get("snippet")}
                 for f in context["findings"]]
     gate = context["gate"]
     if gate:
@@ -139,7 +206,9 @@ def _english(context: dict) -> dict:
 
         trust = {**trust, "policy": by_sentence(trust.get("policy", ""), "en", "POLICY", "POLICY_PARTS"),
                  "coverage": coverage.matrix(trust.get("toolStates"), trust.get("mode", ""), "en"),
-                 "tool_versions": [(TOOL_EN.get(name, name), version) for name, version in trust.get("tool_versions", [])]}
+                 "tool_versions": [(TOOL_EN.get(name, name), _report_en(version))
+                                   for name, version in trust.get("tool_versions", [])],
+                 **_trust_english(trust)}
     return {**context, "findings": findings, "gate": gate, "summary": summary, "diff": diff, "trust": trust,
             "stale": [{**s, "title": local.title(s.get("title", ""))} for s in context["stale"]],
             "skipped_tools": [_tool_en(name) for name in context["skipped_tools"]],
@@ -147,6 +216,37 @@ def _english(context: dict) -> dict:
             "mark_labels": english_of(MARK_LABELS),
             "tiers": {fp: EN_TIER.get(label, label) for fp, label in context["tiers"].items()},
             "review_labels": {fp: local.label(label) for fp, label in context["review_labels"].items()}}
+
+
+# 「整個專案」的問題(沒有測試、沒有 CI)沒有程式碼片段,片段欄放的是這句說明,不是使用者的程式碼
+WHOLE_PROJECT, WHOLE_PROJECT_EN = "(整個專案)", "(whole project)"
+
+
+def _report_en(text: str) -> str:
+    from codereview.desktop.sentences import to_english
+
+    return to_english(text, "REPORT", "REPORT_PARTS") if text else text
+
+
+def _trust_english(trust: dict) -> dict:
+    """「可以相信到什麼程度」那一段裡程式組出來的中文:算分方式、送到哪裡、遮掉什麼、架構圖的限制、和上次的差別。"""
+    from codereview.desktop.report_en import FORMULA, MASK_EN
+
+    changed = {}
+    if trust.get("score"):
+        changed["score"] = {**trust["score"], "formula": FORMULA}
+    egress = trust.get("egress") or {}
+    if egress:
+        changed["egress"] = {**egress, "destination": _report_en(egress.get("destination", ""))}
+        changed["masked"] = ", ".join(f"{MASK_EN.get(k, k)} {v}" for k, v in egress.get("masked", {}).items())
+    units = trust.get("units") or {}
+    if units:
+        changed["units"] = {**units, "styleLabel": _report_en(units.get("styleLabel", "")),
+                            "limits": [" ".join(_report_en(text) for text in units["limits"])] if units.get("limits") else []}
+    # 中文的句子直接接在一起;英文的一句一句之間要空一格(樣板和中文的一樣,所以在這裡先接好)
+    notes = [_report_en(note) for note in trust.get("provenance_diff", [])]
+    changed["provenance_diff"] = [" ".join(notes)] if notes else []
+    return changed
 
 
 def _tool_en(name: str) -> str:

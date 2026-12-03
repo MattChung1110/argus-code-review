@@ -153,10 +153,14 @@ def latest_release_url() -> str:
 
 def version_key(version: str) -> tuple:
     """0.2.10 比 0.2.9 新;只比數字的部分(v 開頭、後面的 rc1 之類不算)。"""
-    import re
-
-    head = re.match(r"v?(\d+(?:\.\d+)*)", version.strip())
-    return tuple(int(part) for part in head.group(1).split(".")) if head else ()
+    text = version.strip()[:40].lstrip("vV")
+    head = ""
+    for char in text:                       # 開頭連續的數字與點(不用正規表示式:輸入來自網路,不給卡死的機會)
+        if not (char.isdigit() or char == "."):
+            break
+        head += char
+    parts = [part for part in head.split(".") if part.isdigit()]
+    return tuple(int(part) for part in parts)
 
 
 def _from_github(data: dict) -> dict | None:

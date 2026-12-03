@@ -15,6 +15,27 @@ ComboBox {
     font.pixelSize: Constants.sizeBody
     hoverEnabled: true
 
+    // 最長的選項放得下要多寬(左右留白與箭頭都算進去):外面排版時用 Math.min(fitWidth, 上限),
+    // 字短的語言不佔位置,字長的語言(日文、德文)也不會被 … 收起來(R7-1)
+    readonly property real fitWidth: {
+        var widest = 0
+        var options = model
+        if (!(metrics.font.pixelSize > 0))           // 讀 metrics.font:字型設好之後重算(advanceWidth 是函式,不會自己更新)
+            return 0
+        if (options && options.length !== undefined) {
+            for (var i = 0; i < options.length; i++) {
+                var label = options[i] && options[i].text !== undefined ? String(options[i].text) : String(options[i])
+                widest = Math.max(widest, metrics.advanceWidth(label))
+            }
+        }
+        return Math.ceil(widest) + 12 + 28 + 4
+    }
+    FontMetrics { id: metrics; font: picker.font }
+    // 被 … 收起來時,滑過去看得到完整的選項(外面自己設了提示時用外面的)
+    ToolTip.visible: hovered && shown.truncated && !popup.visible
+    ToolTip.delay: 400
+    ToolTip.text: displayText
+
     function pick(value) {
         var found = indexOfValue(value)
         if (found >= 0)
@@ -22,6 +43,7 @@ ComboBox {
     }
 
     contentItem: Text {
+        id: shown
         leftPadding: 12
         rightPadding: 28
         text: picker.displayText
@@ -72,7 +94,7 @@ ComboBox {
 
     popup: Popup {
         y: picker.height + 4
-        width: Math.max(picker.width, 180)
+        width: Math.max(picker.width, Math.min(picker.fitWidth, 420), 180)
         implicitHeight: Math.min(contentItem.implicitHeight + 8, 300)
         padding: 4
         contentItem: ListView {

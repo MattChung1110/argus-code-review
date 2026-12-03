@@ -14,6 +14,8 @@ from __future__ import annotations
 
 from collections import defaultdict
 
+from codereview.findings.merge import sources_of
+
 TIER_LABELS = {"confirmed": "已確認", "likely": "很可能", "review": "需要人看"}
 TIER_ORDER = {"confirmed": 0, "likely": 1, "review": 2}
 
@@ -56,8 +58,10 @@ def grade(findings: list[dict], reproduced: set[str] | None = None) -> dict[str,
         by_file[d["file_path"]].append(d)
     result = {}
     for d in findings:
-        others = sorted({o["source"] for o in by_file[d["file_path"]] if _corroborates(o, d)})
         rule, source = d["rule_id"], d["source"]
+        # 同一行另一個工具也回報、已經合進這個問題的(findings/merge.py),一樣是獨立的佐證
+        merged = set(sources_of(d.get("also_reported"))) if d.get("verified", True) else set()
+        others = sorted(({o["source"] for o in by_file[d["file_path"]] if _corroborates(o, d)} | merged) - {source})
         basis: list[str] = []
         if d["fingerprint"] in reproduced:
             tier = "confirmed"

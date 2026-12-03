@@ -64,7 +64,10 @@ def _candidates(root: Path) -> list[Path]:
     """可能是憑證檔的檔案(只看檔名)。"""
     out: list[Path] = []
     seen = 0
+    from codereview.discovery import prune_default
+
     for dirpath, dirnames, filenames in os.walk(root):
+        prune_default(dirpath, dirnames)             # 第 38 代:複本、草稿、放進專案的套件、巢狀的 worktree 和檢測一樣不看
         dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS and (not d.startswith(".") or d in KEEP_DOT_DIRS))
         for name in filenames:
             seen += 1

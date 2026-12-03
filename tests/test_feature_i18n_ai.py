@@ -48,7 +48,10 @@ def test_every_language_file_covers_every_interface_string():
         own = json.loads((ROOT / f"ui/i18n/{code}.json").read_text(encoding="utf-8"))
         assert set(own) == set(english), code
         for key, value in own.items():
-            assert value.strip() and sorted(placeholder.findall(value)) == sorted(placeholder.findall(english[key])), (code, key)
+            # 單數與複數(qsTr 的 %n)寫成清單,每個形式都要有原文的佔位符;日文、韓文只有一種形式,寫字串
+            wanted = sorted(placeholder.findall(key))
+            forms = value if isinstance(value, list) else [value]
+            assert all(form.strip() and sorted(placeholder.findall(form)) == wanted for form in forms), (code, key)
         backend = json.loads((ROOT / f"ui/i18n/backend_{code}.json").read_text(encoding="utf-8"))
         assert set(backend) == set(backend_en), code
         assert (ROOT / f"ui/i18n/argus_{code}.qm").is_file(), code

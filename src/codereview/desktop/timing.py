@@ -9,6 +9,8 @@
   - 每個步驟分開估,再加起來。檢測完會記下每個步驟實際花的秒數(stageSeconds),下次就用實際的數字。
   - 寧可多估:步驟的時間取最近五次裡偏長的(少於四次取最長的;四次以上取第 75 百分位,不讓單獨一次特別慢的拉高),再加 15%;AI 的速度取量到的偏慢值(第 75 百分位),再加 10%。
     這樣「實際比預估久」的情況很少,而多估的幅度大約在一到三成。
+  - 這個專案從來沒有檢測過時,各步驟用實測的「固定 + 每個檔案 + 每千行」估(QUICK_MODEL,R3-2):
+    以前只看行數(5 秒 + 每 2,900 行 1 秒),9.6 萬行、601 個檔案的專案估 40 秒,實際要 70–115 秒。
   - 檢測中:做完的步驟用實際時間,正在做的步驟用「預估 − 已經花的」,AI 審查審了一段之後改用這次實際的速度。
 
 都是純函式:資料由呼叫端從資料庫與專案預覽取得。
@@ -20,21 +22,52 @@ AI_STAGE = "AI 審查"
 STAGES = ["探索檔案", "解析程式", "建立架構圖", "規則引擎檢測", "資料流與資料庫分析", AI_STAGE, "比較差異", "儲存結果"]
 # 沒有任何紀錄時用的速度(在這台電腦上量過的專案推出來的):AI 審查每行幾秒
 DEFAULT_RATE = {"standard": 0.14, "deep": 0.20, "full": 0.25}
-# 沒有步驟紀錄時,不用 AI 的時間大致怎麼分給各步驟
-STAGE_SHARE = {"探索檔案": 0.04, "解析程式": 0.10, "建立架構圖": 0.06, "規則引擎檢測": 0.30, "資料流與資料庫分析": 0.36,
-               "比較差異": 0.06, "儲存結果": 0.08}
+# 這個專案從來沒有檢測過時,AI 審查以外每個步驟幾秒:固定 + 每個檔案 × 檔案數 + 每千行 × 千行數。
+# 量法(R8-1 重量,2026-12-02,這台電腦,16 核、16 GB,可用記憶體 2.6–3.3 GB,在保留值上下):和程式一樣,
+#   檢測放在另一個行程(spawn + scan_process.child),快速檢測
+#     樣本專案 demo_shop:9 個檔案、106 行 → 7.3 / 8.4 秒(規則引擎 5.7–6.5 秒:外部工具啟動,小專案也要)
+#     Argus 自己的副本:601 個檔案、96,426 行(Qt 翻譯檔 .ts 不再當成 TypeScript)
+#       → 67.9 / 101.2 秒(記憶體夠 / 途中偏低);強制記憶體偏低(省記憶體的方式,一次一個)113.5 / 116.2 秒
+#       (規則引擎 52–83、資料流 9–22、解析 2–5、儲存 2.5)
+#   R3-2 量到的 326 秒有 170 秒是記憶體偏低時每個檢查點都 gc.collect(8,663 次),R8-1 限速後只剩 0.6 秒。
+QUICK_MODEL = {               # 步驟: (固定秒數, 每個檔案, 每千行)
+    "探索檔案": (0.3, 0.0003, 0.0),
+    "解析程式": (0.0, 0.004, 0.02),
+    "建立架構圖": (0.05, 0.0007, 0.0),
+    "規則引擎檢測": (4.5, 0.05, 0.25),
+    "資料流與資料庫分析": (0.1, 0.01, 0.1),
+    "比較差異": (0.05, 0.0002, 0.0),
+    "儲存結果": (0.1, 0.004, 0.01),
+}
+# 其他檢測方式還沒有實測:至少和快速檢測一樣久,也不少於以前依行數的粗估(標準以上會多做很多檢查)
+OLD_ROUGH = {"quick": (5, 2900), "dynamic": (10, 600)}
 STAGE_MARGIN = 1.15          # 步驟:最近五次偏長的再加 15%
 RATE_MARGIN = 1.10           # AI 速度:偏慢值再加 10%
-ROUGH_MARGIN = 1.30          # 完全沒有紀錄時的粗估再加 30%
+ROUGH_MARGIN = 1.20          # 這個專案沒有紀錄時,步驟的粗估再加 20%(QUICK_MODEL 是實測的,不用再多加)
+AI_ROUGH_MARGIN = 1.30       # 這台電腦沒有 AI 紀錄時,AI 速度的粗估再加 30%
 
 
-def base_default(mode: str, lines: int) -> float:
-    """不用 AI 的部分大約幾秒(沒有紀錄時)。"""
+def rough_stages(mode: str, files: int, lines: int) -> dict[str, float]:
+    """這個專案從來沒有檢測過時,AI 審查以外每個步驟大約幾秒(還沒加寬限)。
+
+    快速檢測直接用 QUICK_MODEL;其他方式取「快速檢測的時間」與「以前依行數的粗估」較長的,照快速檢測各步驟的比例分。
+    不知道檔案數時(只有行數),用每個檔案 330 行換算(量過的專案大約如此)。
+    """
+    if files <= 0:
+        files = max(1, round(lines / 330)) if lines else 0
+    kloc = lines / 1000
+    quick = {name: fixed + per_file * files + per_kloc * kloc for name, (fixed, per_file, per_kloc) in QUICK_MODEL.items()}
     if mode == "quick":
-        return 5 + lines / 2900
-    if mode == "dynamic":
-        return 10 + lines / 600
-    return 15 + lines / 150
+        return quick
+    fixed, per_line = OLD_ROUGH.get(mode, (15, 150))
+    total = sum(quick.values())
+    wanted = max(total, fixed + lines / per_line)
+    return {name: seconds * wanted / total for name, seconds in quick.items()}
+
+
+def base_default(mode: str, lines: int, files: int = 0) -> float:
+    """不用 AI 的部分大約幾秒(沒有紀錄時)。"""
+    return sum(rough_stages(mode, files, lines).values())
 
 
 def fresh_lines_of(row: dict) -> int:
@@ -66,7 +99,7 @@ def rate_samples(history: list[dict], mode: str) -> list[float]:
             continue
         ai_seconds = (row.get("stages") or {}).get(AI_STAGE)
         if ai_seconds is None:
-            ai_seconds = max(0.0, row["seconds"] - base_default(mode, row.get("loc", 0)))
+            ai_seconds = max(0.0, row["seconds"] - base_default(mode, row.get("loc", 0), row.get("files") or 0))
         samples.append(ai_seconds / fresh)
     return samples
 
@@ -76,7 +109,7 @@ def rates(history: list[dict]) -> dict[str, tuple[float, int]]:
     out = {}
     for mode in AI_MODES:
         samples = rate_samples(history, mode)
-        out[mode] = (_upper(samples), len(samples)) if samples else (DEFAULT_RATE[mode] * ROUGH_MARGIN / RATE_MARGIN, 0)
+        out[mode] = (_upper(samples), len(samples)) if samples else (DEFAULT_RATE[mode] * AI_ROUGH_MARGIN / RATE_MARGIN, 0)
     return out
 
 
@@ -106,7 +139,8 @@ def fresh_lines_now(mode: str, current: dict[str, tuple[str, int]], previous: di
     return fresh, reused, f"{reused:,} 行沒改過,沿用上次的 AI 結果"
 
 
-def _other_stages(mode: str, lines: int, project_history: list[dict], rate: float) -> tuple[dict[str, float], str]:
+def _other_stages(mode: str, lines: int, project_history: list[dict], rate: float,
+                  files: int = 0) -> tuple[dict[str, float], str]:
     """AI 審查以外每個步驟預估幾秒。回傳 ({步驟: 秒}, 依據)。"""
     same = [row for row in project_history if row.get("mode") == mode and row.get("seconds", 0) > 0]
     with_stages = [row for row in same if row.get("stages")][-5:]
@@ -116,21 +150,25 @@ def _other_stages(mode: str, lines: int, project_history: list[dict], rate: floa
             if name != AI_STAGE:
                 out[name] = max(1.0, _upper([float(row["stages"].get(name, 0.0)) for row in with_stages]) * STAGE_MARGIN)
         return out, f"各步驟依這個專案最近 {len(with_stages)} 次實際花的時間(取偏長的再加 15%)"
+    rough = rough_stages(mode, files, lines)
+    rough_total = sum(rough.values())
     if same:
         base = _upper([max(3.0, row["seconds"] - rate * fresh_lines_of(row)) for row in same[-5:]]) * STAGE_MARGIN
-        return {name: base * share for name, share in STAGE_SHARE.items()}, "其他步驟依這個專案上次實際花的時間(再加 15%)"
-    base = base_default(mode, lines) * ROUGH_MARGIN
-    return {name: base * share for name, share in STAGE_SHARE.items()}, "其他步驟依行數粗估(再加 30%)"
+        return ({name: base * seconds / rough_total for name, seconds in rough.items()},
+                "其他步驟依這個專案上次實際花的時間(再加 15%)")
+    return ({name: seconds * ROUGH_MARGIN for name, seconds in rough.items()},
+            f"其他步驟依檔案數與行數粗估({files:,} 個檔案、{lines:,} 行,再加 20%)" if files
+            else "其他步驟依行數粗估(再加 20%)")
 
 
 def estimate(mode: str, lines: int, fresh: int, history: list[dict], project_history: list[dict],
-             reason: str = "") -> dict:
-    """預估這次檢測要多久(寧可多估)。
+             reason: str = "", files: int = 0) -> dict:
+    """預估這次檢測要多久(寧可多估)。files:這次要檢測的程式檔數(不知道時 0,改用行數換算)。
 
     回傳 {seconds, stages: {步驟: 秒}, base(AI 以外), ai, rate, basis, measured}。
     """
     rate, samples = rates(history).get(mode, (0.0, 0)) if mode in AI_MODES else (0.0, 0)
-    stages, stage_basis = _other_stages(mode, lines, project_history, rate)
+    stages, stage_basis = _other_stages(mode, lines, project_history, rate, files)
     ai = 0.0
     if mode in AI_MODES:
         # 就算全部沿用,AI 審查這一步也要讀上次的結果:用過去「幾乎全部沿用」時這一步花的時間

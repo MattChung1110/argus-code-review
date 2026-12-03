@@ -149,7 +149,7 @@ Item {
             visible: !finder.open
             color: Constants.inkFaint
             font.pixelSize: Constants.sizeTiny
-            text: qsTr("共 %1 個函式").arg(Backend.searchFunctions("").length)
+            text: Constants.plural(qsTr("共 %1 個函式").arg(Backend.searchFunctions("").length))
         }
     }
     // 打開清單時,點清單以外的地方就收起來

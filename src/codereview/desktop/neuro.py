@@ -191,23 +191,68 @@ def _brain_edges(links: list[dict], index: dict[str, int], worst: dict[str, str]
     return edges[:MAX_EDGES], used_by, depends
 
 
+def file_facts(files: list[dict], links: list[dict] | None, findings: list[dict] | None) -> dict[str, dict]:
+    """每個有內容的檔案(畫出來的、沒畫出來的都算):問題數、最嚴重的等級、被幾個檔案依賴、依賴幾個、是不是核心檔案。
+    網狀圖的搜尋與篩選要找全部的檔案,不能只找畫出來的那幾百個(R5-1)。"""
+    _, issues, worst, _ = _file_risk(findings or [])
+    present = {f["path"]: f for f in files if f["loc"] > 0}
+    used_by: dict[str, int] = defaultdict(int)
+    depends: dict[str, int] = defaultdict(int)
+    seen = set()
+    for link in links or []:
+        a, b = link["source"], link["target"]
+        if a in present and b in present and a != b and (a, b) not in seen:
+            seen.add((a, b))
+            used_by[b] += 1
+            depends[a] += 1
+    return {path: {"path": path, "loc": f["loc"], "issues": issues.get(path, 0), "severity": worst.get(path, ""),
+                   "usedBy": used_by[path], "dependsOn": depends[path], "core": used_by[path] >= CORE_DEPENDENTS}
+            for path, f in present.items()}
+
+
+def file_passes(fact: dict, text: str, kind: str) -> bool:
+    """和網狀圖(NeuroGraph.qml 的 passes)同一條規則:篩選種類,再比對路徑裡有沒有搜尋字(不分大小寫)。"""
+    if kind == "issues" and fact["issues"] == 0:
+        return False
+    if kind == "core" and not fact["core"]:
+        return False
+    if kind in SEVERITIES and fact["severity"] != kind:
+        return False
+    return not text or text.lower() in fact["path"].lower()
+
+
+def find_hidden(facts: dict[str, dict], drawn: set[str], text: str, kind: str, limit: int = 80) -> dict:
+    """沒有畫出來的檔案裡,符合搜尋與篩選的有幾個,先列出 limit 個(問題多的在前,和圖上的清單排法一樣)。"""
+    if not text and not kind:
+        return {"total": 0, "rows": []}
+    hits = [fact for path, fact in facts.items() if path not in drawn and file_passes(fact, text, kind)]
+    if kind == "core":
+        hits.sort(key=lambda f: (-f["usedBy"], f["path"]))
+    else:
+        hits.sort(key=lambda f: (-f["issues"], -f["usedBy"], f["path"]))
+    return {"total": len(hits), "rows": [dict(fact) for fact in hits[:limit]]}
+
+
 def brain_layout(files: list[dict], links: list[dict] | None = None, findings: list[dict] | None = None,
-                 category_labels: dict[str, str] | None = None) -> dict:
+                 category_labels: dict[str, str] | None = None, include: list[str] | None = None) -> dict:
     """files:[{path, loc, language}];links:[{source, target, cycle}](檔案路徑);findings:問題清單。
 
-    回傳 {nodes, edges, groups:{structure, category, severity}, radius, hidden}。
+    回傳 {nodes, edges, groups:{structure, category, severity}, radius, hidden, total}。
+    total 是有內容(行數大於 0)的檔案數:畫出來的 nodes 加上 hidden 一定等於 total;選的規則只有一條,行數最多的先畫。
     nodes 的順序固定(依路徑)。檢測中一開始還不知道連線,所有檔案都在外層;知道連線之後,被依賴的往中心移。
+    include:一定要畫出來的檔案(搜尋到沒畫出來的檔案時,使用者要求畫出來);它們先佔位置,剩下的照行數排。
     """
     category_labels = category_labels or {}
     risk, issues, worst, by_category = _file_risk(findings or [])
 
-    ranked = sorted((f for f in files if f["loc"] > 0), key=lambda f: (-f["loc"], f["path"]))
+    wanted = set(include or ())
+    ranked = sorted((f for f in files if f["loc"] > 0), key=lambda f: (f["path"] not in wanted, -f["loc"], f["path"]))
     shown, hidden = ranked[:MAX_NODES], max(0, len(ranked) - MAX_NODES)
     if not shown:
         return {"nodes": [], "edges": [], "mesh": {"outer": [], "inner": []}, "coreRadius": 0.0, "shell": 3.0,
                 "hasCore": False,
                 "groups": {"structure": [], "category": [], "severity": []},
-                "radius": 4.0, "hidden": hidden}
+                "radius": 4.0, "hidden": hidden, "total": len(ranked)}
     top = max(f["loc"] for f in shown)
     index = {f["path"]: i for i, f in enumerate(sorted(shown, key=lambda f: f["path"]))}
 
@@ -244,7 +289,7 @@ def brain_layout(files: list[dict], links: list[dict] | None = None, findings: l
     return {"nodes": nodes, "edges": edges, "mesh": mesh, "coreRadius": round(core_radius * 0.2, 3), "shell": round(core_radius, 3),
             "hasCore": any(node["core"] for node in nodes),
             "groups": {"structure": structure, "category": category, "severity": severity},
-            "radius": round(max(radius + 1.0, 4.0), 3), "hidden": hidden}
+            "radius": round(max(radius + 1.0, 4.0), 3), "hidden": hidden, "total": len(ranked)}
 
 
 def links_from_graph(graph: dict) -> list[dict]:

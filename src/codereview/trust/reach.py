@@ -22,6 +22,11 @@ def is_test(path: str) -> bool:
     return any(folder in f"/{path}" for folder in ("/tests/", "/test/", "/__tests__/"))
 
 
+def is_test_code(path: str) -> bool:
+    """測試或測試用的樣本(fixtures):建議先處理的順序裡,同樣嚴重時排在正式程式後面。"""
+    return is_test(path) or any(folder in "/" + path.replace("\\", "/") for folder in ("/fixtures/", "/fixture/"))
+
+
 def measure(symbols: dict[str, list[list]], covered: dict[str, list[int]] | None, ran: bool,
             python_paths: set[str]) -> dict:
     """symbols:{檔案: [[名稱, 種類, 開始行, 結束行]]};covered:{檔案: 被執行到的行號}。

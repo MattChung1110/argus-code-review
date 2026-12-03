@@ -55,6 +55,8 @@ class Finding:
     verified: bool = True
     status: str = "new"      # new / persisting / reappeared
     mark: str = ""           # "" / false_positive / accepted_risk / no_change(不值得修改)
+    # 同一行另一個工具也回報了同一件事(findings/merge.py):「來源:規則:指紋」,多個用分號隔開。指紋不含它
+    also_reported: str = ""
 
     @property
     def fingerprint(self) -> str:

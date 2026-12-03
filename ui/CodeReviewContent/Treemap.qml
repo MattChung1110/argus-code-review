@@ -71,7 +71,7 @@ Item {
                     visible: tile.width > 64 && tile.height > 44 && (chart.colorBy === "ran" ? tile.modelData.ranPercent >= 0 : tile.modelData.issues > 0)
                     x: 6; y: 20
                     text: chart.colorBy === "ran" ? (tile.modelData.ranPercent < 0 ? "" : qsTr("執行到 %1%").arg(tile.modelData.ranPercent))
-                                                  : qsTr("%1 個問題").arg(tile.modelData.issues)
+                                                  : Constants.plural(qsTr("%1 個問題").arg(tile.modelData.issues))
                     font.pixelSize: 11
                     color: Constants.ink
                     opacity: 0.8
@@ -113,7 +113,7 @@ Item {
                     Txt {
                         id: groupName
                         anchors.centerIn: parent
-                        text: frame.modelData.name + (frame.modelData.issues > 0 ? "  " + frame.modelData.issues : "")
+                        text: (frame.modelData.name === "(根目錄)" ? qsTr("(根目錄)") : frame.modelData.name) + (frame.modelData.issues > 0 ? "  " + frame.modelData.issues : "")
                         font.pixelSize: 11
                         color: frame.modelData.issues > 0 ? Constants.ink : Constants.inkMuted
                     }
@@ -153,7 +153,7 @@ Item {
             font.pixelSize: Constants.sizeTiny
             color: chart.hot ? Constants.ink : Constants.inkFaint
             text: !chart.info.measured ? qsTr("這次的檢測方式沒有實測,所以沒有數字。用「實測」以上的方式檢測一次。")
-                : chart.hot ? chart.hot.path + (chart.hot.ranPercent < 0 ? qsTr(":沒有可以量的函式") : qsTr(":%1 個函式裡 %2 個被執行到").arg(chart.hot.functions).arg(chart.hot.ran))
+                : chart.hot ? chart.hot.path + (chart.hot.ranPercent < 0 ? qsTr(":沒有可以量的函式") : Constants.plural(qsTr(":%1 個函式裡 %2 個被執行到").arg(chart.hot.functions).arg(chart.hot.ran)))
                 : qsTr("顏色是這個檔案的函式有多少被實際執行過。又大又紅的檔案:很多程式,而且幾乎沒有被實測過。")
         }
     }
@@ -176,7 +176,7 @@ Item {
         Txt {
             font.pixelSize: Constants.sizeTiny
             color: chart.hot ? Constants.ink : Constants.inkFaint
-            text: chart.hot ? chart.hot.path + qsTr(":%1 行,%2 個問題,被 %3 個檔案依賴").arg(chart.hot.loc).arg(chart.hot.issues).arg(chart.hot.usedBy)
+            text: chart.hot ? chart.hot.path + Constants.plural(qsTr(":%1 行,%2 個問題,被 %3 個檔案依賴").arg(chart.hot.loc).arg(chart.hot.issues).arg(chart.hot.usedBy))
                             : qsTr("面積是行數,框是資料夾(右下角的數字是這個資料夾的問題數)。點一塊看那個檔案的問題。")
         }
     }

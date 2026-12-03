@@ -2,7 +2,7 @@
 
 **See your code as a living map, and review it without changing a line.** Argus is a read-only code review desk for Windows, macOS and Linux. Point it at a project folder. It maps the architecture, the data flow of every function and the database schema. It then finds bugs, security risks and structural problems with built-in rules, optional external tools and optional AI review. Argus never modifies your files: after each scan it compares file hashes to prove that every file is exactly as it was. When you want fixes, it writes a fix pack for your AI coding agent and checks every claimed fix with a rescan.
 
-Version 0.2.1 · MIT License · [繁體中文說明](README.zh-TW.md)
+Version 0.3.0 · MIT License · [繁體中文說明](README.zh-TW.md)
 
 ![Argus mapping its own source code as a 3D network: every file, the imports between them and where the issues are](docs/showcase/network-3d.jpg)
 
@@ -90,12 +90,12 @@ Click a file name to download it. Pick the one for your computer:
 <!-- downloads:start -->
 | Your computer | Download (click to download) |
 | --- | --- |
-| Windows 10 (1809 or later) or 11, Intel or AMD | [Argus-0.2.1-windows-x64-Setup.exe](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-windows-x64-Setup.exe) (installer)<br>[Argus-0.2.1-windows-x64-portable.zip](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-windows-x64-portable.zip) (portable) |
-| Windows 11 on ARM (Snapdragon, Surface Pro X, Surface Pro 11) | [Argus-0.2.1-windows-arm64-Setup.exe](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-windows-arm64-Setup.exe) (installer)<br>[Argus-0.2.1-windows-arm64-portable.zip](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-windows-arm64-portable.zip) (portable) |
-| Mac with Apple silicon (M1 and later) | [Argus-0.2.1-macos-arm64.dmg](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-macos-arm64.dmg) (disk image) |
-| Mac with an Intel processor | [Argus-0.2.1-macos-x64.dmg](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-macos-x64.dmg) (disk image) |
-| Linux x64 (Ubuntu 22.04+, Debian 12+, Fedora 36+) | [Argus-0.2.1-linux-x64.AppImage](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-linux-x64.AppImage) (AppImage)<br>[Argus-0.2.1-linux-x64.deb](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-linux-x64.deb) (Debian/Ubuntu package)<br>[Argus-0.2.1-linux-x64.tar.gz](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-linux-x64.tar.gz) (archive) |
-| Linux ARM64 (Ubuntu 24.04+, Raspberry Pi 5 with a 64-bit OS) | [Argus-0.2.1-linux-arm64.AppImage](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-linux-arm64.AppImage) (AppImage)<br>[Argus-0.2.1-linux-arm64.deb](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-linux-arm64.deb) (Debian/Ubuntu package)<br>[Argus-0.2.1-linux-arm64.tar.gz](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-linux-arm64.tar.gz) (archive) |
+| Windows 10 (1809 or later) or 11, Intel or AMD | [Argus-0.3.0-windows-x64-Setup.exe](https://github.com/MattChung1110/argus-code-review/releases/download/v0.3.0/Argus-0.3.0-windows-x64-Setup.exe) (installer)<br>[Argus-0.3.0-windows-x64-portable.zip](https://github.com/MattChung1110/argus-code-review/releases/download/v0.3.0/Argus-0.3.0-windows-x64-portable.zip) (portable) |
+| Windows 11 on ARM (Snapdragon, Surface Pro X, Surface Pro 11) | [Argus-0.3.0-windows-arm64-Setup.exe](https://github.com/MattChung1110/argus-code-review/releases/download/v0.3.0/Argus-0.3.0-windows-arm64-Setup.exe) (installer)<br>[Argus-0.3.0-windows-arm64-portable.zip](https://github.com/MattChung1110/argus-code-review/releases/download/v0.3.0/Argus-0.3.0-windows-arm64-portable.zip) (portable) |
+| Mac with Apple silicon (M1 and later) | [Argus-0.3.0-macos-arm64.dmg](https://github.com/MattChung1110/argus-code-review/releases/download/v0.3.0/Argus-0.3.0-macos-arm64.dmg) (disk image) |
+| Mac with an Intel processor | [Argus-0.3.0-macos-x64.dmg](https://github.com/MattChung1110/argus-code-review/releases/download/v0.3.0/Argus-0.3.0-macos-x64.dmg) (disk image) |
+| Linux x64 (Ubuntu 22.04+, Debian 12+, Fedora 36+) | [Argus-0.3.0-linux-x64.AppImage](https://github.com/MattChung1110/argus-code-review/releases/download/v0.3.0/Argus-0.3.0-linux-x64.AppImage) (AppImage)<br>[Argus-0.3.0-linux-x64.deb](https://github.com/MattChung1110/argus-code-review/releases/download/v0.3.0/Argus-0.3.0-linux-x64.deb) (Debian/Ubuntu package)<br>[Argus-0.3.0-linux-x64.tar.gz](https://github.com/MattChung1110/argus-code-review/releases/download/v0.3.0/Argus-0.3.0-linux-x64.tar.gz) (archive) |
+| Linux ARM64 (Ubuntu 24.04+, Raspberry Pi 5 with a 64-bit OS) | [Argus-0.3.0-linux-arm64.AppImage](https://github.com/MattChung1110/argus-code-review/releases/download/v0.3.0/Argus-0.3.0-linux-arm64.AppImage) (AppImage)<br>[Argus-0.3.0-linux-arm64.deb](https://github.com/MattChung1110/argus-code-review/releases/download/v0.3.0/Argus-0.3.0-linux-arm64.deb) (Debian/Ubuntu package)<br>[Argus-0.3.0-linux-arm64.tar.gz](https://github.com/MattChung1110/argus-code-review/releases/download/v0.3.0/Argus-0.3.0-linux-arm64.tar.gz) (archive) |
 
 **Which one is my computer?**
 - **Windows:** Settings → System → About → *System type*. "x64-based processor" means x64; "ARM-based processor" means ARM64.
@@ -105,7 +105,7 @@ Click a file name to download it. Pick the one for your computer:
   - `aarch64` means ARM64.
 - 32-bit systems are not supported: Qt 6, which Argus is built on, has no 32-bit version.
 
-All files: [release page](https://github.com/MattChung1110/argus-code-review/releases/tag/v0.2.1). Newer versions: [latest release](https://github.com/MattChung1110/argus-code-review/releases/latest).
+All files: [release page](https://github.com/MattChung1110/argus-code-review/releases/tag/v0.3.0). Newer versions: [latest release](https://github.com/MattChung1110/argus-code-review/releases/latest).
 <!-- downloads:end -->
 
 **First launch**

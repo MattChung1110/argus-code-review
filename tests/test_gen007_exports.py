@@ -58,13 +58,26 @@ def test_batch_report_export(opened, tmp_path, monkeypatch):
     assert (tmp_path / "r.md").read_text(encoding="utf-8") == "# B1\n" and "r.md" in backend._notice
 
 
+def _wait_job(backend, timeout=60):
+    import time
+
+    from PySide6.QtCore import QCoreApplication
+
+    deadline = time.monotonic() + timeout
+    while backend.job and time.monotonic() < deadline:
+        QCoreApplication.processEvents()
+        time.sleep(0.01)
+    assert not backend.job
+
+
 def test_open_report_writes_html(opened, monkeypatch):
     from codereview.desktop import backend as module
 
     backend, _root, _target = opened
     urls = []
     monkeypatch.setattr(module.QDesktopServices, "openUrl", lambda url: urls.append(url.toLocalFile()))
-    path = backend.openReport()
+    path = backend.openReport()                    # 第 38 代起在背景寫,寫好才打開
+    _wait_job(backend)
     assert path.endswith(".html") and urls and "<html" in Path(path).read_text(encoding="utf-8").lower()
     empty = module.Backend(backend._store)
     assert empty.openReport() == ""

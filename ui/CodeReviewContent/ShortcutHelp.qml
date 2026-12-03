@@ -105,7 +105,7 @@ Popup {
                             border.color: Constants.line
                             Txt {
                                 anchors.centerIn: parent
-                                text: modelData.keys
+                                text: Backend.keyText(modelData.keys)     // macOS:Ctrl+K 寫成 ⌘K(Qt 在 Mac 把 Ctrl 對應到 Command)
                                 font.family: Constants.codeFamily
                                 font.pixelSize: Constants.sizeSmall
                             }

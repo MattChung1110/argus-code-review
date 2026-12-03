@@ -178,9 +178,9 @@ Item {
             color: chart.hotRow >= 0 ? Constants.ink : Constants.inkMuted
             text: {
                 if (chart.hotRow < 0)
-                    return qsTr("%1 個檔案。%2 格在左下方(底層反過來依賴上層),%3 格是循環依賴。%4")
+                    return Constants.plural(qsTr("%1 個檔案。%2 格在左下方(底層反過來依賴上層),%3 格是循環依賴。%4")
                         .arg(chart.count).arg(chart.info.back).arg(chart.info.cycles)
-                        .arg(chart.info.hidden > 0 ? qsTr("另外 %1 個依賴較少的檔案沒有畫。").arg(chart.info.hidden) : "")
+                        .arg(chart.info.hidden > 0 ? qsTr("另外 %1 個依賴較少的檔案沒有畫。").arg(chart.info.hidden) : ""))
                 var a = chart.info.labels[chart.hotRow], b = chart.info.labels[chart.hotColumn], kind = ""
                 var cells = chart.info.cells
                 for (var k = 0; k < cells.length; k++)

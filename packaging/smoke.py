@@ -41,7 +41,7 @@ def latest_exe() -> Path | None:
 
 
 def smoke_env(rhi_backend: str | None = None, platform_name: str | None = None) -> dict:
-    """冒煙測試的環境。Windows 用看不見的 offscreen 視窗(Direct3D 照樣能畫 3D);
+    """冒煙測試的環境。Windows 用看不見的 offscreen 視窗(只有軟體繪圖:3D 視圖由 smoke.py 另開看不見的一般視窗畫);
     Linux 的 offscreen 沒有 OpenGL,有螢幕(或 CI 的 xvfb)時用它,沒有才用 offscreen;macOS 用一般的視窗。
     rhi_backend:指定 Qt 的繪圖方式(例如 macOS 的 CI 主機沒有 Metal 時用 opengl)。"""
     name = platform_name or sys.platform

@@ -40,6 +40,48 @@ def bandit_severity(severity: str, confidence: str) -> Severity:
     return {"HIGH": Severity.HIGH, "MEDIUM": Severity.MEDIUM}.get(severity, Severity.LOW)
 
 
+# 第 38 代:B324(MD5、SHA-1)。Bandit 一律給高、高(對應成嚴重),但真實專案大多拿來當指紋:
+# 檔案有沒有改過、快取的鍵、縮短的識別碼。看報出來的那幾行:
+#   - 跟密碼、簽章、權杖、金鑰有關 → 照報,算高(真的拿弱雜湊保護東西)
+#   - 寫了 usedforsecurity=False、或明顯是指紋(hexdigest()[:n] 截短、快取的鍵、checksum、etag)→ 不報
+#   - 其他 → 算中(弱雜湊值得換,但看不出拿來保護什麼,不到嚴重)
+_WEAK_HASH = "B324"
+_SECURITY_USE = re.compile(r"(?i)passw|passwd|pwd|secret|token|signature|\bsign\w*|hmac|credential|auth|salt|nonce|"
+                           r"otp|api_?key|private_?key|session|cookie|csrf|license|licence")
+_NOT_FOR_SECURITY = re.compile(r"usedforsecurity\s*=\s*False")
+_FINGERPRINT = re.compile(r"(?i)hexdigest\(\)\s*\[\s*\d*\s*:\s*\d+\s*\]|"
+                          r"fingerprint|cache|etag|checksum|dedup|digest_key|hash_key|thumb|changed|mtime|"
+                          r"content_hash|file_hash|filehash")
+
+
+def _statement_text(item: dict, root: Path, cache: dict[str, list[str]]) -> str:
+    """Bandit 報出來的那幾行原始碼(讀不到時用 Bandit 給的片段)。"""
+    name = str(item.get("filename", ""))
+    path = Path(name) if Path(name).is_absolute() else root / name
+    if name not in cache:
+        try:
+            cache[name] = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            cache[name] = []
+    lines = cache[name]
+    span = item.get("line_range") or [item.get("line_number", 0)]
+    start, end = min(span), max(span)
+    if lines and 1 <= start <= len(lines):
+        return "\n".join(lines[start - 1:end])
+    return str(item.get("code", ""))
+
+
+def weak_hash_severity(text: str) -> Severity | None:
+    """B324 這一行的嚴重度;None 表示是指紋或快取的鍵,不報。"""
+    if _NOT_FOR_SECURITY.search(text):
+        return None                                  # 寫明了不是安全用途
+    if _SECURITY_USE.search(text):
+        return Severity.HIGH
+    if _FINGERPRINT.search(text):
+        return None
+    return Severity.MEDIUM
+
+
 def parse_bandit(output: str | None, root: Path) -> list[Finding]:
     if not output or not output.strip():
         return []
@@ -50,14 +92,20 @@ def parse_bandit(output: str | None, root: Path) -> list[Finding]:
     if not isinstance(data, dict):
         raise ValueError(f"bandit 的輸出格式不符(最外層不是物件):{output[:200]!r}")
     findings = []
+    sources: dict[str, list[str]] = {}
     for item in data.get("results", []):
         if _not_a_password(item):
             continue
+        severity = bandit_severity(item["issue_severity"], item["issue_confidence"])
+        if item.get("test_id") == _WEAK_HASH:
+            severity = weak_hash_severity(_statement_text(item, root, sources))
+            if severity is None:
+                continue
         lines = item.get("line_range") or [item["line_number"]]
         cwe = (item.get("issue_cwe") or {}).get("id")
         findings.append(Finding(
             rule_id=item["test_id"], source="bandit", category="security",
-            severity=bandit_severity(item["issue_severity"], item["issue_confidence"]),
+            severity=severity,
             title=f"{item['test_id']}:{item['issue_text']}", message=item["issue_text"],
             file_path=relative(root, item["filename"]),
             line_start=min(lines), line_end=max(lines),

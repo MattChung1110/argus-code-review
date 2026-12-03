@@ -28,9 +28,9 @@ Item {
             lineHeight: 1.5
             text: Backend.previewBusy ? qsTr("正在計算專案大小…")
                 : Backend.previewFiles > 0
-                  ? qsTr("資料夾裡有 %1 個程式檔,共 %2 行。按「開始檢測」選擇檢測方式;第一次建議先跑快速,一分鐘內就能看到結果。")
+                  ? Constants.plural(qsTr("資料夾裡有 %1 個程式檔,共 %2 行。按「開始檢測」選擇檢測方式;第一次建議先跑快速,一分鐘內就能看到結果。")
                         .arg(Backend.previewFiles)
-                        .arg(Number(Backend.previewLines).toLocaleString(Qt.locale("zh_TW"), "f", 0))
+                        .arg(Number(Backend.previewLines).toLocaleString(Qt.locale("zh_TW"), "f", 0)))
                   : qsTr("這個資料夾裡找不到支援的程式檔(Python、JavaScript、TypeScript、Java、C#、Go)。請確認路徑,或到「專案設定」檢查排除的資料夾。")
         }
         ActionButton {

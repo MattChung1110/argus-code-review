@@ -34,20 +34,69 @@ def _plain(value):
 
 def _row(d: dict, local=None) -> list:
     """問題清單的一列。local 是 export_labels.Localizer(跟著介面語言;沒給就是繁體中文原文)。"""
+    from codereview.findings.merge import rule_text
     from codereview.reports.export_labels import Localizer
     from codereview.reports.review_guide import label_of, label_text
 
     local = local or Localizer()
     return [_plain(v) for v in (
-        local.label(SEVERITY_LABELS[d["severity"]]), d["rule_id"], local.title(d["title"]), d["file_path"], d["line_start"],
+        # 規則欄:同一行合進來的另一個工具的規則也列出(TAINT-CMD + B602;第 38 代 R4-1)
+        local.label(SEVERITY_LABELS[d["severity"]]), rule_text(d), local.title(d["title"]), d["file_path"], d["line_start"],
         d.get("symbol", ""), d["category"], d["source"], local.label(STATUS_LABELS.get(d.get("status", ""), "")),
         local.label(MARK_LABELS.get(d.get("mark", ""), "")), local.text(d["message"]), local.text(d.get("risk", "")),
         local.text(d.get("suggestion", "")), d.get("cwe", ""), local.label(label_text(label_of(d))),
         d.get("owner", ""), d.get("ageDays", ""), d.get("batch", ""))]
 
 
-def scan_json(store: Store, scan_id: int) -> dict:
-    """一次檢測的完整結果。CI 可以讀 gate.result 決定要不要擋下合併。"""
+def localized_finding(d: dict, local) -> dict:
+    """一個問題給人看的文字(標題、說明、風險、建議)換成 local 的語言;規則代號、路徑、程式碼片段、指紋照原樣。"""
+    if local.language == "zh_TW":
+        return d
+    from codereview.reports.html import WHOLE_PROJECT, WHOLE_PROJECT_EN
+
+    out = {**d, "title": local.title(d.get("title") or ""),
+           **{key: local.text(d.get(key) or "") for key in ("message", "risk", "suggestion") if key in d}}
+    if d.get("snippet") == WHOLE_PROJECT:              # 「整個專案」的問題:片段欄是說明,不是使用者的程式碼
+        out["snippet"] = WHOLE_PROJECT_EN if local.language == "en" else local.label(WHOLE_PROJECT)
+    return out
+
+
+def localize_scan_json(data: dict, language: str) -> dict:
+    """JSON 匯出跟著語言(第 38 代,命令列的 --lang):給人看的文字換成那個語言,用的是和 HTML 報告同一套翻譯
+    (finding_title、finding_text、門檻規則與摘要的句型)。鍵、規則代號、嚴重度等代碼、路徑都不變;繁體中文原樣回傳。"""
+    from codereview.reports.export_labels import Localizer
+
+    local = Localizer(language)
+    if local.language == "zh_TW":
+        return data
+    from codereview.desktop.sentences import by_sentence
+
+    gate = data.get("gate") or {}
+    if gate:
+        gate = {**gate, "label": local.label(gate.get("label", "")),
+                "reasons": [{**r, "text": local.text(r.get("text", ""))} for r in gate.get("reasons", [])],
+                **({"policyText": by_sentence(gate["policyText"], local.language, "POLICY", "POLICY_PARTS")}
+                   if gate.get("policyText") else {})}
+    summary = data.get("summary") or {}
+    if summary:
+        summary = local.summary(summary)
+        if not summary.get("by_ai") and summary.get("diff_note"):
+            summary = {**summary, "diff_note": by_sentence(summary["diff_note"], local.language)}
+    diff = data.get("diff")
+    if isinstance(diff, dict):
+        diff = {key: [localized_finding(f, local) if isinstance(f, dict) else f for f in value]
+                if isinstance(value, list) else value for key, value in diff.items()}
+    scan = data["scan"]
+    if "grade_title" in scan:
+        scan = {**scan, "grade_title": local.label(scan["grade_title"])}
+    return {**data, "scan": scan, "gate": gate, "summary": summary, "diff": diff,
+            "stale": [{**s, "title": local.title(s.get("title") or "")} for s in data.get("stale", [])],
+            "findings": [localized_finding(d, local) for d in data["findings"]]}
+
+
+def scan_json(store: Store, scan_id: int, language: str = "zh_TW") -> dict:
+    """一次檢測的完整結果。CI 可以讀 gate.result 決定要不要擋下合併。
+    language:給人看的文字用的語言(localize_scan_json);預設繁體中文,和以前一模一樣。"""
     scan = store.scan_info(scan_id)
     extra = scan["extra"]
     findings = _sorted(store.current_findings(scan_id))
@@ -63,18 +112,19 @@ def scan_json(store: Store, scan_id: int) -> dict:
         open_now = [d for d in findings if d["verified"] and not d["mark"]]
         grade = scoring.grade(at_scan, sum(1 for d in open_now if d["severity"] == "critical"),
                               sum(1 for d in open_now if d["severity"] == "high"))
-    return {
+    return localize_scan_json({
         "scan": {**{key: scan[key] for key in ("id", "root_path", "mode", "started_at", "finished_at", "health_score",
                                                 "loc", "file_count", "readonly_ok", "changed_files", "cost_usd")},
                  "health_score_at_scan": at_scan, "grade": grade["letter"], "grade_title": grade["title"]},
         "gate": extra.get("gate", {}), "summary": extra.get("summary", {}),
         "diff": scan["diff"], "tools": extra.get("tools", {}), "stale": extra.get("stale", []),
         "findings": findings,
-    }
+    }, language)
 
 
-def write_json(store: Store, scan_id: int, target: Path | str) -> None:
-    Path(target).write_text(json.dumps(scan_json(store, scan_id), ensure_ascii=False, indent=2), encoding="utf-8")
+def write_json(store: Store, scan_id: int, target: Path | str, language: str = "zh_TW") -> None:
+    Path(target).write_text(json.dumps(scan_json(store, scan_id, language), ensure_ascii=False, indent=2),
+                            encoding="utf-8")
 
 
 def write_xlsx(store: Store, scan_id: int, target: Path | str, progress=None, language: str = "zh_TW",
@@ -217,11 +267,25 @@ def write_pdf(store: Store, scan_id: int, target: Path | str, language: str = "z
     document.print_(writer)
 
 
-def graph_svg(layout: dict) -> str:
+def _svg_words(language: str) -> dict:
+    """SVG 裡給人看的字:English 用英文,其他語言用中文(简体中文由報告整份轉換)。"""
+    if language == "en":
+        from codereview.desktop.report_en import SVG_EN
+
+        return {**SVG_EN, "no_modules": "No modules to draw.",
+                "issues": lambda n: f"{n} finding(s)", "lines": lambda n: f"{n} lines", "sep": ", ",
+                "clean": "no findings", "used_by": lambda n: f"imported by {n} file(s)"}
+    return {"arch": "模組架構圖", "neuro": "立體網狀圖:節點是檔案,連線是匯入關係", "empty": "沒有可以畫的檔案。",
+            "no_modules": "沒有可以畫的模組。", "issues": lambda n: f"{n} 個問題", "lines": lambda n: f"{n} 行",
+            "sep": ",", "clean": "沒有問題", "used_by": lambda n: f"{n} 個檔案匯入它"}
+
+
+def graph_svg(layout: dict, language: str = "zh_TW") -> str:
     """把分層後的架構圖畫成 SVG(內嵌在 HTML 報告裡,不需要連網)。"""
+    words = _svg_words(language)
     nodes, edges = layout.get("nodes", []), layout.get("edges", [])
     if not nodes:
-        return "<p>沒有可以畫的模組。</p>"
+        return f"<p>{words['no_modules']}</p>"
     node_w, node_h, col_gap, row_gap, margin = 170, 46, 110, 18, 24
     width = margin * 2 + layout["columns"] * (node_w + col_gap) - col_gap + 60
     height = margin * 2 + layout["rows"] * (node_h + row_gap) - row_gap
@@ -234,7 +298,7 @@ def graph_svg(layout: dict) -> str:
             else "#5d7fa8" if risk > 0 else "#2e7d32"
 
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" '
-           f'height="{height}" font-family="Microsoft JhengHei, PingFang TC, Noto Sans CJK TC, sans-serif" role="img" aria-label="模組架構圖">',
+           f'height="{height}" font-family="Microsoft JhengHei, PingFang TC, Noto Sans CJK TC, sans-serif" role="img" aria-label="{words["arch"]}">',
            '<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" '
            'orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs>']
     for e in edges:
@@ -256,7 +320,8 @@ def graph_svg(layout: dict) -> str:
     for n in nodes:
         x, y = position(n)
         label = escape(n["label"])
-        note = f"{n['issues']} 個問題,{n['loc']} 行" if n["issues"] else f"{n['loc']} 行"
+        lines = words["lines"](n["loc"])
+        note = f"{words['issues'](n['issues'])}{words['sep']}{lines}" if n["issues"] else lines
         out.append(f'<g><title>{escape(n["id"])}({escape(n["path"])})</title>'
                    f'<rect x="{x}" y="{y}" width="{node_w}" height="{node_h}" rx="8" fill="#17191C" stroke="#2A2D33"/>'
                    f'<rect x="{x}" y="{y + 6}" width="4" height="{node_h - 12}" rx="2" fill="{tone(n["risk"])}"/>'
@@ -270,15 +335,16 @@ NODE_TONES = {"critical": "#FF5148", "high": "#FF9838", "medium": "#F2C230", "lo
 LINK_TONES = {"cycle": "#FF4FB6", "risk": "#A98BFF", "normal": "#3FB6CC"}
 
 
-def neuro_svg(layout: dict) -> str:
+def neuro_svg(layout: dict, language: str = "zh_TW") -> str:
     """立體網狀圖的靜態版本(SVG,內嵌在 HTML 報告裡,不需要連網)。
 
     和桌面程式同一張圖、同一組位置,從固定的角度投影成平面:節點是檔案(越大行數越多,顏色是最嚴重的問題),
     連線是匯入關係(桃紅是循環依賴,紫色是依賴到有高風險問題的檔案)。滑鼠停在節點上會顯示檔案與問題數。
     """
+    words = _svg_words(language)
     nodes = layout.get("nodes", [])
     if not nodes:
-        return "<p>沒有可以畫的檔案。</p>"
+        return f"<p>{words['empty']}</p>"
     yaw, pitch, unit = math.radians(24), math.radians(18), 46.0
 
     def project(n: dict) -> tuple[float, float, float]:
@@ -297,7 +363,7 @@ def neuro_svg(layout: dict) -> str:
     width, height = round(max_x - min_x), round(max_y - min_y)
 
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="100%" '
-           f'style="max-width:{width}px" role="img" aria-label="立體網狀圖:節點是檔案,連線是匯入關係">',
+           f'style="max-width:{width}px" role="img" aria-label="{words["neuro"]}">',
            '<defs><filter id="glow" x="-80%" y="-80%" width="260%" height="260%">'
            '<feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/>'
            '<feMergeNode in="SourceGraphic"/></feMerge></filter></defs>']
@@ -312,8 +378,10 @@ def neuro_svg(layout: dict) -> str:
         closeness = (depth - far) / span
         radius = (4 + 16 * n["size"]) * (0.8 + 0.4 * closeness)
         tone = NODE_TONES.get(n["severity"] if n["issues"] else "", NODE_TONES[""])
-        note = f'{n["path"]}:{n["loc"]} 行' + (f',{n["issues"]} 個問題' if n["issues"] else ",沒有問題") \
-            + (f',{n["usedBy"]} 個檔案匯入它' if n["usedBy"] else "")
+        sep = words["sep"]
+        note = f'{n["path"]}:{words["lines"](n["loc"])}' \
+            + sep + (words["issues"](n["issues"]) if n["issues"] else words["clean"]) \
+            + (sep + words["used_by"](n["usedBy"]) if n["usedBy"] else "")
         ring = (f'<circle cx="{x - min_x:.1f}" cy="{y - min_y:.1f}" r="{radius * 1.7:.1f}" fill="{tone}" '
                 'fill-opacity="0.14"/>') if n["core"] else ""
         glow = ' filter="url(#glow)"' if n["issues"] else ""
@@ -344,9 +412,14 @@ def write_audit_csv(store: Store, target: Path | str, limit: int = 100000) -> in
 SARIF_LEVELS = {"critical": "error", "high": "error", "medium": "warning", "low": "note", "info": "note"}
 
 
-def scan_sarif(store: Store, scan_id: int) -> dict:
-    """SARIF 2.1.0。被標記為誤報的不輸出;可信度分級與第幾版出現放在 properties 裡。"""
+def scan_sarif(store: Store, scan_id: int, language: str = "zh_TW") -> dict:
+    """SARIF 2.1.0。被標記為誤報的不輸出;可信度分級與第幾版出現放在 properties 裡。
+    language:規則的說明與每個結果的訊息用的語言(第 38 代,命令列的 --lang);ruleId、指紋、位置不變。"""
     from codereview import __version__
+    from codereview.reports.export_labels import Localizer
+
+    local = Localizer(language)
+    from codereview.findings.merge import parse as parse_also
 
     info = store.scan_info(scan_id)
     grades = info["extra"].get("trust", {})
@@ -357,11 +430,15 @@ def scan_sarif(store: Store, scan_id: int) -> dict:
     for d in _sorted(store.current_findings(scan_id)):
         if marks.get(d["fingerprint"]) == "false_positive":
             continue
+        d = localized_finding(d, local)
         rules.setdefault(d["rule_id"], {
             "id": d["rule_id"], "name": d["rule_id"], "shortDescription": {"text": d["title"]},
             "fullDescription": {"text": d.get("risk") or d["title"]}, "help": {"text": d.get("suggestion") or ""},
             "properties": {"category": d["category"], "source": d["source"], **({"cwe": d["cwe"]} if d.get("cwe") else {})}})
         grade = grades.get(d["fingerprint"], {})
+        # 同一行另一個工具也回報了的規則(合成這一個結果,不另外輸出;第 38 代 R4-1)
+        also = {"alsoReportedBy": [f"{a['source']}:{a['rule_id']}" for a in parse_also(d.get("also_reported"))]}
+        also = also if also["alsoReportedBy"] else {}
         results.append({
             "ruleId": d["rule_id"], "level": SARIF_LEVELS.get(d["severity"], "warning"),
             "message": {"text": d["message"] or d["title"]},
@@ -370,7 +447,7 @@ def scan_sarif(store: Store, scan_id: int) -> dict:
                 "region": {"startLine": max(1, d["line_start"]), "endLine": max(1, d.get("line_end") or d["line_start"])}}}],
             "partialFingerprints": {"codereview/v1": d["fingerprint"]},
             "properties": {"severity": d["severity"], "tier": grade.get("tier", "") if isinstance(grade, dict) else str(grade),
-                           "firstSeenVersion": first.get(d["fingerprint"], 0), "status": d.get("status", "")}})
+                           "firstSeenVersion": first.get(d["fingerprint"], 0), "status": d.get("status", ""), **also}})
     return {
         "$schema": "https://json.schemastore.org/sarif-2.1.0.json", "version": "2.1.0",
         "runs": [{
@@ -381,6 +458,7 @@ def scan_sarif(store: Store, scan_id: int) -> dict:
                            "gate": info["extra"].get("gate", {}).get("result", "")}}]}
 
 
-def write_sarif(store: Store, scan_id: int, target: Path | str) -> None:
-    Path(target).write_text(json.dumps(scan_sarif(store, scan_id), ensure_ascii=False, indent=2), encoding="utf-8")
+def write_sarif(store: Store, scan_id: int, target: Path | str, language: str = "zh_TW") -> None:
+    Path(target).write_text(json.dumps(scan_sarif(store, scan_id, language), ensure_ascii=False, indent=2),
+                            encoding="utf-8")
 

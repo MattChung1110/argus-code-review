@@ -46,18 +46,68 @@ Item {
     onLayoutChanged: wires.requestPaint()
     onPickedChanged: wires.requestPaint()
 
+    // 平面圖的縮放與搜尋(第 37 代,和架構 2D 同一個工具列 MapTools):滾輪或按鈕縮放,搜尋資料表按 Enter 跳過去
+    property real zoom: 1
+    readonly property real sheetW: 24 + columns * (cardW + gapX) - gapX + 24 + 48     // 右邊留給同一欄繞回來的線
+    readonly property real sheetH: layout["__height"] || 0
+    property string query: ""
+    function setZoom(value) { zoom = Math.max(0.3, Math.min(2.5, value)) }
+    function fit() {
+        setZoom(Math.min(1, (view.width - 2) / Math.max(sheetW, 1), (view.height - 2) / Math.max(sheetH, 1)))
+        view.contentX = 0
+        view.contentY = 0
+    }
+    function hit(name) { return query !== "" && name.toLowerCase().indexOf(query.toLowerCase()) >= 0 }
+    function jump() {
+        for (var i = 0; i < tables.length; i++) {
+            if (hit(tables[i].name)) {
+                var spot = layout[tables[i].name]
+                Backend.selectTable(tables[i].name)
+                view.contentX = Math.max(0, Math.min(Math.max(0, view.contentWidth - view.width), (spot.x + cardW / 2) * zoom - view.width / 2))
+                view.contentY = Math.max(0, Math.min(Math.max(0, view.contentHeight - view.height), (spot.y + spot.h / 2) * zoom - view.height / 2))
+                return
+            }
+        }
+    }
+    onZoomChanged: wires.requestPaint()
+    onQueryChanged: wires.requestPaint()
+
     Txt {
         id: title
         x: page.side
         y: 20
+        width: (tools.visible ? tools.x : modePick.x) - x - 16
+        elide: Text.ElideRight
         font.pixelSize: Constants.sizeSmall
         muted: true
-        text: qsTr("%1 張資料表,%2 條外鍵。從程式碼推出,沒有連線任何資料庫。").arg(page.tables.length).arg(page.relations.length)
+        text: Constants.plural(qsTr("%1 張資料表,%2 條外鍵。從程式碼推出,沒有連線任何資料庫。").arg(page.tables.length).arg(page.relations.length))
+        HoverHandler { id: titleHover }
+        ToolTip.visible: titleHover.hovered && truncated
+        ToolTip.delay: 400
+        ToolTip.text: text
+    }
+
+    MapTools {
+        id: tools
+        objectName: "dbTools"
+        visible: page.mode === "2d" && page.tables.length > 0
+        anchors.right: modePick.left
+        anchors.rightMargin: 12
+        anchors.verticalCenter: title.verticalCenter
+        compact: page.width < 1300
+        zoom: page.zoom
+        placeholder: qsTr("搜尋資料表,按 Enter 跳過去")
+        onQueryChanged: page.query = query
+        onZoomRequested: function (value) { page.setZoom(value) }
+        onFitRequested: page.fit()
+        onJumpRequested: page.jump()
     }
 
     Segmented {
+        id: modePick
         visible: page.tables.length > 0
-        anchors.right: frame.right
+        anchors.right: parent.right
+        anchors.rightMargin: page.side
         anchors.verticalCenter: title.verticalCenter
         segmentWidth: 76
         options: [{ "key": "2d", "label": qsTr("平面") }, { "key": "3d", "label": qsTr("立體") }]
@@ -91,15 +141,24 @@ Item {
         }
 
         // 立體:換過來時淡入並從稍微遠一點的地方靠近,換回平面時淡出。
-        // 第一次換到立體才建立(立體場景佔一百多 MB 記憶體,建過就不會還給系統;只看平面的人不用付),建好之後留著,淡入淡出照舊
+        // 換到立體才建立(立體場景佔一百多 MB 記憶體;只看平面的人不用付)。
+        // 換回平面、或離開這一頁時,淡出之後就拿掉整個場景,記憶體還給下一頁(R5-1;原本建過就一直留著)
         Loader {
             id: solidSlot
             objectName: "schemaSolid"
             anchors.fill: parent
             property bool wanted: false
             readonly property bool shown: page.mode === "3d" && page.tables.length > 0
-            onShownChanged: if (shown) wanted = true
-            active: wanted
+            onShownChanged: if (shown) { dropSolid.stop(); wanted = true } else dropSolid.restart()
+            Timer {
+                id: dropSolid
+                interval: Constants.swap + 400                 // 等淡出畫完
+                onTriggered: if (!solidSlot.shown) solidSlot.wanted = false
+            }
+            active: wanted && page.visible
+            // 拿掉立體場景之後整理記憶體(R5-1):JavaScript 的垃圾回收與繪圖快取,實測可以還給系統約 100 MB;
+            // 不整理的話,換回平面之後記憶體一點都沒少
+            onActiveChanged: if (!active) Backend.tidyMemory(true); else Backend.makeRoomFor3d()
             sourceComponent: SchemaGraph3D {
                 id: solid
                 visible: opacity > 0.01
@@ -122,23 +181,56 @@ Item {
             opacity: page.mode === "2d" ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Backend.reduceMotion ? 0 : Constants.swap } }
             clip: true
-            contentWidth: width
-            contentHeight: Math.max(height, page.layout["__height"] || 0)
+            contentWidth: Math.max(width, page.sheetW * page.zoom)
+            contentHeight: Math.max(height, page.sheetH * page.zoom)
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar {}
+            ScrollBar.horizontal: ScrollBar {}
+
+            // 滾輪縮放,游標指的地方不動(和架構 2D 一樣)
+            WheelHandler {
+                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                onWheel: function (event) {
+                    var before = page.zoom
+                    page.setZoom(page.zoom * (event.angleDelta.y > 0 ? 1.12 : 1 / 1.12))
+                    var k = page.zoom / before
+                    view.contentX = Math.max(0, Math.min(Math.max(0, view.contentWidth - view.width),
+                                                         (view.contentX + point.position.x) * k - point.position.x))
+                    view.contentY = Math.max(0, Math.min(Math.max(0, view.contentHeight - view.height),
+                                                         (view.contentY + point.position.y) * k - point.position.y))
+                }
+            }
+
+          Item {
+            id: sheet
+            objectName: "schemaSheet"
+            width: Math.max(page.sheetW, view.width / page.zoom)
+            height: Math.max(page.sheetH, view.height / page.zoom)
+            scale: page.zoom
+            transformOrigin: Item.TopLeft
 
             Canvas {
                 id: wires
-                // 只畫看得到的那一塊(加一點邊),不是整張:資料表很多時整張圖會非常高
-                y: Math.max(0, view.contentY - 40)
-                width: view.contentWidth
-                height: Math.min(view.contentHeight - y, view.height + 80)
+                // 只畫看得到的那一塊(加一點邊),不是整張:資料表很多時整張圖會非常高。
+                // 畫布用螢幕上的像素大小(和資料流圖一樣):縮小時不會開出好幾倍大的點陣圖
+                readonly property real sheetX: Math.max(0, view.contentX / page.zoom - 40)
+                readonly property real sheetY: Math.max(0, view.contentY / page.zoom - 40)
+                x: sheetX
+                y: sheetY
+                scale: 1 / page.zoom
+                transformOrigin: Item.TopLeft
+                width: Math.ceil(Math.max(0, Math.min(sheet.width - sheetX, view.width / page.zoom + 80)) * page.zoom)
+                height: Math.ceil(Math.max(0, Math.min(sheet.height - sheetY, view.height / page.zoom + 80)) * page.zoom)
+                onXChanged: requestPaint()
                 onYChanged: requestPaint()
+                onWidthChanged: requestPaint()
                 onHeightChanged: requestPaint()
+                onScaleChanged: requestPaint()
                 onPaint: {
                     var ctx = getContext("2d")
                     ctx.reset()
-                    ctx.translate(0, -y)
+                    ctx.scale(page.zoom, page.zoom)
+                    ctx.translate(-sheetX, -sheetY)
                     for (var i = 0; i < page.relations.length; i++) {
                         var r = page.relations[i]
                         var a = page.layout[r.from], b = page.layout[r.to]
@@ -190,16 +282,18 @@ Item {
                     hoverEnabled: true
                     // 看得到的範圍(上下多 400 像素)裡的資料表才畫出外框、欄位與文字:大型專案有一百多張表、
                     // 全部畫出來要三千多個元件;卡片本身(可以 Tab、可以點)一直都在
-                    readonly property bool shown: (y + height >= view.contentY - 400 && y <= view.contentY + view.height + 400)
+                    readonly property bool shown: ((y + height) * page.zoom >= view.contentY - 400
+                                                   && y * page.zoom <= view.contentY + view.height + 400)
                                                   || activeFocus || isPicked
+                    readonly property bool found: page.hit(modelData.name)
 
                     background: Loader {
                       active: card.shown
                       sourceComponent: Rectangle {
                         radius: 10
                         color: Constants.raised
-                        border.width: card.isPicked || card.visualFocus ? 2 : 1
-                        border.color: card.isPicked ? Constants.primary
+                        border.width: card.isPicked || card.visualFocus || card.found ? 2 : 1
+                        border.color: card.isPicked || card.found ? Constants.primary
                                     : card.visualFocus ? Constants.focus
                                     : !card.modelData.hasPk ? Constants.tint(Constants.medium, 0.7) : Constants.line
                         Rectangle {
@@ -275,7 +369,7 @@ Item {
                                 visible: card.modelData.columns.length > page.maxRows
                                 height: page.rowH
                                 verticalAlignment: Text.AlignVCenter
-                                text: qsTr("還有 %1 個欄位").arg(card.modelData.columns.length - page.maxRows)
+                                text: Constants.plural(qsTr("還有 %1 個欄位").arg(card.modelData.columns.length - page.maxRows))
                                 muted: true
                                 font.pixelSize: 11
                             }
@@ -285,6 +379,7 @@ Item {
                     onClicked: Backend.selectTable(modelData.name)
                 }
             }
+          }
         }
     }
 
@@ -403,8 +498,10 @@ Item {
                 }
 
                 ActionButton {
+                    objectName: "tableFileIssues"
                     glyph: Constants.icoTabFindings
                     width: parent.width
+                    wrap: true                  // 英文比較長:折成兩行,不切掉(第 37 代)
                     primary: false
                     text: qsTr("看定義這張表的檔案有哪些問題")
                     onClicked: Backend.showFile(page.picked.path)

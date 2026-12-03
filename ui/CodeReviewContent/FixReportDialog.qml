@@ -10,6 +10,8 @@ Popup {
 
     readonly property var report: Backend.importReport
     readonly property var counts: report.counts || {}
+    // 「用 AI 檢查」的按鈕在不在:下方的說明跟著它,沒有按鈕就不提
+    readonly property bool aiOffered: report.aiReady === true && report.applied !== true && report.aiDone !== true && (counts.reviewable || 0) > 0
     parent: Overlay.overlay
     anchors.centerIn: parent
     width: Math.min(1180, parent.width - 80)
@@ -87,10 +89,10 @@ Popup {
             muted: true
             font.pixelSize: Constants.sizeSmall
             text: (dialog.report.fileName || "") + "  ·  "
-                  + qsTr("共 %1 個任務:說法成立 %2、說法不成立 %3、要重新檢測 %4、不處理 %5%6")
+                  + Constants.plural(qsTr("共 %1 個任務:說法成立 %2、說法不成立 %3、要重新檢測 %4、不處理 %5%6")
                       .arg(dialog.counts.total || 0).arg(dialog.counts.confirmed || 0).arg(dialog.counts.rejected || 0)
                       .arg(dialog.counts.recheck || 0).arg(dialog.counts.skip || 0)
-                      .arg((dialog.counts.invalid || 0) > 0 ? qsTr("、格式有誤 %1").arg(dialog.counts.invalid) : "")
+                      .arg((dialog.counts.invalid || 0) > 0 ? qsTr("、格式有誤 %1").arg(dialog.counts.invalid) : ""))
         }
         Txt {
             id: problemText
@@ -206,7 +208,7 @@ Popup {
                                 muted: true
                                 font.pixelSize: Constants.sizeTiny
                                 text: (Constants.tx(row.modelData.categoryLabel) ? Constants.tx(row.modelData.categoryLabel) + "  ·  " : "")
-                                      + ((row.modelData.attempts || 0) > 0 ? qsTr("已經 %1 輪沒解決  ·  ").arg(row.modelData.attempts) : "")
+                                      + ((row.modelData.attempts || 0) > 0 ? Constants.plural(qsTr("已經 %1 輪沒解決  ·  ").arg(row.modelData.attempts)) : "")
                                       + qsTr("代理說:%1").arg(Constants.tx(row.modelData.claimedLabel) || "—")
                             }
                             Rectangle {
@@ -264,7 +266,7 @@ Popup {
                     }
                     Txt {
                         width: parent.width
-                        visible: (row.modelData.reason || "") !== "" && (row.modelData.outcome || "").indexOf("理由:") < 0
+                        visible: (row.modelData.reason || "") !== "" && (row.modelData.change || "") !== ""     // 沒寫怎麼改時,理由已經在「代理說」裡
                         wrapMode: Text.WordWrap
                         maximumLineCount: 4
                         elide: Text.ElideRight
@@ -285,7 +287,7 @@ Popup {
                         width: parent.width
                         visible: (row.modelData.ai || "") !== ""
                         wrapMode: Text.WordWrap
-                        color: (row.modelData.ai || "").indexOf("不同意") >= 0 ? Constants.high : Constants.primary
+                        color: (row.modelData.ai || "").indexOf("不同意") >= 0 || (row.modelData.ai || "").indexOf("AI disagrees") === 0 ? Constants.high : Constants.primary
                         font.pixelSize: Constants.sizeSmall
                         text: row.modelData.ai || ""
                     }
@@ -374,14 +376,14 @@ Popup {
                 font.pixelSize: Constants.sizeTiny
                 lineHeight: 1.35
                 text: dialog.report.applied
-                      ? qsTr("已套用,%1 個需要延伸(確認結果已放進延伸指示)。說已修正的 %2 個問題請重新檢測:消失的算已解決,還在的會變成需要延伸。")
-                            .arg(dialog.report.backCount || 0).arg(dialog.counts.claimedFixed || 0)
+                      ? Constants.plural(qsTr("已套用,%1 個需要延伸(確認結果已放進延伸指示)。說已修正的 %2 個問題請重新檢測:消失的算已解決,還在的會變成需要延伸。")
+                            .arg(dialog.report.backCount || 0).arg(dialog.counts.claimedFixed || 0))
                       : dialog.report.aiBusy ? qsTr("AI 正在打開程式,逐一檢查代理的回答有沒有真的解決問題…")
                       : qsTr("按「套用」:標記 %1 個(誤報、接受風險);說法不成立與沒處理的變成「需要延伸」;說已修正的等重新檢測(證據不足 %3 個也會列進需要延伸)。%2")
                             .arg(dialog.report.acceptRisk === true ? (dialog.counts.marks || 0)
                                                                     : (dialog.counts.marks || 0) - (dialog.counts.risk || 0))
                             .arg(dialog.report.aiDone ? (dialog.report.aiSummary || "") + qsTr("(約 US$%1)").arg((dialog.report.aiCost || 0).toFixed(3))
-                                 : dialog.report.aiReady === true ? qsTr("「用 AI 檢查」:AI 看現在的程式,判斷每個回答有沒有真的解決問題;按了才會執行,會花一點費用。") : "")
+                                 : dialog.aiOffered ? qsTr("「用 AI 檢查」:AI 看現在的程式,判斷每個回答有沒有真的解決問題;按了才會執行,會花一點費用。") : "")
                             .arg(dialog.counts.weak || 0)
             }
             Row {
@@ -391,7 +393,7 @@ Popup {
                 spacing: 10
                 ActionButton {
                     glyph: Constants.icoSetAi
-                    visible: dialog.report.aiReady === true && dialog.report.applied !== true && dialog.report.aiDone !== true && (dialog.counts.reviewable || 0) > 0
+                    visible: dialog.aiOffered
                     enabled: dialog.report.aiBusy !== true
                     text: dialog.report.aiBusy ? qsTr("AI 檢查中…") : qsTr("用 AI 檢查是否真的解決")
                     onClicked: Backend.reviewFixReportWithAi()

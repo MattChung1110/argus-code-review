@@ -5,6 +5,8 @@
     marks_register    標記清冊:所有被標記為誤報或接受風險的問題與理由(稽核時用)。
     trace_report      問題追蹤全紀錄:每個問題從派工到解決的每一步(誰說了什麼、何時)。
     tracking_csv      追蹤總表(CSV):一個問題一列,可以用 Excel 篩選、做樞紐分析。
+
+每個函式的 lang="en" 用英文(第 37 代,fixreports_en.py);其他照舊用繁體中文。
 """
 from __future__ import annotations
 
@@ -38,7 +40,11 @@ def _header(title: str, project: str, counts: dict) -> list[str]:
             f"- 僅供參考(未經確認的推測,不列入):{counts.get('reference', 0)} 個", ""]
 
 
-def progress_report(progress: dict, counts: dict, project: str = "") -> str:
+def progress_report(progress: dict, counts: dict, project: str = "", lang: str = "zh_TW") -> str:
+    if lang == "en":
+        from codereview.reports import fixreports_en
+
+        return fixreports_en.progress_report(progress, counts, project)
     out = _header("修改進度總表", project, counts)
     rounds = progress.get("rounds", [])
     out += ["## 每一輪的結果", ""]
@@ -70,13 +76,17 @@ def progress_report(progress: dict, counts: dict, project: str = "") -> str:
     return "\n".join(out)
 
 
-def open_report(rows: list[dict], states: dict[str, dict], counts: dict, project: str = "") -> str:
+def open_report(rows: list[dict], states: dict[str, dict], counts: dict, project: str = "", lang: str = "zh_TW") -> str:
     """rows:這次檢測的問題(dict)。只列確認的、還沒解決的。"""
-    out = _header("未解決問題清單", project, counts)
     order = {"critical": 0, "high": 1, "medium": 2, "low": 3}
     todo = [d for d in rows if states.get(d["fingerprint"], {}).get("phase") != "act"
             and not states.get(d["fingerprint"], {}).get("reference")]
     todo.sort(key=lambda d: (order.get(d["severity"], 9), d["file_path"], d["line_start"]))
+    if lang == "en":
+        from codereview.reports import fixreports_en
+
+        return fixreports_en.open_report(todo, states, counts, project)
+    out = _header("未解決問題清單", project, counts)
     if not todo:
         return "\n".join(out + ["確認的問題都已經解決。", ""])
     out += ["| # | 嚴重度 | 問題 | 位置 | 狀態 | 試過幾輪 |", "| --- | --- | --- | --- | --- | --- |"]
@@ -99,10 +109,14 @@ def open_report(rows: list[dict], states: dict[str, dict], counts: dict, project
     return "\n".join(out)
 
 
-def marks_register(rows: list[dict], marks: dict[str, dict], counts: dict, project: str = "") -> str:
+def marks_register(rows: list[dict], marks: dict[str, dict], counts: dict, project: str = "", lang: str = "zh_TW") -> str:
     """marks:{指紋: {mark, reason}}。"""
-    out = _header("標記清冊(誤報與接受風險)", project, counts)
     marked = [d for d in rows if d.get("mark")]
+    if lang == "en":
+        from codereview.reports import fixreports_en
+
+        return fixreports_en.marks_register(marked, marks, counts, project)
+    out = _header("標記清冊(誤報與接受風險)", project, counts)
     if not marked:
         return "\n".join(out + ["沒有被標記的問題。", ""])
     for kind, name in (("false_positive", "誤報"), ("accepted_risk", "接受風險"), ("no_change", "不值得修改")):
@@ -121,9 +135,14 @@ def marks_register(rows: list[dict], marks: dict[str, dict], counts: dict, proje
     return "\n".join(out)
 
 
-def trace_report(progress: dict, threads_by_fp: dict[str, list[dict]], counts: dict, project: str = "", local_time=None) -> str:
+def trace_report(progress: dict, threads_by_fp: dict[str, list[dict]], counts: dict, project: str = "", local_time=None,
+                 lang: str = "zh_TW") -> str:
     """每個問題的完整過程。local_time:把資料庫時間換成當地時間的函式。"""
     when = local_time or (lambda v: str(v)[:16].replace("T", " "))
+    if lang == "en":
+        from codereview.reports import fixreports_en
+
+        return fixreports_en.trace_report(progress, threads_by_fp, counts, project, when)
     out = _header("問題追蹤全紀錄", project, counts)
     if not progress.get("groups"):
         return "\n".join(out + ["還沒有修改紀錄。", ""])
@@ -160,8 +179,12 @@ def _csv_safe(value):
     return value
 
 
-def tracking_csv(progress: dict, counts: dict) -> str:
+def tracking_csv(progress: dict, counts: dict, lang: str = "zh_TW") -> str:
     """一個問題一列。欄位:分類、嚴重度、問題、位置、指紋、現在的狀態、是否已解決、需要延伸、試過幾輪、每一輪的結果。"""
+    if lang == "en":
+        from codereview.reports import fixreports_en
+
+        return fixreports_en.tracking_csv(progress, counts)
     rounds = progress.get("rounds", [])
     buffer = io.StringIO()
     writer = csv.writer(buffer, lineterminator="\n")

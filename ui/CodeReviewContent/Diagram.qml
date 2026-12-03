@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import CodeReview
 
 // 平面的方塊圖:方塊排在格子上,箭頭連接方塊。系統架構圖與檢測流程圖都用它畫。
@@ -14,6 +15,9 @@ Item {
     property int rows: 3
     property int gapX: 44
     property int gapY: 46
+    // 字依方塊寬度折行(第 37 代,系統架構圖用):方塊夠高時每一行都看得完;
+    // 不折行時(檢測流程圖,方塊很窄)照舊用 … 收起來。兩種都可以滑過方塊看完整內容
+    property bool wrapText: false
 
     readonly property real cellWidth: (width - gapX * (cols - 1)) / cols
     readonly property real cellHeight: (height - gapY * (rows - 1)) / rows
@@ -107,13 +111,17 @@ Item {
             border.color: Constants.tint(tone, modelData.outside ? 0.35 : 0.6)
             Rectangle { visible: !node.modelData.outside; width: 3; y: 10; height: parent.height - 20; radius: 2; color: node.tone }
             Column {
+                id: words
                 x: 14
-                anchors.verticalCenter: parent.verticalCenter
-                width: parent.width - 24
-                spacing: 3
+                y: diagram.wrapText ? Math.max(6, (parent.height - height) / 2) : (parent.height - height) / 2
+                width: parent.width - (diagram.wrapText ? 22 : 24)
+                spacing: diagram.wrapText ? 4 : 3
+                readonly property real room: node.height - 12
                 Txt {
+                    objectName: "diagramTitle"
                     width: parent.width
-                    elide: Text.ElideRight
+                    wrapMode: diagram.wrapText ? Text.Wrap : Text.NoWrap
+                    elide: diagram.wrapText ? Text.ElideNone : Text.ElideRight
                     text: node.modelData.title
                     font.weight: Font.Bold
                     font.pixelSize: Constants.sizeSmall
@@ -123,14 +131,21 @@ Item {
                     model: node.modelData.lines || []
                     delegate: Txt {
                         required property string modelData
+                        objectName: "diagramLine"
                         width: parent.width
-                        elide: Text.ElideRight
+                        wrapMode: diagram.wrapText ? Text.Wrap : Text.NoWrap
+                        elide: diagram.wrapText ? Text.ElideNone : Text.ElideRight
+                        lineHeight: diagram.wrapText ? 1.05 : 1
                         text: modelData
                         font.pixelSize: 11
                         color: Constants.inkMuted
                     }
                 }
             }
+            clip: diagram.wrapText && words.height > words.room
+            HoverHandler { id: nodeHover }
+            ToolTip.visible: nodeHover.hovered
+            ToolTip.text: [node.modelData.title].concat(node.modelData.lines || []).join("\n")
         }
     }
 }

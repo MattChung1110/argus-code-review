@@ -77,7 +77,7 @@ Item {
             Txt {
                 id: failChipText
                 anchors.verticalCenter: parent.verticalCenter
-                text: qsTr("%1 個工具失敗,清單可能不完整").arg(page.failedTools.length)
+                text: Constants.plural(qsTr("%1 個工具失敗,清單可能不完整").arg(page.failedTools.length))
                 font.pixelSize: Constants.sizeTiny
                 color: Constants.high
             }
@@ -94,8 +94,19 @@ Item {
         anchors.leftMargin: 14
         anchors.verticalCenter: title.verticalCenter
         hoverEnabled: true
+        // 右上的切換放不下時(日文、德文):先換成短的「怎麼算的?」,再不夠才用 … 收起來;滑過去看完整的字(R7-1)
+        readonly property real room: topRight.x - 14 - x
+        readonly property bool brief: explainMetrics.font.pixelSize > 0 && explainMetrics.advanceWidth(qsTr("這些數字怎麼算的?")) > room
+        width: Math.max(0, Math.min(implicitWidth, room))
+        visible: room > 24
+        FontMetrics { id: explainMetrics; font.family: Constants.textFamily; font.pixelSize: Constants.sizeTiny }
+        ToolTip.visible: hovered && (brief || explainText.truncated)
+        ToolTip.delay: 400
+        ToolTip.text: qsTr("這些數字怎麼算的?")
         contentItem: Txt {
-            text: qsTr("這些數字怎麼算的?")
+            id: explainText
+            text: explainLink.brief ? qsTr("怎麼算的?") : qsTr("這些數字怎麼算的?")
+            elide: Text.ElideRight
             font.pixelSize: Constants.sizeTiny
             font.underline: explainLink.hovered
             color: Constants.primary
@@ -106,10 +117,14 @@ Item {
 
     // 右上:顯示全部、未解決或已解決;清單或循環圖
     Row {
+        id: topRight
         anchors.right: parent.right
         anchors.rightMargin: page.side
         anchors.verticalCenter: title.verticalCenter
         spacing: 12
+        // 左邊(清單列出幾個、篩選的標籤、「怎麼算的?」的短字)要留的寬度;切換放不下時縮小
+        readonly property real leftNeed: (failChip.visible ? failChip.x + failChip.width : checkChip.visible ? checkChip.x + checkChip.width
+                                          : title.x + title.width) + 14 + (explainMetrics.font.pixelSize > 0 ? explainMetrics.advanceWidth(qsTr("怎麼算的?")) : 0) + 16
         // 只看某一個修改批次(從歷史頁點進來)
         AbstractButton {
             id: batchChip
@@ -129,7 +144,10 @@ Item {
             onClicked: Backend.clearBatchFilter()
         }
         Segmented {
+            id: viewSwitch
             segmentWidth: 98
+            maxWidth: page.width - page.side - topRight.leftNeed - modeSwitch.width - 12
+                      - (batchChip.visible ? batchChip.width + 12 : 0)
             options: [{ "key": "", "label": qsTr("全部 %1").arg((Backend.loopCounts.total || 0) + (Backend.loopCounts.reference || 0)) },
                       { "key": "open", "label": qsTr("未解決 %1").arg(Backend.loopCounts.open || 0) },
                       { "key": "followup", "label": qsTr("需要延伸 %1").arg(Backend.loopCounts.followup || 0) },
@@ -140,6 +158,7 @@ Item {
             onChosen: function(key) { Backend.setView(key) }
         }
         Segmented {
+            id: modeSwitch
             segmentWidth: 84
             options: [{ "key": "list", "label": qsTr("清單") }, { "key": "progress", "label": qsTr("進程圖") },
                       { "key": "orbit", "label": qsTr("狀態圖") }]

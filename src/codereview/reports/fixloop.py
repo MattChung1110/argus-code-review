@@ -152,7 +152,7 @@ def explain(c: dict) -> list[str]:
 # ---------------------------------------------------------------- 寫入的紀錄
 def task_entries(findings: list[dict], round_no: int, scan_id: int, batch: str = "") -> list[dict]:
     keep = ("fingerprint", "rule_id", "severity", "category", "cwe", "title", "message", "risk", "suggestion",
-            "file_path", "line_start", "line_end", "symbol", "snippet", "source", "confidence", "verified")
+            "file_path", "line_start", "line_end", "symbol", "snippet", "source", "confidence", "verified", "also_reported")
     return [{"fingerprint": d["fingerprint"], "round": round_no, "role": "task", "kind": "",
              "text": f"第 {round_no} 輪派工" + (f"(批次 {batch})" if batch else ""), "scan_id": scan_id,
              "data": {**{k: d.get(k) for k in keep}, "batch": batch, "task": f"T{i:03d}"}} for i, d in enumerate(findings, 1)]
@@ -240,12 +240,41 @@ def rescan_entries(states_before: dict[str, dict], threads_by_fp: dict[str, list
 
 
 # ---------------------------------------------------------------- 工作單裡的前幾輪紀錄
-def history_markdown(thread: list[dict], level: int = 3) -> list[str]:
-    """下一輪工作單裡,附在任務裡的「前幾輪的紀錄」。"""
+def _history_markdown_en(rows: list[dict], h: str) -> list[str]:
+    """英文的修改包(第 36 代):工具寫的說明用介面的英文樣板翻(翻不到的照原文);代理與使用者寫的照原文。"""
+    from codereview.desktop.sentences import fix_history_text
+    from codereview.reports import fixpack_en as en
+
+    out = [f"{h} Earlier rounds (reply to the last message first this round)", ""]
+    for e in rows[-8:]:
+        label = en.ROLE_LABELS.get(e["role"], e["role"])
+        if e["role"] == "agent":
+            data = e.get("data", {})
+            said = en.STATUSES.get(e.get("kind", "")) or data.get("claimedLabel") or e.get("kind", "")
+            body = f"conclusion \"{escape(said)}\""
+            for key, name in (("cause", "root cause"), ("change", "fix approach"), ("changes", "files changed"),
+                              ("tests", "tests")):
+                if data.get(key):
+                    body += f"; {name}: {escape(data[key])}"
+            if e.get("text"):
+                body += f"; reason: {escape(e['text'])}"
+        elif e["role"] == "followup":
+            body = escape(e.get("text", ""))
+        else:
+            body = escape(fix_history_text(e.get("text", ""), "en"))      # 決定、重新檢測、AI 答覆(第 37 代補齊)
+        out.append(f"- Round {e.get('round', 1)} {label}: {body}")
+    out.append("")
+    return out
+
+
+def history_markdown(thread: list[dict], level: int = 3, lang: str = "zh_TW") -> list[str]:
+    """下一輪工作單裡,附在任務裡的「前幾輪的紀錄」。lang:"en" 用英文(第 36 代)。"""
     rows = [e for e in thread if e["role"] in ("agent", "ai", "decision", "rescan", "followup")]
     if not rows:
         return []
     h = "#" * level
+    if lang == "en":
+        return _history_markdown_en(rows, h)
     out = [f"{h} 前幾輪的紀錄(這一輪請先回應最後一則回覆)", ""]
     for e in rows[-8:]:
         label = ROLE_LABELS.get(e["role"], e["role"])
@@ -297,9 +326,14 @@ def orbit(rows: list[dict], states: dict[str, dict]) -> list[dict]:
 
 # ---------------------------------------------------------------- 修改結果報告
 def batch_report(info: dict, threads_by_fp: dict[str, list[dict]], states: dict[str, dict], rows: dict[str, dict],
-                 project: str = "") -> str:
-    """一個修改批次的「修改結果報告」(Markdown):每個問題怎麼改、改得怎樣、現在的狀態。可以當作變更紀錄的附件。"""
+                 project: str = "", lang: str = "zh_TW") -> str:
+    """一個修改批次的「修改結果報告」(Markdown):每個問題怎麼改、改得怎樣、現在的狀態。可以當作變更紀錄的附件。
+    lang:"en" 用英文(第 37 代,fixreports_en.batch_report)。"""
     tasks = _batch_tasks(threads_by_fp, info["batch"])
+    if lang == "en":
+        from codereview.reports import fixreports_en
+
+        return fixreports_en.batch_report(info, tasks, states, project)
     out = _batch_header(info, tasks, states, project)
     out += ["", "## 總覽", "", "| 編號 | 問題 | 位置 | 代理的結論 | 現在 |", "| --- | --- | --- | --- | --- |"]
     out += [_overview_row(task, steps, states.get(fp, {})) for task, steps, fp in tasks]

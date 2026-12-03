@@ -5,6 +5,7 @@ import re
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 
+from codereview.findings.merge import fingerprints_of
 from codereview.models import Finding
 
 SIMILARITY = 0.8
@@ -113,10 +114,13 @@ def compare(current: list[Finding], previous: list[dict], historic: set[str], *,
         else:
             unmatched.append(f)
 
-    leftovers = {fp: d for fp, d in previous_by_fp.items() if fp not in matched}
+    # 同一行兩個工具的重複合成一個之後(findings/merge.py):併進來的那個規則上次是單獨一筆,它不是修好了,
+    # 是併進這次的問題;反過來,上次合併過的問題這次只剩另一個工具回報,也是同一個問題
+    merged_into = {fp: f.fingerprint for f in current for fp in fingerprints_of(f.also_reported)}
+    leftovers = {fp: d for fp, d in previous_by_fp.items() if fp not in matched and fp not in merged_into}
+    was_merged = {fp: old_fp for old_fp, d in leftovers.items() for fp in fingerprints_of(d.get("also_reported"))}
     for f in unmatched:
-        twin = next((fp for fp, d in leftovers.items()
-                     if _same_issue(f, d, (sources or {}).get(f.file_path) if sources is not None else None)), None)
+        twin = _twin(f, leftovers, was_merged, sources)
         if twin is not None:
             del leftovers[twin]
             result.lineage[f.fingerprint] = twin
@@ -140,6 +144,16 @@ def compare(current: list[Finding], previous: list[dict], historic: set[str], *,
             result.carried.append(_carry(old))
             result.lineage[old["fingerprint"]] = old["fingerprint"]
     return result
+
+
+def _twin(f: Finding, leftovers: dict[str, dict], was_merged: dict[str, str], sources: dict[str, str] | None) -> str | None:
+    """這次指紋對不上的問題,上一次是哪一個(指紋);認不出來就是 None。
+    先看上次合併過的問題(它這次只剩另一個工具回報),再看是不是同一個問題換了寫法。"""
+    twin = was_merged.get(f.fingerprint)
+    if twin in leftovers:
+        return twin
+    source = sources.get(f.file_path) if sources is not None else None
+    return next((fp for fp, d in leftovers.items() if _same_issue(f, d, source)), None)
 
 
 def _really_fixed(old: dict, sources: dict[str, str], unchanged: set[str], not_run: set[str], ai_reviewed: set[str],

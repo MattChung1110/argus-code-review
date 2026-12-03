@@ -73,11 +73,13 @@ def top_files(findings: list[dict], limit: int = 6) -> list[dict]:
 
 
 def priority_findings(findings: list[dict], limit: int = 5) -> list[dict]:
-    """最該先處理的問題:嚴重度高、且是新增或復發的排前面。"""
+    """最該先處理的問題:嚴重度高、且是新增或復發的排前面;一樣嚴重時,測試與樣本(tests/、fixtures/)排在正式程式後面。"""
+    from codereview.trust.reach import is_test_code
+
     order = {"critical": 0, "high": 1, "medium": 2, "low": 3}
     fresh = {"reappeared": 0, "new": 1, "persisting": 2}
     rows = [d for d in findings if _counted(d)]
-    rows.sort(key=lambda d: (order[d["severity"]], fresh.get(d.get("status", "new"), 3),
+    rows.sort(key=lambda d: (order[d["severity"]], is_test_code(d["file_path"]), fresh.get(d.get("status", "new"), 3),
                              d["file_path"], d["line_start"]))
     return rows[:limit]
 
@@ -112,6 +114,27 @@ def _diagram_node(m: dict, col: int, row: int, g, loc: int, issues: int) -> dict
             "package": m.get("parent", "pkg:").removeprefix("pkg:"), "risk": float(m.get("risk", 0.0)), "loc": loc,
             "issues": issues, "col": col, "row": row, "dependsOn": sorted(g.successors(m["id"])),
             "usedBy": sorted(g.predecessors(m["id"])), "impact": sorted(nx.ancestors(g, m["id"]))}
+
+
+def add_folder_hints(nodes: list[dict]) -> None:
+    """同名的方塊(兩個 util、兩個 smoke)分不出來:替撞名的每一個加上 folder,是它的上層資料夾,
+    上一層也一樣時再往上加,直到同名的幾個都不同為止。沒撞名的 folder 是空字串。"""
+    by_label: dict[str, list[dict]] = defaultdict(list)
+    for n in nodes:
+        n["folder"] = ""
+        by_label[n["label"]].append(n)
+    for group in by_label.values():
+        if len(group) < 2:
+            continue
+        dirs = [(n.get("path") or n["id"]).replace("\\", "/").split("/")[:-1] for n in group]
+        deepest = max((len(d) for d in dirs), default=0)
+        hints = [""] * len(group)
+        for depth in range(1, deepest + 1):
+            hints = ["/".join(d[-depth:]) for d in dirs]
+            if len(set(hints)) == len(hints):
+                break
+        for n, hint in zip(group, hints, strict=True):
+            n["folder"] = hint or "/"
 
 
 def _layers(g) -> dict[str, int]:
@@ -159,8 +182,9 @@ def layout_graph(graph: dict, files: list[dict], findings: list[dict], limit: in
         members = sorted(columns[col], key=lambda m: (m.get("parent", ""), m["id"]))
         nodes += [_diagram_node(m, col, row, g, loc_by_path.get(m.get("path", ""), 0), issues_by_path.get(m.get("path", ""), 0))
                   for row, m in enumerate(members)]
+    add_folder_hints(nodes)
     index = {n["id"]: i for i, n in enumerate(nodes)}
-    out_edges = [{"source": index[e["source"]], "target": index[e["target"]],
+    out_edges =[{"source": index[e["source"]], "target": index[e["target"]],
                   "cycle": bool(e.get("cycle")), "weight": e.get("weight", 1)} for e in edges]
     return {"nodes": nodes, "edges": out_edges, "columns": len(columns),
             "rows": max(len(v) for v in columns.values()), "total": total, "hidden": total - len(nodes)}
@@ -178,15 +202,17 @@ def findings_csv(findings: list[dict], language: str = "zh_TW") -> str:
     from codereview.reports.export_labels import Localizer
 
     local = Localizer(language)
+    from codereview.findings.merge import rule_text
     from codereview.reports.exports import _plain
     from codereview.reports.review_guide import label_of, label_text
 
-    convert = {"title": local.title, "message": local.text, "risk": local.text, "suggestion": local.text}
+    convert ={"title": local.title, "message": local.text, "risk": local.text, "suggestion": local.text}
     buffer = io.StringIO()
     writer = csv.writer(buffer, lineterminator="\n")
     writer.writerow([local.label(label) for _, label in CSV_COLUMNS])
     for d in findings:
-        row = {**d, "review": local.label(label_text(label_of(d)))}                  # 審查意見的標籤(第 3 代)
+        # 審查意見的標籤(第 3 代);規則欄列出同一行合進來的另一個工具的規則(TAINT-CMD + B602,第 38 代 R4-1)
+        row = {**d, "review": local.label(label_text(label_of(d))), "rule_id": rule_text(d)}
         # 第 9 代:和 Excel 一樣,= + - @ 開頭的字前面加單引號(負責人 @team、檢測到的標題),試算表打開時才不會當成公式
         writer.writerow([_plain(convert[key](row.get(key, "")) if key in convert else row.get(key, "")) for key, _ in CSV_COLUMNS])
     return buffer.getvalue()

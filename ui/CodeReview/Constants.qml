@@ -1,6 +1,7 @@
 pragma Singleton
 import QtQuick
 import "IconMap.js" as IconMap
+import "Singulars.js" as Singulars
 
 // 設計代號(design tokens)。顏色、字型、間距、動畫都從這裡取,不要在畫面檔裡寫死。
 //
@@ -311,8 +312,37 @@ QtObject {
     property string language: "zh_TW"
     // 清單項目之間的分隔:中文、日文用頓號,其他語言用逗號(讀 language:換語言時重算)
     readonly property string listSep: language.length >= 0 ? qsTr("、") : "、"
+    // 兩段已經翻好的文字接在一起:前一段用英文句點、冒號等結尾,後一段開頭也不是中日韓文字時中間空一格
+    // (中文「。」後面直接接;英文不空格會變成「first.Since」)
+    function joinText(a, b) {
+        if (!a || !b)
+            return (a || "") + (b || "")
+        var gap = /[!-~]$/.test(a) && !/^[\s　-鿿가-힯＀-￯]/.test(b)
+        return a + (gap ? " " : "") + b
+    }
     function tx(text) {
         return language.length >= 0 && text ? qsTranslate("Backend", text) : (text || "")
+    }
+    // 英文的單複數:「1 + 複數名詞」換成單數,緊接的動詞跟著換(「1 items need attention」→「1 item needs attention」)。
+    // 「%1 個檔案」的英文是「%1 files」:數字是 1 時要單數。表和後端的 sentences.PLURAL_* 是同一份(測試比對)。
+    // 這三張表只在英文介面作用(法、德、西、葡見 Singulars.js);讀 language 讓換語言時重算
+    readonly property var pluralNouns: {"items": "item", "rounds": "round", "places": "place", "paths": "path", "issues": "issue", "files": "file", "lines": "line", "functions": "function", "findings": "finding", "checks": "check", "scans": "scan", "tasks": "task", "batches": "batch", "entries": "entry", "tables": "table", "columns": "column", "modules": "module", "keys": "key", "rows": "row", "sets": "set", "cases": "case", "points": "point", "days": "day", "seconds": "second", "minutes": "minute", "hours": "hour", "versions": "version", "records": "record", "answers": "answer", "tools": "tool", "routes": "route", "buttons": "button", "dependencies": "dependency", "kinds": "kind", "characters": "character", "parameters": "parameter", "imports": "import", "matches": "match", "references": "reference", "notes": "note", "sources": "source", "times": "time", "packs": "pack", "categories": "category", "classes": "class", "tests": "test", "rules": "rule", "risks": "risk", "results": "result", "projects": "project", "steps": "step", "changes": "change", "packages": "package", "services": "service", "comments": "comment", "languages": "language", "values": "value", "commits": "commit", "nodes": "node", "links": "link", "errors": "error", "warnings": "warning", "bugs": "bug", "methods": "method", "candidates": "candidate", "positives": "positive", "words": "word", "fields": "field", "folders": "folder", "calls": "call", "callers": "caller", "cells": "cell", "edges": "edge", "branches": "branch", "ones": "one", "screens": "screen", "pages": "page", "agents": "agent", "reports": "report", "databases": "database", "queries": "query", "statements": "statement", "workers": "worker", "chunks": "chunk", "tokens": "token", "requests": "request", "exports": "export", "marks": "mark"}
+    readonly property var pluralModifiers: ["new", "open", "unresolved", "critical", "high", "high-risk", "medium", "low", "or", "and", "code", "old", "unchanged", "changed", "related", "more", "other", "unmarked", "imported", "overdue", "accepted", "independent", "built-in", "applicable", "problematic", "safe", "test", "public", "matching", "fix", "pack", "rule", "review", "detection", "false", "missed", "skipped", "serious", "confirmed", "different", "similar", "dangerous", "python", "mock", "AI", "Python", "TODO", "FIXME", "foreign", "dependent", "duplicate", "unused", "empty"]
+    readonly property var pluralVerbs: {"have": "has", "are": "is", "were": "was", "need": "needs", "differ": "differs", "depend": "depends", "match": "matches", "use": "uses", "give": "gives", "do": "does", "appear": "appears", "remain": "remains", "reach": "reaches", "call": "calls", "point": "points", "fail": "fails", "exceed": "exceeds", "look": "looks", "show": "shows", "stay": "stays", "affect": "affects"}
+    readonly property var pluralPattern: new RegExp("(^|[^\\w.,/\\-])1((?:\\s(?:" + pluralModifiers.join("|") + "))*)\\s("
+        + Object.keys(pluralNouns).sort(function(a, b) { return b.length - a.length }).join("|") + ")\\b(\\s(?:"
+        + Object.keys(pluralVerbs).join("|") + ")\\b)?", "g")
+    // 法文、德文、西班牙文、葡萄牙文用 Singulars.js 的表(R1-1);其他語言原樣
+    function plural(text) {
+        if (text === undefined || text === null || text === "")
+            return ""
+        if (language !== "en")
+            return Singulars.singular(String(text), language)
+        if (String(text).indexOf("1") < 0)
+            return String(text)
+        return String(text).replace(pluralPattern, function(all, before, mods, noun, verb) {
+            return before + "1" + mods + " " + pluralNouns[noun] + (verb ? " " + pluralVerbs[verb.trim()] : "")
+        })
     }
     // 清單的一列用鍵盤操作:Enter 等於點這一列;上下鍵移到上一列、下一列(焦點跟著移,外框看得到)。
     // view 是 ListView(沒有的話,例如 Column 裡的 Repeater,就沿著 Tab 的順序移)。回傳有沒有處理這個按鍵。

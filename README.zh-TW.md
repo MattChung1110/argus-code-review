@@ -15,7 +15,7 @@ https://github.com/user-attachments/assets/be9b67bf-217f-42be-bad0-9fa32599ae48
 更多畫面(3D 網狀圖轉一圈、六種架構圖、資料流、資料庫、檢測中)在英文 README 的 [Gallery](README.md#gallery),
 全部是 Argus 檢測自己的原始碼時拍的(`tools/make_showcase.py`)。
 
-版本 0.2.1。只檢測、不修改的程式碼審查工具。選一個專案資料夾,它會:
+版本 0.3.0。只檢測、不修改的程式碼審查工具。選一個專案資料夾,它會:
 
 - 畫出模組架構圖、每個函式的資料流(輸入 → 處理 → 輸出)和資料庫結構圖;
 - 用規則引擎和 AI 找出 BUG、資安風險與結構問題,每個問題都附位置、原因、風險和修正建議;
@@ -31,12 +31,12 @@ https://github.com/user-attachments/assets/be9b67bf-217f-42be-bad0-9fa32599ae48
 <!-- downloads:start -->
 | 你的電腦 | 下載(點檔名直接下載) |
 | --- | --- |
-| Windows 10(1809 以上)或 11,Intel 或 AMD | [Argus-0.2.1-windows-x64-Setup.exe](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-windows-x64-Setup.exe)(安裝程式)<br>[Argus-0.2.1-windows-x64-portable.zip](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-windows-x64-portable.zip)(免安裝版) |
-| ARM 的 Windows 11(Snapdragon、Surface Pro X、Surface Pro 11) | [Argus-0.2.1-windows-arm64-Setup.exe](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-windows-arm64-Setup.exe)(安裝程式)<br>[Argus-0.2.1-windows-arm64-portable.zip](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-windows-arm64-portable.zip)(免安裝版) |
-| Apple 晶片的 Mac(M1 以後) | [Argus-0.2.1-macos-arm64.dmg](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-macos-arm64.dmg)(磁碟映像檔) |
-| Intel 處理器的 Mac | [Argus-0.2.1-macos-x64.dmg](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-macos-x64.dmg)(磁碟映像檔) |
-| Linux x64(Ubuntu 22.04 以上、Debian 12 以上、Fedora 36 以上) | [Argus-0.2.1-linux-x64.AppImage](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-linux-x64.AppImage)(AppImage)<br>[Argus-0.2.1-linux-x64.deb](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-linux-x64.deb)(Debian/Ubuntu 套件)<br>[Argus-0.2.1-linux-x64.tar.gz](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-linux-x64.tar.gz)(壓縮檔) |
-| Linux ARM64(Ubuntu 24.04 以上、裝 64 位元系統的 Raspberry Pi 5) | [Argus-0.2.1-linux-arm64.AppImage](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-linux-arm64.AppImage)(AppImage)<br>[Argus-0.2.1-linux-arm64.deb](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-linux-arm64.deb)(Debian/Ubuntu 套件)<br>[Argus-0.2.1-linux-arm64.tar.gz](https://github.com/MattChung1110/argus-code-review/releases/download/v0.2.1/Argus-0.2.1-linux-arm64.tar.gz)(壓縮檔) |
+| Windows 10(1809 以上)或 11,Intel 或 AMD | [Argus-0.3.0-windows-x64-Setup.exe](https://github.com/MattChung1110/argus-code-review/releases/download/v0.3.0/Argus-0.3.0-windows-x64-Setup.exe)(安裝程式)<br>[Argus-0.3.0-windows-x64-portable.zip](https://github.com/MattChung1110/argus-code-review/releases/download/v0.3.0/Argus-0.3.0-windows-x64-portable.zip)(免安裝版) |
+| ARM 的 Windows 11(Snapdragon、Surface Pro X、Surface Pro 11) | [Argus-0.3.0-windows-arm64-Setup.exe](https://github.com/MattChung1110/argus-code-review/releases/download/v0.3.0/Argus-0.3.0-windows-arm64-Setup.exe)(安裝程式)<br>[Argus-0.3.0-windows-arm64-portable.zip](https://github.com/MattChung1110/argus-code-review/releases/download/v0.3.0/Argus-0.3.0-windows-arm64-portable.zip)(免安裝版) |
+| Apple 晶片的 Mac(M1 以後) | [Argus-0.3.0-macos-arm64.dmg](https://github.com/MattChung1110/argus-code-review/releases/download/v0.3.0/Argus-0.3.0-macos-arm64.dmg)(磁碟映像檔) |
+| Intel 處理器的 Mac | [Argus-0.3.0-macos-x64.dmg](https://github.com/MattChung1110/argus-code-review/releases/download/v0.3.0/Argus-0.3.0-macos-x64.dmg)(磁碟映像檔) |
+| Linux x64(Ubuntu 22.04 以上、Debian 12 以上、Fedora 36 以上) | [Argus-0.3.0-linux-x64.AppImage](https://github.com/MattChung1110/argus-code-review/releases/download/v0.3.0/Argus-0.3.0-linux-x64.AppImage)(AppImage)<br>[Argus-0.3.0-linux-x64.deb](https://github.com/MattChung1110/argus-code-review/releases/download/v0.3.0/Argus-0.3.0-linux-x64.deb)(Debian/Ubuntu 套件)<br>[Argus-0.3.0-linux-x64.tar.gz](https://github.com/MattChung1110/argus-code-review/releases/download/v0.3.0/Argus-0.3.0-linux-x64.tar.gz)(壓縮檔) |
+| Linux ARM64(Ubuntu 24.04 以上、裝 64 位元系統的 Raspberry Pi 5) | [Argus-0.3.0-linux-arm64.AppImage](https://github.com/MattChung1110/argus-code-review/releases/download/v0.3.0/Argus-0.3.0-linux-arm64.AppImage)(AppImage)<br>[Argus-0.3.0-linux-arm64.deb](https://github.com/MattChung1110/argus-code-review/releases/download/v0.3.0/Argus-0.3.0-linux-arm64.deb)(Debian/Ubuntu 套件)<br>[Argus-0.3.0-linux-arm64.tar.gz](https://github.com/MattChung1110/argus-code-review/releases/download/v0.3.0/Argus-0.3.0-linux-arm64.tar.gz)(壓縮檔) |
 
 **怎麼看自己的電腦是哪一種?**
 - **Windows:**設定 → 系統 → 關於 →「系統類型」。「x64 型處理器」是 x64;「ARM 型處理器」是 ARM64。
@@ -46,7 +46,7 @@ https://github.com/user-attachments/assets/be9b67bf-217f-42be-bad0-9fa32599ae48
   - 顯示 `aarch64` 是 ARM64。
 - 不支援 32 位元的系統:Argus 用的 Qt 6 沒有 32 位元版。
 
-全部檔案:[發行頁](https://github.com/MattChung1110/argus-code-review/releases/tag/v0.2.1)。之後的新版本:[最新版](https://github.com/MattChung1110/argus-code-review/releases/latest)。
+全部檔案:[發行頁](https://github.com/MattChung1110/argus-code-review/releases/tag/v0.3.0)。之後的新版本:[最新版](https://github.com/MattChung1110/argus-code-review/releases/latest)。
 <!-- downloads:end -->
 
 **第一次打開**

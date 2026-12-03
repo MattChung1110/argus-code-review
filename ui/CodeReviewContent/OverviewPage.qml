@@ -56,9 +56,9 @@ Flickable {
                 width: page.inner - Constants.pad * 2 - 16 - 24 - checksButton.width
                 anchors.verticalCenter: parent.verticalCenter
                 wrapMode: Text.WordWrap
-                text: qsTr("這次有 %1 個工具執行失敗(%2),結果可能不完整。到「檢查項目」看是哪些檢查沒有結果;確認工具裝好之後再檢測一次。")
+                text: Constants.plural(qsTr("這次有 %1 個工具執行失敗(%2),結果可能不完整。到「檢查項目」看是哪些檢查沒有結果;確認工具裝好之後再檢測一次。")
                       .arg(page.failedTools.length)
-                      .arg(page.failedTools.map(function (t) { return t.label }).join(Constants.listSep))
+                      .arg(page.failedTools.map(function (t) { return t.label }).join(Constants.listSep)))
             }
             ActionButton {
                 id: checksButton
@@ -149,7 +149,7 @@ Flickable {
                     color: Constants.gradeColor(Backend.grade.letter || "")
                 }
                 Txt {
-                    text: qsTr("%1 分").arg(Backend.healthScore.toFixed(1))
+                    text: Constants.plural(qsTr("%1 分").arg(Backend.healthScore.toFixed(1)))
                     color: Constants.inkMuted
                     font.family: Constants.numberFamily
                     font.pixelSize: Constants.sizeLead
@@ -304,8 +304,8 @@ Flickable {
                     color: Constants.inkMuted
                     font.pixelSize: Constants.sizeSmall
                     text: Backend.debtEstimate.hours >= 8
-                          ? qsTr("全部修完大約要 %1 小時(約 %2 個工作天)").arg(Backend.debtEstimate.hours).arg(Backend.debtEstimate.days)
-                          : qsTr("全部修完大約要 %1 小時").arg(Backend.debtEstimate.hours)
+                          ? Constants.plural(qsTr("全部修完大約要 %1 小時(約 %2 個工作天)").arg(Backend.debtEstimate.hours).arg(Backend.debtEstimate.days))
+                          : Constants.plural(qsTr("全部修完大約要 %1 小時").arg(Backend.debtEstimate.hours))
                     HoverHandler { id: debtHover }
                     ToolTip.visible: debtHover.hovered
                     ToolTip.delay: 300
@@ -328,7 +328,7 @@ Flickable {
                     visible: Backend.hasDiff
                     Repeater {
                         model: [
-                            { "key": "new", "label": qsTr("新增"), "tone": Constants.high, "status": "new" },
+                            { "key": "new", "label": Constants.tx("新增"), "tone": Constants.high, "status": "new" },
                             { "key": "reappeared", "label": qsTr("復發"), "tone": Constants.critical, "status": "reappeared" },
                             { "key": "persisting", "label": qsTr("還沒解決"), "tone": Constants.inkMuted, "status": "persisting" },
                             { "key": "fixed", "label": qsTr("已修好"), "tone": Constants.ok, "status": "" }
@@ -413,7 +413,7 @@ Flickable {
                     wrapMode: Text.WordWrap
                     font.pixelSize: Constants.sizeLead - 1
                     lineHeight: 1.55
-                    text: Backend.summary.summary + (Backend.summary.diff_note ? Backend.summary.diff_note : "")
+                    text: Constants.joinText(Backend.summary.summary, Backend.summary.diff_note || "")
                 }
                 Column {
                     width: parent.width
@@ -455,6 +455,100 @@ Flickable {
         }
     }
 
+    // ---- 主動提醒(第 1 代的突變,第 25 代轉正):檢測完,說出依這次檢測最值得先問的一件事,按一下就去問 ----
+    // 第 36 代:原本浮在右下角跟著捲動,會蓋住「這次的變化」的檔案路徑;改成放在結論下面、跟著版面排,不蓋任何內容。
+    // 按 × 收起來,這一次檢測不再出現(收起來時高度是 0,下面的區塊往上接)
+    property int hintDismissed: -1
+    readonly property var proactive: (Backend.askSuggestions || []).filter(function (s) { return s.kind === "scan" })[0]
+    Rectangle {
+        id: proactiveHint
+        objectName: "proactiveHint"
+        visible: Backend.hasResults && page.proactive !== undefined
+                 && page.hintDismissed !== Backend.history.length
+        x: Constants.side
+        anchors.top: verdictBlock.bottom
+        anchors.topMargin: visible ? Constants.gutter : 0
+        width: page.inner
+        height: visible ? Math.max(hintColumn.implicitHeight, askHintButton.height) + 28 : 0
+        radius: Constants.cardRadius
+        color: Constants.card
+        border.width: 1
+        border.color: Constants.line
+        Icon {
+            id: hintIcon
+            x: Constants.pad
+            y: 16
+            glyph: Constants.icoChat
+            size: 16
+            color: Constants.primary
+        }
+        Column {
+            id: hintColumn
+            anchors.left: hintIcon.right
+            anchors.leftMargin: 12
+            anchors.right: askHintButton.left
+            anchors.rightMargin: 20
+            y: 14
+            spacing: 6
+            Txt { text: qsTr("依這次檢測,建議你先問"); muted: true; font.pixelSize: Constants.sizeSmall }
+            Txt {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                text: page.proactive ? page.proactive.question : ""
+            }
+            // AI 還不能用:先說原因與下一步(第 3 代,P34;和問答頁一樣)
+            Txt {
+                objectName: "hintNotReady"
+                visible: Backend.askReady.length > 0
+                width: parent.width
+                wrapMode: Text.WordWrap
+                font.pixelSize: Constants.sizeTiny
+                color: Constants.medium
+                text: Backend.askReady
+            }
+            Txt {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                muted: true
+                font.pixelSize: Constants.sizeTiny
+                text: page.proactive ? qsTr("依據:%1").arg(page.proactive.basis) : ""
+            }
+        }
+        ActionButton {
+            id: askHintButton
+            anchors.right: hintClose.left
+            anchors.rightMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            glyph: Constants.icoChat
+            implicitHeight: 32
+            enabled: Backend.askReady.length === 0
+            text: qsTr("問這個")
+            onClicked: {
+                var question = page.proactive.question
+                page.hintDismissed = Backend.history.length
+                Backend.setPage("ask")
+                Backend.askQuestion(question)
+            }
+        }
+        AbstractButton {
+            id: hintClose
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: 8
+            width: 28
+            height: 28
+            Accessible.role: Accessible.Button
+            Accessible.name: qsTr("收起這個提醒")
+            ToolTip.visible: hovered
+            ToolTip.delay: 300
+            ToolTip.text: qsTr("收起這個提醒")
+            contentItem: Icon { glyph: Constants.icoCancel; size: 12; color: Constants.inkMuted; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+            background: Rectangle { radius: 14; color: parent.hovered ? Constants.hover : "transparent" }
+            hoverEnabled: true
+            onClicked: page.hintDismissed = Backend.history.length
+        }
+    }
+
     // ================= 先處理什麼、分數走勢 =================
     // ================= 立體網狀圖:整個專案,以及「問題集中在哪」 =================
     // ================= 這次的變化:改了哪些檔案、因此多了哪些問題 =================
@@ -464,7 +558,7 @@ Flickable {
         readonly property var risk: c.risk || ({ "known": false, "counts": {}, "files": [], "depthNote": "" })
         readonly property bool shown: c.known || c.newCount > 0 || c.recentCount > 0 || (c.overdueCount || 0) > 0
         x: Constants.side
-        anchors.top: verdictBlock.bottom
+        anchors.top: proactiveHint.bottom
         anchors.topMargin: shown ? Constants.gutter : 0
         width: page.inner
         height: !shown ? 0 : Math.max(c.newCount > 0 ? Math.min(c.newCount, 8) * 34 + 150 : 150,
@@ -489,9 +583,11 @@ Flickable {
                     wrapMode: Text.WordWrap
                     font.weight: Font.Bold
                     font.pixelSize: Constants.sizeSmall
-                    text: !changesBlock.c.known ? qsTr("上一版沒有留下檔案內容的紀錄")
+                    objectName: "changesFileHeading"
+                    text: changesBlock.c.first ? qsTr("這是第一次檢測;下次檢測時會和這次比,列出改了哪些檔案。")
+                        : !changesBlock.c.known ? qsTr("上一版沒有留下檔案內容的紀錄")
                         : changesBlock.c.fileCount === 0 ? qsTr("和上一版比,沒有檔案改過")
-                        : qsTr("和上一版比,%1 個檔案不一樣").arg(changesBlock.c.fileCount)
+                        : Constants.plural(qsTr("和上一版比,%1 個檔案不一樣").arg(changesBlock.c.fileCount))
                 }
                 // 改動的風險分級(第 3 代,參考 Trail of Bits 的 differential-review)。
                 // 第 10 輪選定「分級摘要」:原因與「先看哪幾個」直接寫出來;逐檔標示只多一個字,看不出為什麼,已移除
@@ -545,14 +641,15 @@ Flickable {
                         width: changedColumn.width
                         height: 20
                         Txt {
-                            width: 34
+                            id: kindTag
+                            width: Math.max(34, implicitWidth)       // 英文的 Changed、Removed 比兩個中文字寬
                             text: Constants.tx(modelData.kindLabel)
                             font.pixelSize: Constants.sizeTiny
                             color: modelData.kind === "removed" ? Constants.inkFaint : Constants.primary
                         }
                         Txt {
-                            x: 40
-                            width: parent.width - 40
+                            x: kindTag.width + 6
+                            width: parent.width - x
                             text: modelData.path
                             elide: Text.ElideMiddle
                             font.family: Constants.codeFamily
@@ -586,7 +683,7 @@ Flickable {
                     font.pixelSize: Constants.sizeTiny
                     lineHeight: 1.35
                     color: Constants.inkFaint
-                    text: qsTr("另外 %1 個檔案自己沒改,但匯入了改過的檔案,AI 也重新看過。").arg(changesBlock.c.recheck.length)
+                    text: Constants.plural(qsTr("另外 %1 個檔案自己沒改,但匯入了改過的檔案,AI 也重新看過。").arg(changesBlock.c.recheck.length))
                 }
                 // 改之前和改之後比:哪幾行改到了判斷或計算。不是說改錯了,是這幾行最該由人確認
                 Txt {
@@ -597,7 +694,7 @@ Flickable {
                     font.pixelSize: Constants.sizeSmall
                     font.weight: Font.Bold
                     color: Constants.medium
-                    text: qsTr("有 %1 行改到了程式的判斷或計算,請確認是故意的").arg(changesBlock.c.riskyTotal || 0)
+                    text: Constants.plural(qsTr("有 %1 行改到了程式的判斷或計算,請確認是故意的").arg(changesBlock.c.riskyTotal || 0))
                 }
                 Repeater {
                     model: changesBlock.c.risky || []
@@ -635,8 +732,13 @@ Flickable {
                     font.weight: Font.Bold
                     font.pixelSize: Constants.sizeSmall
                     color: changesBlock.c.newCount > 0 ? Constants.high : Constants.ink
-                    text: changesBlock.c.newCount > 0 ? qsTr("新出現 %1 個問題").arg(changesBlock.c.newCount)
-                                                       : qsTr("沒有新出現的問題")
+                    // 數的是確認的問題(和左邊的嚴重度、「和上次比」同一批);僅供參考的推測另外寫出來,數字才對得起來
+                    objectName: "freshTitle"
+                    text: (changesBlock.c.first ? Constants.plural(qsTr("這次找到 %1 個待處理的問題").arg(changesBlock.c.newCount))
+                           : changesBlock.c.newCount > 0 ? Constants.plural(qsTr("新出現 %1 個問題").arg(changesBlock.c.newCount))
+                                                          : qsTr("沒有新出現的問題"))
+                          + ((changesBlock.c.referenceCount || 0) > 0
+                             ? qsTr("(另有 %1 個僅供參考的推測沒有算進來)").arg(changesBlock.c.referenceCount) : "")
                 }
                 Txt {
                     visible: changesBlock.c.note !== ""
@@ -679,7 +781,7 @@ Flickable {
                                 anchors.left: newDot.right
                                 anchors.leftMargin: 8
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: 34
+                                width: Math.max(34, implicitWidth)       // 英文的 Critical 比兩個中文字寬:寬度跟著字,不然會壓到標題(第 35 代 Medium 的做法)
                                 text: Constants.tx(newRow.modelData.severityLabel)
                                 font.pixelSize: Constants.sizeTiny
                                 color: Constants.severityColor(newRow.modelData.severity)
@@ -716,7 +818,7 @@ Flickable {
                         glyph: Constants.icoTabFindings
                         visible: changesBlock.c.newCount > 8
                         implicitHeight: 30
-                        text: qsTr("看全部 %1 個新問題").arg(changesBlock.c.newCount)
+                        text: Constants.plural(qsTr("看全部 %1 個新問題").arg(changesBlock.c.newCount))
                         onClicked: { Backend.setFilter("", "", "new", ""); Backend.setPage("findings") }
                     }
                     ActionButton {
@@ -731,7 +833,7 @@ Flickable {
                         glyph: Constants.icoWarning
                         visible: (changesBlock.c.overdueCount || 0) > 0
                         implicitHeight: 30
-                        text: qsTr("放太久沒處理的 %1 個").arg(changesBlock.c.overdueCount || 0)
+                        text: Constants.plural(qsTr("放太久沒處理的 %1 個").arg(changesBlock.c.overdueCount || 0))
                         onClicked: { Backend.setFilter("", "", "overdue", ""); Backend.setPage("findings") }
                     }
                     ActionButton {
@@ -750,7 +852,7 @@ Flickable {
                         glyph: Constants.icoAcceptRisk
                         visible: (changesBlock.c.reviewCount || 0) > 0
                         implicitHeight: 30
-                        text: qsTr("接受風險超過半年的 %1 個,該複查了").arg(changesBlock.c.reviewCount || 0)
+                        text: Constants.plural(qsTr("接受風險超過半年的 %1 個,該複查了").arg(changesBlock.c.reviewCount || 0))
                         onClicked: { Backend.setFilter("", "", "review", ""); Backend.setPage("findings") }
                     }
                     ActionButton {
@@ -859,7 +961,7 @@ Flickable {
                                     id: level
                                     x: Constants.rowPad
                                     y: 8
-                                    width: 36
+                                    width: Math.max(36, implicitWidth + 6)    // 寬度跟著字:英文的 Critical 不會壓到標題
                                     text: Constants.tx(item.modelData.severityLabel)
                                     font.weight: Font.Bold
                                     color: Constants.severityColor(item.modelData.severity)
@@ -915,7 +1017,7 @@ Flickable {
             Card {
                 anchors.fill: parent
                 title: qsTr("分數走勢")
-                note: qsTr("共 %1 次檢測").arg(Backend.history.length)
+                note: Constants.plural(qsTr("共 %1 次檢測").arg(Backend.history.length))
                 TrendChart { anchors.fill: parent }
             }
         }
@@ -972,7 +1074,7 @@ Flickable {
             Card {
                 anchors.fill: parent
                 title: qsTr("拖了很久的高風險問題")
-                note: Backend.mttrDays >= 0 ? qsTr("修好的問題平均放了 %1 天").arg(Backend.mttrDays.toFixed(1)) : ""
+                note: Backend.mttrDays >= 0 ? Constants.plural(qsTr("修好的問題平均放了 %1 天").arg(Backend.mttrDays.toFixed(1))) : ""
                 Column {
                     x: -Constants.rowPad
                     width: parent.width + Constants.rowPad * 2
@@ -1076,8 +1178,8 @@ Flickable {
                     }
                     Fact {
                         label: qsTr("規模")
-                        value: qsTr("%1 個檔案,%2 行").arg(Backend.fileCount)
-                                   .arg(Number(Backend.lineCount).toLocaleString(Qt.locale("zh_TW"), "f", 0))
+                        value: Constants.plural(qsTr("%1 個檔案,%2 行").arg(Backend.fileCount)
+                                   .arg(Number(Backend.lineCount).toLocaleString(Qt.locale("zh_TW"), "f", 0)))
                     }
                     Fact {
                         label: qsTr("語言")
@@ -1090,14 +1192,14 @@ Flickable {
                     }
                     Fact {
                         label: qsTr("檢查項目")
-                        value: qsTr("執行 %1 項,%2 項發現問題").arg(Backend.checkSummary.ran).arg(Backend.checkSummary.found)
+                        value: Constants.plural(qsTr("執行 %1 項,%2 項發現問題").arg(Backend.checkSummary.ran).arg(Backend.checkSummary.found))
                     }
                     // 審查的範圍(第 2 代;Google eng-practices:沒看完要說明看了哪些)
                     Fact {
                         label: qsTr("AI 看過")
                         value: !Backend.reviewScope.aiUsed ? qsTr("這次的檢測方式不用 AI;規則與資料流每個程式檔都有檢查")
-                             : Backend.reviewScope.unseenTotal === 0 ? qsTr("全部 %1 個程式檔").arg(Backend.reviewScope.total)
-                             : qsTr("%1 / %2 個程式檔(沒看的原因在可信度頁)").arg(Backend.reviewScope.aiSeen).arg(Backend.reviewScope.total)
+                             : Backend.reviewScope.unseenTotal === 0 ? Constants.plural(qsTr("全部 %1 個程式檔").arg(Backend.reviewScope.total))
+                             : Constants.plural(qsTr("%1 / %2 個程式檔(沒看的原因在可信度頁)").arg(Backend.reviewScope.aiSeen).arg(Backend.reviewScope.total))
                     }
 
                     Item { width: 1; height: 2 }
@@ -1117,8 +1219,8 @@ Flickable {
                             color: Backend.readonlyOk ? Constants.ok : Constants.critical
                             text: Backend.readonlyOk
                                   ? qsTr("原始碼沒有被修改:檢測前後每個檔案的內容完全相同。")
-                                  : qsTr("檢測期間有 %1 個檔案被其他程式修改:%2").arg(Backend.changedFiles.length)
-                                        .arg(Backend.changedFiles.join(Constants.listSep))
+                                  : Constants.plural(qsTr("檢測期間有 %1 個檔案被其他程式修改:%2").arg(Backend.changedFiles.length)
+                                        .arg(Backend.changedFiles.join(Constants.listSep)))
                         }
                     }
                 }
@@ -1130,84 +1232,6 @@ Flickable {
                     ActionButton { glyph: Constants.icoExport; text: qsTr("匯出 PDF"); implicitHeight: 32; onClicked: Backend.exportPdf() }
                 }
             }
-        }
-    }
-
-    // ---- 主動提醒(第 1 代的突變,第 25 代轉正):檢測完,在總覽右下角說出依這次檢測最值得先問的一件事,按一下就去問 ----
-    // 按 × 收起來,這一次檢測不再出現
-    property int hintDismissed: -1
-    readonly property var proactive: (Backend.askSuggestions || []).filter(function (s) { return s.kind === "scan" })[0]
-    Rectangle {
-        id: proactiveHint
-        objectName: "proactiveHint"
-        visible: Backend.hasResults && page.proactive !== undefined
-                 && page.hintDismissed !== Backend.history.length
-        z: 50
-        width: Math.min(520, page.width - Constants.side * 2)
-        height: hintColumn.implicitHeight + 28
-        x: page.width - width - Constants.side
-        y: page.contentY + page.height - height - 24          // 跟著捲動,一直在右下角
-        radius: Constants.cardRadius
-        color: Constants.raised
-        border.width: 1
-        border.color: Constants.line
-        Column {
-            id: hintColumn
-            x: 16
-            y: 14
-            width: parent.width - 56
-            spacing: 8
-            Row {
-                spacing: 8
-                Txt { text: qsTr("依這次檢測,建議你先問"); muted: true; font.pixelSize: Constants.sizeSmall }
-            }
-            Txt {
-                width: parent.width
-                wrapMode: Text.WordWrap
-                text: page.proactive ? page.proactive.question : ""
-            }
-            // AI 還不能用:先說原因與下一步(第 3 代,P34;和問答頁一樣)
-            Txt {
-                objectName: "hintNotReady"
-                visible: Backend.askReady.length > 0
-                width: parent.width
-                wrapMode: Text.WordWrap
-                font.pixelSize: Constants.sizeTiny
-                color: Constants.medium
-                text: Backend.askReady
-            }
-            Txt {
-                width: parent.width
-                wrapMode: Text.WordWrap
-                muted: true
-                font.pixelSize: Constants.sizeTiny
-                text: page.proactive ? qsTr("依據:%1").arg(page.proactive.basis) : ""
-            }
-            ActionButton {
-                glyph: Constants.icoChat
-                implicitHeight: 32
-                enabled: Backend.askReady.length === 0
-                text: qsTr("問這個")
-                onClicked: {
-                    var question = page.proactive.question
-                    page.hintDismissed = Backend.history.length
-                    Backend.setPage("ask")
-                    Backend.askQuestion(question)
-                }
-            }
-        }
-        AbstractButton {
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.margins: 8
-            width: 28
-            height: 28
-            Accessible.role: Accessible.Button
-            Accessible.name: qsTr("收起這個提醒")
-            contentItem: Icon { glyph: Constants.icoCancel; size: 12; color: Constants.inkMuted; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-            background: Rectangle { radius: 14; color: parent.hovered ? Constants.hover : "transparent" }
-            hoverEnabled: true
-            onClicked: page.hintDismissed = Backend.history.length
         }
     }
 }

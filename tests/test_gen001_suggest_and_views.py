@@ -60,7 +60,7 @@ def test_backend_offers_suggestions_in_the_interface_language(store, tmp_path):
     first = backend.property("askSuggestions")[0]
     assert first["kind"] == "scan" and first["question"].startswith("db.py 有 1 個嚴重或高風險")
     backend.setLanguage("en")
-    assert backend.property("askSuggestions")[0]["question"].startswith("db.py has 1 critical or high issues")
+    assert backend.property("askSuggestions")[0]["question"].startswith("db.py has 1 critical or high issue.")
 
 
 def test_ask_page_and_overview_hint_use_the_suggestions():

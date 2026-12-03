@@ -41,8 +41,10 @@ Item {
             }
         }
 
+        // 看不到的轉圈不轉(R5-1):每一頁都有「正在打開這一頁…」的轉圈,原本藏起來也一直在轉,
+        // 一個在轉,整個視窗每一格都要重畫(閒著也每秒 130 格以上)
         RotationAnimation on rotation {
-            running: !Backend.reduceMotion
+            running: !Backend.reduceMotion && spinner.visible
             from: 0; to: 360
             duration: 900
             loops: Animation.Infinite

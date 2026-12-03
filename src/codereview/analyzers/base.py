@@ -105,14 +105,17 @@ def module_stamp(cmd: list[str], program: str) -> str:
 NETWORK_TOOLS = ("pip_audit", "npm", "osv-scanner", "semgrep")      # 結果會隨線上的漏洞資料庫或規則變,不沿用
 
 
-def tree_state(root: Path) -> str:
-    """專案資料夾裡每個檔案的路徑、大小、修改時間合起來的指紋。任何檔案變了,指紋就不同。"""
+def tree_state(root: Path, excludes: tuple[str, ...] = ()) -> str:
+    """專案資料夾裡每個檔案的路徑、大小、修改時間合起來的指紋。任何檔案變了,指紋就不同。
+    第 38 代:和檢測走同一套範圍(discovery.Scope,含專案設定排除的資料夾):.claude/worktrees 這類複本
+    在檢測時改了,不會讓工具的輸出白白重跑。"""
     import hashlib
     import os
 
+    from codereview.discovery import Scope
+
     digest = hashlib.sha1(usedforsecurity=False)      # 只是指紋,不是安全用途
-    for folder, folders, names in os.walk(root):
-        folders[:] = sorted(d for d in folders if d not in (".git", "node_modules", "__pycache__", ".venv", "venv"))
+    for folder, _here, names, _state in Scope(excludes).walk(root):
         for name in sorted(names):
             try:
                 info = os.stat(os.path.join(folder, name))

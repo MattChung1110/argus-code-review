@@ -38,7 +38,8 @@ def collect() -> list[str]:
             print(f"[backend_labels] 匯入 {name} 失敗,它的標籤沒有收集:{exc}", file=sys.stderr)
             continue
         for attr, value in vars(module).items():
-            if not attr.isupper() or not re.search(r"(LABELS?|NAMES|GRADES?|VERDICTS?|STAGES)$", attr):
+            # AUDIT_ACTIONS:稽核紀錄的動作名稱(可信度頁、歷史頁用 Constants.tx 顯示;R4-1)
+            if not attr.isupper() or not re.search(r"(LABELS?|NAMES|GRADES?|VERDICTS?|STAGES|ACTIONS)$", attr):
                 continue
             for text in _strings(value):
                 if _HAN.search(text) and len(text) <= 40 and text not in found:

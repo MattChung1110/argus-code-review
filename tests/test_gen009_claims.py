@@ -33,7 +33,8 @@ def test_ai_review_of_a_fix_report(store, monkeypatch):
     from codereview.ai.providers import FakeProvider
     from codereview.reports import fixreport
 
-    def review(provider, results, findings, root):
+    def review(provider, results, findings, root, lang="zh_TW"):
+        assert lang                                                     # 介面語言一路傳進來(R7-1)
         results[0]["ai"], results[1]["ai"] = "AI 同意:理由成立", "AI 不同意:沒有證據"
         return results, 0.0123
 
@@ -56,7 +57,7 @@ def test_ai_review_without_ai_or_with_errors(store, monkeypatch):
     _wait(lambda: backend._claim_worker is None)
     assert "沒有設定 AI" in backend._notice and backend._import_report["aiBusy"] is False
 
-    def broken(*a):
+    def broken(*a, **k):
         raise RuntimeError("額度用完")
 
     monkeypatch.setattr(fixreport, "review_claims", broken)

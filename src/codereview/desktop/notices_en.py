@@ -6,6 +6,9 @@
 """
 from __future__ import annotations
 
+from codereview.desktop.report_en import FORMULA as _SCORE_FORMULA_EN
+from codereview.findings.scoring import FORMULA as _SCORE_FORMULA
+
 EN: dict[str, str] = {
     "檢測進行中,結束後才能打開樣本專案。": "A scan is running; open the sample project after it finishes.",
     "樣本專案解壓不了({}):請確認資料資料夾可以寫入,再試一次。":
@@ -54,6 +57,10 @@ EN: dict[str, str] = {
     "修改包改成一次全部匯出(目前 {} 個)。數量很多時,AI 代理可能做不完或草草帶過,可以再改回分批。": "Fix packs now export everything at once ({0} now). With many findings an AI agent may not finish or may rush; you can switch back to batches.",
     "修改包改成每批最多 {} 個。": "Fix packs now hold up to {0} findings per batch.",
     "已匯出 {} 批修改包到 {}(共 {} 個問題,每批各有工作單與回報範本)。每一批的回報各自匯入。": "Exported {0} fix pack batches to {1} ({2} findings; each batch has its worksheet and report template). Import each batch's report separately.",
+    # 第 37 代:只有 1 批時用單數;批次大小不一時,後面接著說明原因(PARTS 的「每批最多…」)
+    "已匯出 1 批修改包到 {}(共 {} 個問題,每批各有工作單與回報範本)。每一批的回報各自匯入。": "Exported 1 fix pack batch to {0} ({1} findings, with its worksheet and report template). Import its report when the agent is done.",
+    "已匯出 {} 批修改包到 {}(共 {} 個問題,每批各有工作單與回報範本)。每一批的回報各自匯入。{}": "Exported {0} fix pack batches to {1} ({2} findings; each batch has its worksheet and report template). Import each batch's report separately. {3}",
+    "已匯出修改工作單與回報範本:{}、{}。請 AI 代理改完後把結果填進回報範本,再從這裡匯入。這次是第 1 批({} 個問題);還有 {} 個問題,匯入回報後再匯出下一批。{}": "Exported the work sheet and report template: {0}, {1}. Have the AI agent fill in the template, then import it here. This is batch 1 ({2} findings); {3} more remain for the next batch after you import the report. {4}",
     "目前沒有要匯出的問題(篩選之後沒有確認、還沒處理的問題)。": "Nothing to export: after the filter there are no confirmed, open findings.",
     "會分成 {} 批,一次寫太多檔案了(最多 {} 批)。請把每批的數量調大,或先篩選要交的範圍。": "That would be {0} batches, too many files at once (at most {1}). Raise the batch size or filter what to hand over first.",
     "已取消暫緩,回到問題清單。": "Snooze cancelled; the finding is back in the list.",
@@ -151,8 +158,7 @@ EN: dict[str, str] = {
         "follow-up package).",
     "已匯出專案管制表:{}": "Exported the project control table: {0}",
     "已匯出修改結果報告:{}": "Exported the fix results report: {0}",
-    "目前沒有需要延伸的問題。": "No findings need follow-up right now.",
-    "沒有可以抽的函式。目前只支援 Python 檔案最上層的函式。": "No functions to sample. Only top-level functions in Python files are supported.",
+    "目前沒有需要延伸的問題。": "No findings need follow-up right now.",    "沒有可以抽的函式。目前只支援 Python 檔案最上層的函式。": "No functions to sample. Only top-level functions in Python files are supported.",
     "沒有「有問題又可以直接測」的函式。": "No function both has a finding and can be tested directly.",
     "這個問題不在可以直接測的函式裡(目前只支援 Python 檔案最上層的函式)。":
         "This finding is not in a function that can be tested directly (only top-level functions in Python files).",
@@ -198,10 +204,22 @@ EN: dict[str, str] = {
 
 # 句子裡的值本身也是組出來的中文(工作的名稱、開啟的動作、備份時間):同樣的方式換成英文
 PARTS: dict[str, str] = {
+    # 第 37 代:批次大小不一時的說明(Backend._batch_note)
+    "每批最多 {} 個,這次分成 {} 個:同一個檔案的問題放在同一批,最嚴重的問題嚴重度不同的檔案也不放在同一批。":
+        "Batches hold up to {0} findings; these batches hold {1}, because findings in the same file stay in one batch "
+        "and files whose most severe finding differs in severity are not put in the same batch.",
+    "每批最多 {} 個,這次分成 {} 個:同一批只放同一個負責人的問題,同一個檔案的問題也放在同一批。":
+        "Batches hold up to {0} findings; these batches hold {1}, because each batch holds one owner's findings "
+        "and findings in the same file stay in one batch.",
     "匯出 {}({} 筆)": "Exporting {0} ({1} rows)",
     "匯出{}({} 個問題)": "Exporting {0} ({1} findings)",
     "備份檢測紀錄": "Backing up scan records",
     "匯出診斷包": "Exporting the diagnostics package",
+    "匯入修改回報": "Importing the fix report",
+    # 第 38 代:HTML、CSV、修改包在背景匯出時進度卡的標題
+    "匯出修改包": "Exporting the fix pack",
+    "匯出延伸修改包({} 個問題)": "Exporting the follow-up fix pack ({0} findings)",
+    "匯出全部的修改包({} 個問題)": "Exporting all fix pack batches ({0} findings)",
     "開啟專案": "opening the project",
     "載入這一次的檢測": "loading this scan",
     "(備份時間 {})": " (backed up {0})",
@@ -357,6 +375,43 @@ ASK = {
 # 檢測過程頁(檢測的目的、步驟的進度)、評級的上限、費用頁的說明:不是畫面下方的通知,另外一張表
 # (sentences 的 SCAN;Backend._ui_text 用它)
 SCAN: dict[str, str] = {
+    # 可信度頁「健康分數是怎麼算出來的」:算法的說明(整段固定,和 HTML 報告的英文同一份;R4-1)
+    _SCORE_FORMULA: _SCORE_FORMULA_EN,
+    # 檢測台:建議的範圍與這次的範圍(R7-1)
+    "還沒有檢測過:第一次請檢查整個專案,之後才能只檢查異動或指定範圍。":
+        "First scan: check the whole project. After that you can check only the changes or a chosen scope.",
+    "檢查規則或知識庫和上一次不同:只檢查一部分的話,沒改過的檔案就不會用新的規則檢查,建議全專案。":
+        "The rules or knowledge base changed since the last scan. A partial scan would not check unchanged files "
+        "with the new rules, so check the whole project.",
+    "正在比對哪些檔案改過,比完就會給建議。": "Comparing which files changed; a suggestion follows when that is done.",
+    "和上一次比沒有異動。想換一種方式(例如加上 AI)再看一次,就選全專案。":
+        "Nothing changed since the last scan. To look again another way (for example with AI), choose Whole project.",
+    "只改了 {} 個檔案(約 {}),建議只檢查異動,其他沿用上一次的結果,最快。":
+        "Only {0} file(s) changed (about {1}). Checking only the changes and reusing the last results is fastest.",
+    "改了 {} 個檔案(約 {}),改得多時全專案檢查比較單純,也不會漏掉跨檔案的影響。":
+        "{0} files changed (about {1}). With this many changes a whole-project scan is simpler and does not miss "
+        "cross-file effects.",
+    "這個專案還沒有檢測過。先做一次全專案檢測,建立所有模組的關聯之後,就可以按模組檢測。":
+        "This project has not been scanned yet. Scan the whole project once to map how the modules relate; "
+        "then you can scan by module.",
+    "還沒開啟專案。": "No project is open.",
+    "正在整理各個模組的檔案與問題…": "Gathering each module's files and issues…",
+    "還沒有選:在圖上點模組或檔案(點到的就檢查),或用搜尋找檔案。":
+        "Nothing picked yet: click modules or files on the map (what you click is checked), or search for a file.",
+    "這次檢測整個專案。": "This scan checks the whole project.",
+    "已經沒問題、也沒有改過的檔案會略過。": "Files with no issues and no changes are skipped.",
+    "正在比對哪些檔案和上一次不一樣…": "Comparing which files differ from the last scan…",
+    "和上一次檢測比,沒有改過或新加的程式檔。": "No code files were changed or added since the last scan.",
+    "和上一次檢測比:改過 {} 個、新增 {} 個、刪除 {} 個,這次檢查 {} 個檔案(全專案 {} 個),其他沿用上一次的結果。":
+        "Since the last scan: {0} changed, {1} added, {2} deleted. This scan checks {3} file(s) ({4} in the whole "
+        "project) and reuses the last results for the rest.",
+    "和上一次檢測比:改過 {} 個、新增 {} 個、刪除 {} 個,加上匯入了它們的 {} 個,這次檢查 {} 個檔案(全專案 {} 個),其他沿用上一次的結果。":
+        "Since the last scan: {0} changed, {1} added, {2} deleted, plus {3} that import them. This scan checks {4} "
+        "file(s) ({5} in the whole project) and reuses the last results for the rest.",
+    "和 {} 比,這個分支沒有改過或新加的程式檔。": "Compared with {0}, this branch has no changed or added code files.",
+    "這個分支相對 {}(分岔點 {})改了 {} 個程式檔,含還沒提交的修改;只檢查這些(全專案 {} 個),其他沿用上一次的結果。":
+        "This branch changed {2} code file(s) against {0} (fork point {1}), including uncommitted changes. Only these "
+        "are checked ({3} in the whole project); the rest reuse the last results.",
     "執行 {},檢查:{}": "Running {0}: {1}",
     "全專案": "Whole project",
     "按模組": "By module",
@@ -381,4 +436,85 @@ SCAN: dict[str, str] = {
     "現在是離線模式,不檢查新版本。": "Offline mode is on, so updates are not checked.",
     "版本資訊的格式不對。": "The version information is not in the expected format.",
     "正在檢查…": "Checking…",
+    # 檢測台的「開始前的檢查」(Backend.launchChecks)
+    "這個方式不用 AI,沒有費用。": "This mode does not use AI, so there is no cost.",
+    # 總覽「改了什麼」:改過的程式檔有幾個沒有經過 AI(backend._unseen_note;R10-1)
+    "這次是{}檢測,沒有 AI 審查:改過的 {} 個程式檔沒有經過 AI。":
+        "This was a {0} scan with no AI review: {1} changed code files did not go through AI.",
+    "改過的檔案裡有 {} 個這次沒有送給 AI(到達費用上限、被設定排除,或 AI 沒有設定好),只經過規則檢查。":
+        "{0} changed files were not sent to AI this time (cost limit reached, excluded in the settings, or AI not set up) "
+        "and were checked by the rules only.",
+    # 同一張卡片接在後面的兩句(R1-1):上次有、這次沒跑的檢查;不在檢測範圍、和上次不一樣的檔案
+    "上次有、這次沒有執行的檢查:{}。": "Checks that ran last time but not this time: {0}.",
+    "另外有 {} 個不在檢測範圍的檔案和上次不一樣(被設定排除、太大,或是產生的檔案):{}。裡面改了什麼沒有檢查。":
+        "Also, {0} files outside the scan (excluded in the settings, too large, or generated) changed since last time: "
+        "{1}. What changed in them was not checked.",
+    "有 {} 項檢查這次不會執行(工具沒安裝或沒有設定):{}。「檢查項目」頁有原因與安裝方式。":
+        "{0} checks will not run this time (tool not installed or not set up): {1}. The Checks page explains why and how to install them.",
+    "這個方式需要的檢查工具都裝好了。": "All the check tools this mode needs are installed.",
+    "可用記憶體只剩 {} GB:大型專案可能會比較慢,會自動減少同時處理的數量。":
+        "Only {0} GB of memory is free. Large projects may be slower; fewer files will be processed at once.",
+    "可用記憶體 {} GB。": "{0} GB of memory free.",
+    "排除的資料夾 {} 個:{}": "{0} excluded folder(s): {1}",
+    "預設不檢測的資料夾 {} 個:{}(複本、草稿、第三方套件;要檢測請寫在 .argus.toml 的 include)":
+        "{0} folder(s) skipped by default: {1} (copies, scratch files, third-party packages; list them under include in .argus.toml to scan them)",
+    "會在專案的複本上執行函式(行為基準);原本的專案不會被修改。":
+        "Functions will run on a copy of the project (behaviour baseline); the original project is not changed.",
+    "沒有設定 AI:這個方式裡 AI 的部分會跳過。可以到「設定 → AI 審查」設定。":
+        "No AI is set up, so the AI parts of this mode will be skipped. You can set one up in Settings → AI review.",
+    "Claude 的金鑰還沒設定,AI 的部分沒辦法執行。請到「設定 → AI 審查」貼上金鑰。":
+        "The Claude key is not set, so the AI parts cannot run. Paste a key in Settings → AI review.",
+    "還沒有設定 {} 的金鑰:請到「設定 → AI 審查」貼上金鑰並按「儲存金鑰」。":
+        "No {0} key yet: paste one in Settings → AI review and press Save key.",
+    "AI:{}({})": "AI: {0} ({1})",
+    "AI:{}": "AI: {0}",
+}
+
+# 架構的型態(graph/units.py):判斷的依據與「圖上沒有涵蓋什麼」。架構圖右邊的說明與可信度頁都會顯示
+# (sentences 的 UNITS;Backend.units 用它)
+UNITS: dict[str, str] = {
+    "架構圖與網狀圖只畫每個單位內部的匯入關係。單位之間用 HTTP 呼叫的地方不會畫成連線。":
+        "The architecture map and the network only draw imports inside each unit. HTTP calls between units are not "
+        "drawn as links.",
+    "透過訊息佇列傳遞的資料不會出現在資料流分析裡:發送端與接收端被當成沒有關係。":
+        "Data passed through a message queue does not show up in the data-flow analysis: the sender and the receiver "
+        "are treated as unrelated.",
+    "循環依賴的檢查只看得到程式之間的匯入,看不到服務之間互相呼叫形成的循環。":
+        "The circular-dependency check only sees imports between files, not loops formed by services calling each "
+        "other.",
+    "找到 {} 個有建置或部署設定的資料夾:{}": "Found {0} folder(s) with build or deployment settings: {1}",
+    "沒有找到 pyproject、package.json、Dockerfile 這類設定檔。":
+        "No settings file such as pyproject, package.json or Dockerfile was found.",
+    "前端框架:{}": "Front-end framework: {0}",
+    "docker-compose 定義了 {} 個服務。": "docker-compose defines {0} service(s).",
+    "{} 個檔案用到訊息佇列:{}": "{0} file(s) use a message queue: {1}",
+}
+
+# 可信度頁「這次改的行」、總覽「改了什麼」:改過的行有幾行被實際執行過(backend._lines_note 的英文;R4-1)
+LINES_NOTE: dict[str, str] = {
+    "checks": "the rules",
+    "checks_ai": "the rules and AI",
+    "static": "{0} lines of Python changed this time. No behaviour check ran, so these lines were only checked by {1}; "
+              "logic errors (an inverted condition, an item left out) are not caught this way.",
+    "head": "{0} lines of Python changed this time. The behaviour check actually ran {1} of them with mock data",
+    "blind": "; the other {0} lines never ran and were only checked by {1}: {2}.",
+    "where": "{0} lines {1}",
+}
+# 可信度頁:檢測前自我檢查的樣本名稱(trust/selfcheck.SAMPLES)與「最可能還藏著問題的地方」的理由(trust/reach.risk)
+# (sentences 的 TRUST;Backend._trust_rows 用它;R4-1)
+TRUST: dict[str, str] = {
+    "資料流:外部輸入組進 SQL": "Data flow: external input built into SQL",
+    "資料流:參數化查詢不能報": "Data flow: a parameterised query must not be reported",
+    "金鑰外洩:寫在檔案裡的金鑰": "Leaked keys: a key written in a file",
+    "金鑰外洩:從環境變數讀取不能報": "Leaked keys: reading from an environment variable must not be reported",
+    "寫法規則:PHP 的 eval": "Pattern rules: PHP eval",
+    "JavaScript 規則:eval": "JavaScript rules: eval",
+    "設定檔:容器用 root 執行": "Config files: container runs as root",
+    "分支多(複雜度 {})": "many branches (complexity {0})",
+    "{} 個檔案依賴它": "{0} files depend on it",
+    "這次改過": "changed this time",
+    "沒有實際執行過(這次的檢測方式不含實測)": "never actually run (this scan mode has no runtime check)",
+    "{} 個函式裡有 {} 個沒有被執行到": "{1} of {0} functions never ran",
+    "不是 Python,只有規則看過,沒有實測": "not Python: checked by rules only, no runtime check",
+    "已經有 {} 個問題": "{0} issues already",
 }

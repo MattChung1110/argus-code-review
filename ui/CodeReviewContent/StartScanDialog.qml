@@ -77,7 +77,7 @@ Popup {
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
     onAboutToShow: {
-        mode = Backend.projectDefaultMode
+        mode = Backend.launchMode || Backend.projectDefaultMode       // AI 不能用時先選快速
         Backend.refreshTools()
     }
 
@@ -126,8 +126,8 @@ Popup {
             lineHeight: 1.4
             text: Backend.previewBusy ? qsTr("正在計算專案大小…")
                 : Backend.previewFiles > 0
-                  ? qsTr("%1 個程式檔,%2 行。五種方式都不會修改你的程式;實測以上會在副本上執行。").arg(Backend.previewFiles)
-                        .arg(Number(Backend.previewLines).toLocaleString(Qt.locale("zh_TW"), "f", 0))
+                  ? Constants.plural(qsTr("%1 個程式檔,%2 行。五種方式都不會修改你的程式;實測以上會在副本上執行。").arg(Backend.previewFiles)
+                        .arg(Number(Backend.previewLines).toLocaleString(Qt.locale("zh_TW"), "f", 0)))
                   : qsTr("這個資料夾裡找不到支援的程式檔。請確認選的是程式碼的資料夾,或到「專案設定」檢查排除的資料夾。")
         }
 
@@ -241,7 +241,7 @@ Popup {
                             spacing: 8
                             Repeater {
                                 model: [
-                                    { "label": qsTr("會執行"), "value": qsTr("%1 項檢查").arg((Backend.modePlans[option.modelData.key] || { "ran": 0 }).ran) },
+                                    { "label": qsTr("會執行"), "value": Constants.plural(qsTr("%1 項檢查").arg((Backend.modePlans[option.modelData.key] || { "ran": 0 }).ran)) },
                                     { "label": qsTr("時間"), "value": option.modelData.time },
                                     { "label": qsTr("費用"), "value": dialog.cost(option.modelData.key) },
                                     { "label": qsTr("適合"), "value": option.modelData.use }
@@ -286,8 +286,8 @@ Popup {
                 width: parent.width
                 wrapMode: Text.WordWrap
                 font.pixelSize: Constants.sizeSmall
-                text: qsTr("全部 %1 項檢查裡,這個專案會執行 %2 項;%3 項不適用(專案裡沒有對應的檔案);%4 項不會執行。")
-                          .arg(dialog.plan.total).arg(dialog.plan.ran).arg(dialog.plan.na).arg(dialog.plan.notrun)
+                text: Constants.plural(qsTr("全部 %1 項檢查裡,這個專案會執行 %2 項;%3 項不適用(專案裡沒有對應的檔案);%4 項不會執行。")
+                          .arg(dialog.plan.total).arg(dialog.plan.ran).arg(dialog.plan.na).arg(dialog.plan.notrun))
             }
             Txt {
                 width: parent.width
@@ -436,7 +436,7 @@ Popup {
                     : Backend.previewFiles <= 0 ? qsTr("這個資料夾沒有可以檢測的程式檔")
                     : !Backend.scanScope.ready ? qsTr("請先選擇要檢測的模組")
                     : qsTr("開始%1檢測").arg(dialog.modes.filter(function (m) { return m.key === dialog.mode })[0].name)
-                      + (Backend.scanScope.kind === "modules" ? qsTr("(%1 個檔案)").arg(Backend.scanScope.files) : "")
+                      + (Backend.scanScope.kind === "modules" ? Constants.plural(qsTr("(%1 個檔案)").arg(Backend.scanScope.files)) : "")
                 onClicked: {
                     dialog.close()
                     Backend.startScan(dialog.mode)

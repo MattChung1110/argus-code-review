@@ -8,6 +8,32 @@ The in-app version history (Settings → Release notes) lists every build in mor
 
 - PySide6 6.12 is not used yet: it pulls in Qt WebEngine (a much larger download) and needs macOS 14. mando 0.8 conflicts with radon.
 
+## [0.3.0] - 2026-12-03
+
+Upgrading from 0.2.x keeps your scan history and settings. Some results change on the next scan because of the new defaults below.
+
+### Fixed
+- Installed version (0.2.1 and earlier): the runtime test page ("Trial") works again. The package was missing the test harness and the translated backend texts.
+- Fewer false alarms: SSRF is only reported for web-framework requests (a local variable called `request` no longer counts); command-line arguments are a low-risk source; constant `Popen` arguments are not command injection; SHA-1/MD5 used as fingerprints are no longer critical.
+- Secret detection ignores display-name tables such as `{"secrets": "Secrets"}` and placeholder connection strings such as `user:password@host`.
+- History comparison uses the statuses recorded at scan time, so its new/fixed counts match the overview, and a slightly changed issue is never both new and fixed.
+
+### Changed (you will notice these)
+- Scans skip draft folders, AI-agent work folders, nested worktrees and vendored packages by default (`include` in `.argus.toml` brings them back). Scanning this repository: 4,382 → 628 files.
+- The same issue reported on the same line by Bandit and by Argus's own rules is shown once, with both rule IDs.
+- HTML, CSV, fix-pack and batch exports run in the background (the window no longer freezes); large HTML reports are about 40% smaller.
+- Command-line JSON, SARIF and terminal output follow `--lang`.
+- 3D views are released when you leave them and stop redrawing when idle; repeated objects are drawn with instancing.
+- English, Japanese, German, French, Spanish and Portuguese: remaining Chinese text, issue titles, singular/plural forms and clipped controls fixed; tabs that do not fit move into a "More" menu; knowledge-base descriptions are in English.
+- The runtime test page finds functions in a separate process, so large projects no longer make other pages stutter.
+- Quick scans are much faster (about 310 → 115 seconds on a 483-file project): the low-memory guard no longer runs garbage collection at every checkpoint.
+- The whole fix loop works in English: fix packs, report templates, report import, the timeline, the progress chart, CSV and the fix-result report. Chinese and English reports can both be imported.
+- Importing a report runs in the background with progress at the bottom right.
+- Argus no longer asks to trust a project on its own; without an AI key the scan setup preselects the quick scan and shows an estimated duration.
+- English text and layout fixes on the trust, overview, history, release-notes, 2D map and runtime test pages; singular/plural handled the same way everywhere.
+- macOS and Linux: scans have a memory limit on Linux, scan processes end when Argus closes, macOS shows ⌘ shortcuts, and a fallback font is used when no Chinese font is installed.
+- The packaged smoke test also covers the 3D views, four interface languages, XLSX/PDF/JSON/SARIF exports, history comparison, the knowledge base, the runtime test page and the offline update check.
+
 ## [0.2.1] - 2026-12-02
 
 ### Fixed

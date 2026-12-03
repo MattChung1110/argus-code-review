@@ -14,7 +14,8 @@ Item {
     readonly property int side: Constants.side
     readonly property int rail: 380
     readonly property var scope: Backend.scanScope
-    property string mode: Backend.projectDefaultMode || "standard"
+    // 先選哪一種方式由後端決定:自己點過的優先;沒點過用專案的預設,但 AI 不能用時改選快速(不預選要 AI 的方式)
+    readonly property string mode: Backend.launchMode || "quick"
     readonly property var modes: [
         { "key": "quick", "name": qsTr("快速"), "lead": qsTr("只讀檔案:規則與結構分析。不執行程式,不用 AI。"), "time": qsTr("通常一分鐘內"),
           "has": [true, false, false, false, false] },
@@ -69,7 +70,7 @@ Item {
         enabled: page.visible
         onActivated: { search.forceActiveFocus(); search.selectAll() }
     }
-    onVisibleChanged: if (visible) { mode = Backend.projectDefaultMode || mode; Backend.refreshTools() }
+    onVisibleChanged: if (visible) Backend.refreshTools()
 
     // 模組圖換成分層圖用的格式:狀態和檔案一樣(改過、這次要檢查、相關、上下游)
     function moduleLayers(shape) {
@@ -77,7 +78,7 @@ Item {
             return { "key": n.key, "path": n.key, "name": n.key.split("/").slice(-2).join("/"),
                      "layer": n.layer || 0, "row": n.row || 0, "severe": n.severe,
                      "state": n.changed > 0 ? "changed" : n.selected ? "scope" : n.viaRelated ? "related" : "context",
-                     "tip": n.key + "\n" + qsTr("%1 個檔案").arg(n.files) + (n.open > 0 ? qsTr(",%1 個問題").arg(n.open) : "")
+                     "tip": n.key + "\n" + Constants.plural(qsTr("%1 個檔案").arg(n.files)) + (n.open > 0 ? Constants.plural(qsTr(",%1 個問題").arg(n.open)) : "")
                             + (n.why ? "\n" + n.why : "") }
         })
         return { "nodes": nodes, "edges": shape.edges || [], "layers": shape.layers || 0, "hidden": shape.hidden || 0 }
@@ -123,7 +124,7 @@ Item {
         if (!row || row.seconds <= 0)
             return ""
         var s = Math.max(5, Math.round(row.seconds * share()))
-        return s < 60 ? qsTr("約 %1 秒").arg(s) : s < 3600 ? qsTr("約 %1 分鐘").arg(Math.round(s / 60))
+        return s < 60 ? Constants.plural(qsTr("約 %1 秒").arg(s)) : s < 3600 ? Constants.plural(qsTr("約 %1 分鐘").arg(Math.round(s / 60)))
              : qsTr("約 %1 小時 %2 分").arg(Math.floor(s / 3600)).arg(Math.round((s % 3600) / 60))
     }
 
@@ -147,7 +148,7 @@ Item {
         font.pixelSize: Constants.sizeSmall
         text: Backend.previewBusy ? qsTr("正在計算專案大小…")
             : Backend.previewFiles > 0
-              ? qsTr("%1 個程式檔 · %2 行").arg(Backend.previewFiles).arg(Number(Backend.previewLines).toLocaleString(Qt.locale("zh_TW"), "f", 0))
+              ? Constants.plural(qsTr("%1 個程式檔 · %2 行").arg(Backend.previewFiles).arg(Number(Backend.previewLines).toLocaleString(Qt.locale("zh_TW"), "f", 0)))
                 + (Backend.hasResults ? qsTr(" · 上一次:%1").arg(Backend.lastScanTitle) : "")
                 + qsTr(" · 不會修改你的程式,實測以上在副本上執行")
               : qsTr("這個資料夾裡找不到支援的程式檔。請確認選的是程式碼的資料夾,或到「專案設定」檢查排除的資料夾。")
@@ -159,7 +160,8 @@ Item {
         x: page.side
         anchors.top: title.bottom
         anchors.topMargin: 12
-        readonly property int segment: 178
+        // 每一段的寬度跟著頁面(右邊留給建議);字比一段長時(德文、法文)用 … 收起來,滑過去看完整的名稱(R7-1)
+        readonly property int segment: Math.max(150, Math.min(220, Math.floor((page.width - page.side * 2 - 8 - 260) / 4)))
         readonly property var options: [
             { "key": "full", "name": qsTr("全專案"), "glyph": Constants.icoAll, "tip": qsTr("每個檔案都檢查一次。第一次、改了很多、或規則更新之後用。") },
             { "key": "modules", "name": qsTr("指定範圍"), "glyph": Constants.icoTabArchitecture, "tip": qsTr("自己挑要檢查的模組,可以連同和它有關的模組。其他沿用上一次的結果。") },
@@ -240,7 +242,8 @@ Item {
                 onClicked: Backend.setScanScopeKind(modelData.key)
                 ToolTip.visible: hovered
                 ToolTip.delay: 500
-                ToolTip.text: usable ? modelData.tip : qsTr("要先做過一次全專案檢查。")
+                ToolTip.text: (scopeName.truncated || scopeHint.truncated ? modelData.name + "\n" : "")
+                              + (usable ? modelData.tip : qsTr("要先做過一次全專案檢查。"))
                 background: Rectangle {
                     radius: height / 2
                     color: !tab.active && tab.hovered ? Constants.hover : "transparent"
@@ -261,14 +264,21 @@ Item {
                         Column {
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: 0
+                            width: Math.min(Math.max(scopeName.implicitWidth, scopeHint.implicitWidth), tab.width - 24 - 16 - 8)
                             Txt {
+                                id: scopeName
+                                width: parent.width
+                                elide: Text.ElideRight
                                 text: tab.modelData.name
                                 font.weight: tab.active ? Font.Bold : Font.Normal
                                 color: tab.active ? Constants.primaryStrong : Constants.ink
                             }
                             Txt {
-                                text: tab.index === 0 ? qsTr("%1 個檔案").arg(page.scope.total)
-                                    : tab.active ? qsTr("%1 個檔案").arg(page.scope.files)
+                                id: scopeHint
+                                width: parent.width
+                                elide: Text.ElideRight
+                                text: tab.index === 0 ? Constants.plural(qsTr("%1 個檔案").arg(page.scope.total))
+                                    : tab.active ? Constants.plural(qsTr("%1 個檔案").arg(page.scope.files))
                                     : tab.index === 2 && (page.advice.kind || "") === "changed" ? qsTr("建議")
                                     : tab.index === 1 ? qsTr("自己挑模組") : qsTr("和上一次比")
                                 font.pixelSize: Constants.sizeTiny
@@ -387,7 +397,7 @@ Item {
                 width: 220
                 implicitHeight: 34
                 font.pixelSize: Constants.sizeSmall
-                placeholderText: qsTr("找檔案(Ctrl+F)")
+                placeholderText: Backend.keyText(qsTr("找檔案(Ctrl+F)"))       // macOS 寫成 ⌘F
                 property int current: 0
                 property var hits: text.trim() === "" ? [] : Backend.searchScopeFiles(text)
                 onTextChanged: current = 0
@@ -619,7 +629,7 @@ Item {
                         wrapMode: Text.WrapAnywhere
                         font.pixelSize: Constants.sizeTiny
                         muted: true
-                        text: page.focusHit ? page.focusHit.path + "\n" + qsTr("用到 %1 個檔案,被 %2 個檔案用到").arg(page.focusHit.uses).arg(page.focusHit.usedBy) : ""
+                        text: page.focusHit ? page.focusHit.path + "\n" + Constants.plural(qsTr("用到 %1 個檔案,被 %2 個檔案用到").arg(page.focusHit.uses).arg(page.focusHit.usedBy)) : ""
                     }
                     Flow {
                         width: parent.width
@@ -662,11 +672,15 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
                 muted: true
-                text: qsTr("還沒有檢測過:先做一次全專案檢查,之後才畫得出檔案與模組之間的關係,也才能指定範圍或只檢查異動。")
+                // 右上角的建議已經說了「第一次請檢查整個專案」:這裡只說這張圖什麼時候會有(R7-1:同一件事不說三次)
+                text: qsTr("檔案與模組的關係圖,第一次檢測整個專案之後才畫得出來。")
             }
         }
         Txt {
             id: summary
+            objectName: "launchScopeSummary"
+            // 沒檢測過時不顯示:原因已經寫在圖的中間與右上角的建議(R7-1)
+            visible: page.scope.available === true
             x: 14
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 10
@@ -705,7 +719,7 @@ Item {
                 width: parent.width - 24
                 spacing: 6
                 Repeater {
-                    model: [{ "key": "all", "t": qsTr("全部") }, { "key": "changed", "t": qsTr("改過") }, { "key": "added", "t": qsTr("新增") },
+                    model: [{ "key": "all", "t": qsTr("全部") }, { "key": "changed", "t": qsTr("改過") }, { "key": "added", "t": Constants.tx("新增") },
                             { "key": "deleted", "t": qsTr("已刪除") }, { "key": "related", "t": qsTr("相關") }]
                     delegate: AbstractButton {
                         Accessible.role: Accessible.RadioButton
@@ -800,12 +814,12 @@ Item {
             id: railScroll
             anchors.top: railTitle.bottom
             anchors.topMargin: 10
-            anchors.bottom: checkBox.top
-            anchors.bottomMargin: 10
+            anchors.bottom: optionBox.visible ? optionBox.top : checkBox.top
+            anchors.bottomMargin: optionBox.visible ? 0 : 10
             width: parent.width
             clip: true
             contentWidth: width
-            contentHeight: optionBox.y + optionBox.height + 6
+            contentHeight: whatItDoes.y + whatItDoes.height + 10
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar { policy: railScroll.contentHeight > railScroll.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
         // 五種方式:一列一種,時間與費用依這次的範圍換算
@@ -824,7 +838,7 @@ Item {
                     width: modeList.width
                     height: 36
                     hoverEnabled: true
-                    onClicked: page.mode = modelData.key
+                    onClicked: Backend.chooseLaunchMode(modelData.key)
                     ToolTip.visible: hovered
                     ToolTip.delay: 450
                     ToolTip.text: modelData.lead + "\n" + qsTr("會做:") + page.features.filter(function (f, i) { return modelData.has[i] }).join(Constants.listSep)
@@ -872,6 +886,7 @@ Item {
             }
             // 會做的事:做的亮、不做的淡,排成一段一段的小標籤
             Flow {
+                id: featureFlow
                 width: parent.width
                 spacing: 6
                 Repeater {
@@ -884,7 +899,8 @@ Item {
                         ToolTip.visible: chipHover.hovered
                         ToolTip.delay: 200
                         ToolTip.text: page.featureTips[index] + (on ? "" : "\n\n" + qsTr("這個方式不會做這一項。"))
-                        width: featureText.implicitWidth + 16
+                        // 比這一欄寬的(德文、法文的長標籤)收在欄寬裡,用 … 收起來;滑過去看完整的說明(R7-1)
+                        width: Math.min(featureText.implicitWidth + 16, featureFlow.width)
                         height: 24
                         radius: 2
                         color: on ? Constants.alpha(Constants.ok, 0.10) : "transparent"
@@ -893,6 +909,8 @@ Item {
                         Txt {
                             id: featureText
                             anchors.centerIn: parent
+                            width: Math.min(implicitWidth, chip.width - 16)
+                            elide: Text.ElideRight
                             text: (parent.on ? "✓ " : "") + page.features[index] + "  ⓘ"
                             font.pixelSize: Constants.sizeTiny
                             color: parent.on ? Constants.ink : Constants.inkGhost
@@ -907,38 +925,57 @@ Item {
                 muted: true
                 font.pixelSize: Constants.sizeTiny
                 lineHeight: 1.3
-                text: page.plan.total > 0 ? qsTr("全部 %1 項檢查裡,這個專案會執行 %2 項;%3 項不適用,%4 項不會執行。")
-                                                .arg(page.plan.total).arg(page.plan.ran).arg(page.plan.na).arg(page.plan.notrun) : ""
+                text: page.plan.total > 0 ? Constants.plural(qsTr("全部 %1 項檢查裡,這個專案會執行 %2 項;%3 項不適用,%4 項不會執行。")
+                                                .arg(page.plan.total).arg(page.plan.ran).arg(page.plan.na).arg(page.plan.notrun)) : ""
             }
         }
-        Rectangle { id: rule2; x: 16; anchors.top: whatItDoes.bottom; anchors.topMargin: 12; width: parent.width - 32; height: 1; color: Constants.line }
-        // 選項
+        }
+        // 選項:放在捲動區外面、開始前的檢查上面,一直看得到(R7-1:英文的功能標籤比較長,
+        // 原本放在捲動區最下面,1280×800 時整個被擠到分隔線下面看不到)
         Column {
             id: optionBox
+            objectName: "launchOptions"
             x: 12
-            anchors.top: rule2.bottom
-            anchors.topMargin: 8
+            anchors.bottom: checkBox.top
+            anchors.bottomMargin: 10
             width: parent.width - 24
             spacing: 0
+            // 沒有檢測過時這些選項沒有意義(沒有「已經沒問題」的檔案,也沒有異動):整塊收起來。
+            // 每一種範圍至少有一個選項;不能用子項的 visible 判斷(父項看不見時子項的 visible 也是 false,會一直收著)
+            visible: page.scope.available === true
+            Rectangle { x: 4; width: parent.width - 8; height: 1; color: Constants.line }
+            Item { width: 1; height: 6 }
             SharpCheck {
+                id: skipBox
+                objectName: "launchSkipClean"
+                width: optionBox.width
                 visible: page.scope.kind !== "changed"
                 checked: page.scope.skipClean
                 text: qsTr("略過已經沒問題、也沒有改過的檔案")
+                ToolTip.visible: hovered && implicitWidth > width
+                ToolTip.text: text
                 onToggled: Backend.setSkipClean(checked)
             }
             SharpCheck {
+                id: keepBox
+                width: optionBox.width
                 visible: page.scope.kind !== "changed" && page.scope.skipClean
                 checked: page.scope.keepRelated
                 text: qsTr("但有改過的模組的相關模組不略過")
+                ToolTip.visible: hovered && implicitWidth > width
+                ToolTip.text: text
                 onToggled: Backend.setKeepRelated(checked)
             }
             SharpCheck {
+                id: relatedBox
+                width: optionBox.width
                 visible: page.scope.kind !== "full" && page.scope.kind !== "branch"
                 checked: page.scope.related
                 text: page.scope.kind === "changed" ? qsTr("連同匯入了異動檔案的檔案一起檢查") : qsTr("連同和它有關的模組一起檢查")
+                ToolTip.visible: hovered && implicitWidth > width
+                ToolTip.text: text
                 onToggled: Backend.setScanRelated(checked)
             }
-        }
         }
         // 開始前的檢查:要注意的直接寫出來,滑鼠指著看全部
         Column {
@@ -959,15 +996,17 @@ Item {
                 font.pixelSize: Constants.sizeSmall
                 font.weight: Font.Bold
                 color: checkBox.warns.length > 0 ? Constants.high : Constants.ok
-                text: checkBox.warns.length > 0 ? qsTr("開始前的檢查:%1 項要注意").arg(checkBox.warns.length)
-                                                : qsTr("開始前的檢查:%1 項都沒問題").arg(page.checks.length)
+                text: checkBox.warns.length > 0 ? Constants.plural(qsTr("開始前的檢查:%1 項要注意").arg(checkBox.warns.length))
+                                                : Constants.plural(qsTr("開始前的檢查:%1 項都沒問題").arg(page.checks.length))
             }
+            // 要注意的整句寫出來(最多三行;更長的滑鼠指著看全文),不再一行就被「…」切掉
             Repeater {
                 model: checkBox.warns.slice(0, 2)
                 delegate: Txt {
                     required property var modelData
                     width: checkBox.width
-                    maximumLineCount: 1
+                    wrapMode: Text.WordWrap
+                    maximumLineCount: 3
                     elide: Text.ElideRight
                     font.pixelSize: Constants.sizeTiny
                     lineHeight: 1.25
@@ -993,7 +1032,7 @@ Item {
                 : page.scope.kind === "modules" && !page.scope.ready ? qsTr("請先在範圍圖上挑模組")
                 : page.scope.kind === "changed" && !page.scope.ready ? (page.scope.known === false ? qsTr("正在比對哪些檔案改過…") : qsTr("沒有異動,不用檢查"))
                 : page.scope.kind === "branch" && !page.scope.ready ? qsTr("這個分支沒有可以檢查的改動")
-                : qsTr("開始%1檢測").arg(page.current.name) + (page.scope.kind !== "full" ? qsTr(" · %1 個檔案").arg(page.scope.files) : "")
+                : qsTr("開始%1檢測").arg(page.current.name) + (page.scope.kind !== "full" ? Constants.plural(qsTr(" · %1 個檔案").arg(page.scope.files)) : "")
             onClicked: Backend.startScan(page.mode)
         }
     }

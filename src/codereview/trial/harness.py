@@ -37,6 +37,26 @@ SPEC = {}
 
 
 _OP_COUNTS: dict = {}
+_VERBS = {"刪除": "delete", "搬移": "move"}
+
+
+def say(zh, en):
+    """模擬環境自己寫的文字(替身的名稱、模擬的值、擋下的原因):英文介面的實測(spec 的 lang 是 en)用英文。"""
+    return en if SPEC.get("lang") == "en" else zh
+
+
+# 擋下時的說明。raise 的那一行不放中文:例外的追蹤會印出那一行程式,英文介面上就會出現中文
+_BLOCKED = {
+    "open": ("模擬環境:不能存取專案副本以外的檔案 {path}", "Simulated environment: cannot access a file outside the project copy {path}"),
+    "to": ("模擬環境:不能{label}到專案副本以外的位置 {path}", "Simulated environment: cannot {verb} to a place outside the project copy {path}"),
+    "file": ("模擬環境:不能{label}專案副本以外的檔案 {path}", "Simulated environment: cannot {verb} a file outside the project copy {path}"),
+    "net": ("模擬環境:不對外連線", "Simulated environment: no outside connections"),
+}
+
+
+def blocked(kind, path="", label=""):
+    zh, en = _BLOCKED[kind]
+    return say(zh, en).format(path=path, label=label, verb=_VERBS.get(label, label))
 
 
 def _originals() -> dict:
@@ -120,7 +140,7 @@ class Stub:
         return Stub(f"{self._name}[]")
 
     def __repr__(self):
-        return f"<模擬的 {self._name}>"
+        return say(f"<模擬的 {self._name}>", f"<simulated {self._name}>")
 
 
 class StubModule(types.ModuleType):
@@ -208,7 +228,10 @@ class Bag:
 class FakeRequest:
     method = "GET"
     path = "/"
-    url = "http://模擬/"
+
+    @property
+    def url(self):
+        return say("http://模擬/", "http://simulated/")
     remote_addr = "127.0.0.1"
 
     def __init__(self, values):
@@ -366,7 +389,7 @@ class RealCursor:
 
     def executemany(self, sql, rows):
         rows = list(rows)                # 先收成清單:rows 可能是只能讀一次的產生器,先數過就空了
-        record("sql", sql, params=f"{len(rows)} 組參數")
+        record("sql", sql, params=say(f"{len(rows)} 組參數", f"{len(rows)} parameter sets"))
         self._cursor.executemany(self._sqlite_style(sql), rows)
         return self
 
@@ -453,7 +476,7 @@ def open_test_database(database, real_connect):
 
 def install(spec):
     """把會動到外部的東西換成模擬版本。"""
-    rows = spec.get("db_rows") or [[1, "模擬資料", 100]]
+    rows = spec.get("db_rows") or [[1, say("模擬資料", "Sample data"), 100]]
     request = FakeRequest(spec.get("request") or {})
 
     import sqlite3
@@ -461,7 +484,7 @@ def install(spec):
     shared = open_test_database(database, sqlite3.connect) if database.get("tables") else None
 
     def connect(*args, **kwargs):
-        target = args[0] if args else kwargs.get("database", "資料庫")
+        target = args[0] if args else kwargs.get("database", say("資料庫", "database"))
         return RealConnection(shared, target) if shared is not None else FakeConnection(rows, target)
 
     sqlite3.connect = connect
@@ -554,7 +577,7 @@ def install(spec):
         if not from_sandbox() and "r" in mode and "+" not in mode and inside(file, PYTHON_HOME):
             return real_open(file, mode, *args, **kwargs)
         record("file", os.fspath(file), mode=mode, outside=True)
-        raise PermissionError(f"模擬環境:不能存取專案副本以外的檔案 {os.fspath(file)}")
+        raise PermissionError(blocked("open", os.fspath(file)))
 
     builtins.open = guarded_open
     io.open = guarded_open
@@ -566,7 +589,7 @@ def install(spec):
                 target = args[0] if args else kwargs.get("dst")
                 if isinstance(target, (str, bytes, os.PathLike)) and not inside(target, WRITABLE):
                     record("file", os.fsdecode(os.fspath(target)), mode=label, outside=True)
-                    raise PermissionError(f"模擬環境:不能{label}到專案副本以外的位置 {os.fsdecode(os.fspath(target))}")
+                    raise PermissionError(blocked("to", os.fsdecode(os.fspath(target)), label))
             if inside(path, WRITABLE):
                 if len(WRITTEN) < 500:
                     WRITTEN.append(os.path.realpath(os.fsdecode(os.fspath(path))))
@@ -574,7 +597,7 @@ def install(spec):
                                    if isinstance(other, (str, bytes, os.PathLike)))
                 return original(path, *args, **kwargs)
             record("file", os.fspath(path), mode=label, outside=True)
-            raise PermissionError(f"模擬環境:不能{label}專案副本以外的檔案 {os.fspath(path)}")
+            raise PermissionError(blocked("file", os.fspath(path), label))
         return wrapper
 
     import shutil
@@ -594,14 +617,14 @@ def install(spec):
         if sys._getframe(1).f_code.co_name in ("_fallback_socketpair", "socketpair"):
             return real_connect_socket(self, address, *args, **kwargs)
         record("network", address)
-        raise ConnectionError("模擬環境:不對外連線")
+        raise ConnectionError(blocked("net"))
 
     socket.socket.connect = no_connect
     socket.socket.connect_ex = no_connect
 
     def no_lookup(host, *args, **kwargs):
         record("network", host)
-        raise ConnectionError("模擬環境:不對外連線")
+        raise ConnectionError(blocked("net"))
 
     socket.create_connection = no_lookup
     socket.getaddrinfo = socket.gethostbyname = no_lookup
@@ -671,7 +694,7 @@ def install(spec):
     # 使用者輸入、命令列參數、環境變數、等待
     stdin = list(spec.get("stdin") or [])
     builtins.input = lambda prompt="": stdin.pop(0) if stdin else str((spec.get("request") or {}).get("*", ""))
-    sys.argv = ["模擬程式"] + [str(a) for a in spec.get("argv") or []]
+    sys.argv = [say("模擬程式", "simulated-program")] + [str(a) for a in spec.get("argv") or []]
     os.environ.update({str(k): str(v) for k, v in (spec.get("env") or {}).items()})
     time.sleep = lambda seconds=0: None
 
@@ -686,9 +709,10 @@ def sample_paths():
     target = os.path.join(base, "sample.txt")
     if not os.path.isdir(folder):
         os.makedirs(folder, exist_ok=True)
-        for name, text in (("sample.txt", "第一行:模擬的檔案內容\n第二行:invoice 2026-01-15 total 100\n"),
-                           (os.path.join("sample_dir", "a.txt"), "模擬檔案 A\n"),
-                           (os.path.join("sample_dir", "b.txt"), "模擬檔案 B\n")):
+        for name, text in (("sample.txt", say("第一行:模擬的檔案內容\n第二行:invoice 2026-01-15 total 100\n",
+                                              "Line 1: simulated file content\nLine 2: invoice 2026-01-15 total 100\n")),
+                           (os.path.join("sample_dir", "a.txt"), say("模擬檔案 A\n", "Simulated file A\n")),
+                           (os.path.join("sample_dir", "b.txt"), say("模擬檔案 B\n", "Simulated file B\n"))):
             with io.open(os.path.join(base, name), "w", encoding="utf-8") as handle:
                 handle.write(text)
     return target, folder
@@ -709,8 +733,8 @@ def text_for(name):
     if any(word in lower for word in ("key", "token", "secret", "password")):
         return "simulated-token"
     if any(word in lower for word in ("user", "name", "author", "owner")):
-        return "王小明"
-    return "測試資料"
+        return say("王小明", "Alex Chen")
+    return say("測試資料", "test data")
 
 
 def number_for(name):
@@ -825,8 +849,8 @@ def _synthesize_builtin(tp, name):
     import pathlib
 
     simple = {bool: lambda: True, int: lambda: number_for(name), float: lambda: float(number_for(name)),
-              str: lambda: text_for(name), bytes: lambda: "模擬的位元組".encode("utf-8"),
-              dict: lambda: {"id": 1, "name": "模擬資料"},
+              str: lambda: text_for(name), bytes: lambda: say("模擬的位元組", "simulated bytes").encode("utf-8"),
+              dict: lambda: {"id": 1, "name": say("模擬資料", "Sample data")},
               datetime.datetime: lambda: datetime.datetime(2026, 1, 15, 9, 30),
               datetime.date: lambda: datetime.date(2026, 1, 15), datetime.time: lambda: datetime.time(9, 30),
               datetime.timedelta: lambda: datetime.timedelta(days=1)}
@@ -977,8 +1001,8 @@ def short(value, limit=800):
     try:
         text = repr(value)
     except Exception as exc:                                   # noqa: BLE001 - 物件自己的 repr 壞了
-        text = f"<無法顯示:{type(exc).__name__}>"
-    return text if len(text) <= limit else text[:limit] + f"…(共 {len(text)} 個字元)"
+        text = say(f"<無法顯示:{type(exc).__name__}>", f"<cannot display: {type(exc).__name__}>")
+    return text if len(text) <= limit else text[:limit] + say(f"…(共 {len(text)} 個字元)", f"… ({len(text)} characters in all)")
 
 
 def expand(value):
@@ -1107,7 +1131,7 @@ def main():
     except BaseException as exc:                               # noqa: BLE001
         # 模擬環境自己出錯(例如模擬資料的格式不對):函式沒有執行,不能回報「通過」
         result.update(status="load_error", exception={
-            "type": type(exc).__name__, "message": ("模擬環境準備失敗:" + str(exc))[:500], "line": 0,
+            "type": type(exc).__name__, "message": (say("模擬環境準備失敗:", "The simulated environment could not be prepared: ") + str(exc))[:500], "line": 0,
             "trace": traceback.format_exc(limit=-6)[-2500:]})
     finally:
         result["seconds"] = round(time.perf_counter() - started, 3)

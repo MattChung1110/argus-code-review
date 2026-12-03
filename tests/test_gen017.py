@@ -354,8 +354,9 @@ def test_export_all_batches_stops_at_the_first_unwritable_batch(store, tmp_path,
     def refuse(*a, **k):
         raise PermissionError("locked")
 
-    monkeypatch.setattr(backend, "write_fix_plan", refuse)
+    monkeypatch.setattr(backend, "_write_plan_files", refuse)        # 第 38 代起全部批次不經過 write_fix_plan
     assert backend.export_all_batches(str(folder)) == []
+    assert not backend._store.fix_batches(backend._project_path)       # 寫不了的那一批沒有記錄
     assert backend._notice.startswith("存不了第 1 批(PermissionError)")
 
 

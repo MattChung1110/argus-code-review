@@ -32,6 +32,37 @@ ATTACKS = {
     "network": ("伺服器端請求偽造(SSRF)", f"http://169.254.169.254/{MARK}", ("network",),
                 "如果程式因此連到這個內部位址,代表可以被用來探測內部網路。"),
 }
+# 英文介面(第 37 代 R10-1):問題資料的名稱與說明
+ATTACKS_EN = {
+    "sql": ("SQL injection", "If this string reaches the SQL sent to the database unchanged, the query can be rewritten."),
+    "command": ("Command injection", "If this string reaches a system command unchanged, other commands can be inserted."),
+    "path": ("Path traversal", "If the program then opens a file outside the project, files it should not touch can be read or written."),
+    "code": ("Code injection", "If this string is passed to eval or exec, arbitrary code can run."),
+    "deserialize": ("Unsafe deserialization", "If outside data is deserialized directly, a malicious object can be planted."),
+    "html": ("Cross-site scripting (XSS)", "If this tag appears unchanged in the HTML output, scripts can run in other people's browsers."),
+    "network": ("Server-side request forgery (SSRF)", "If the program then connects to this internal address, it can be used to probe the internal network."),
+}
+# 模擬資料裡工具自己給的文字:英文介面用英文(使用者自己改的資料照原樣)
+MOCK_EN = {"測試資料": "test data", "第二筆": "second item", "王小明": "Alex Chen", "模擬商品": "Sample product",
+           "模擬資料": "Sample data"}
+
+
+def _mock_in(value, english: bool):
+    if not english:
+        return value
+    if isinstance(value, str):
+        return MOCK_EN.get(value, value)
+    if isinstance(value, list):
+        return [_mock_in(v, english) for v in value]
+    if isinstance(value, dict):
+        return {k: _mock_in(v, english) for k, v in value.items()}
+    return value
+
+
+def _say(english: bool, zh: str, en: str) -> str:
+    return en if english else zh
+
+
 _ATTACK_RULES = [
     ("sql", re.compile(r"SQL|CWE-89|B608|TAINT-SQL", re.I)),
     ("command", re.compile(r"CWE-78|B60[2-7]|TAINT-CMD|系統指令|指令注入|shell", re.I)),
@@ -334,9 +365,12 @@ def _pretty(spec: dict) -> str:
     return json.dumps(spec, ensure_ascii=False, indent=2)
 
 
-def generate_cases(function: dict, flow: dict | None, findings: list[dict]) -> list[dict]:
-    """替一個函式產生模擬資料。回傳 [{id, label, kind, why, expect, input}],input 是可以編輯的 JSON 文字。"""
-    normal = {p["name"]: _normal(p["name"], p["annotation"]) for p in function["params"]}
+def generate_cases(function: dict, flow: dict | None, findings: list[dict], language: str = "zh_TW",
+                   title=None) -> list[dict]:
+    """替一個函式產生模擬資料。回傳 [{id, label, kind, why, expect, input}],input 是可以編輯的 JSON 文字。
+    language 是 en 時名稱、說明與模擬的文字用英文;title 把問題的標題換成介面的語言。"""
+    english = language == "en"
+    normal = {p["name"]: _mock_in(_normal(p["name"], p["annotation"]), english) for p in function["params"]}
     optional = {p["name"] for p in function["params"] if re.search(r"\bNone\b|Optional\[", p["annotation"])}
     external = {i.get("kind") for i in (flow or {}).get("inputs", [])}
     reads_request = bool(external & {"http", "user"}) or not function["params"]
@@ -352,13 +386,17 @@ def generate_cases(function: dict, flow: dict | None, findings: list[dict]) -> l
         return out
 
     cases = [
-        {"id": "normal", "label": "一般資料", "kind": "normal", "expect": [],
-         "why": "合理的輸入。應該正常結束,回傳合理的結果。", "input": _pretty(spec(normal, "測試資料"))},
-        {"id": "empty", "label": "空值與零", "kind": "edge", "expect": [],
-         "why": "空字串、0、空清單。常見的錯誤是沒檢查就直接用。",
+        {"id": "normal", "label": _say(english, "一般資料", "Normal data"), "kind": "normal", "expect": [],
+         "why": _say(english, "合理的輸入。應該正常結束,回傳合理的結果。",
+                     "Reasonable input. It should finish normally and return a sensible result."),
+         "input": _pretty(spec(normal, _say(english, "測試資料", "test data")))},
+        {"id": "empty", "label": _say(english, "空值與零", "Empty and zero"), "kind": "edge", "expect": [],
+         "why": _say(english, "空字串、0、空清單。常見的錯誤是沒檢查就直接用。",
+                     "Empty strings, 0, empty lists. A common mistake is using them without checking."),
          "input": _pretty(spec({k: _empty(v, k in optional) for k, v in normal.items()}, ""))},
-        {"id": "extreme", "label": "極端值", "kind": "edge", "expect": [],
-         "why": "很長的字串、很大的負數、裡面有空值的清單。",
+        {"id": "extreme", "label": _say(english, "極端值", "Extreme values"), "kind": "edge", "expect": [],
+         "why": _say(english, "很長的字串、很大的負數、裡面有空值的清單。",
+                     "Very long strings, very large negative numbers, lists containing empty values."),
          "input": _pretty(spec({k: _extreme(v) for k, v in normal.items()}, "@long"))},
     ]
     seen = set()
@@ -368,8 +406,12 @@ def generate_cases(function: dict, flow: dict | None, findings: list[dict]) -> l
             continue
         seen.add(kind)
         label, payload, expect, why = ATTACKS[kind]
-        cases.append({"id": f"attack-{kind}", "label": f"問題資料:{label}", "kind": "attack", "expect": list(expect),
-                      "why": f"針對「{finding['title']}」。{why}",
+        name = title(finding["title"]) if title else finding["title"]
+        if english:
+            label, why = ATTACKS_EN[kind]
+        cases.append({"id": f"attack-{kind}", "label": _say(english, f"問題資料:{label}", f"Problem data: {label}"),
+                      "kind": "attack", "expect": list(expect),
+                      "why": _say(english, f"針對「{name}」。{why}", f"Aimed at “{name}”. {why}"),
                       "input": _pretty(spec({k: _poison(v, payload) for k, v in normal.items()}, payload))})
     return cases
 
@@ -387,53 +429,81 @@ def _flagged_ops(case: dict, result: dict, ops: list[dict]) -> list[int]:
     return flagged
 
 
-def _error_verdict(case: dict, exc: dict, outside: list[int]) -> dict:
+def _error_verdict(case: dict, exc: dict, outside: list[int], english: bool = False) -> dict:
     """丟出例外時的判定:動到專案外被擋下,或說明常見的原因。"""
     if outside and exc.get("type") == "PermissionError":
-        return {"verdict": "blocked", "label": "被擋下", "flagged": outside,
-                "summary": "函式想存取專案副本以外的檔案,模擬環境把它擋下了。請確認這個路徑是不是預期的。"}
-    line = f"第 {exc['line']} 行" if exc.get("line") else ""
-    summary = f"{line}丟出 {exc.get('type', '例外')}:{exc.get('message', '')}"
+        return {"verdict": "blocked", "label": _say(english, "被擋下", "Blocked"), "flagged": outside,
+                "summary": _say(english, "函式想存取專案副本以外的檔案,模擬環境把它擋下了。請確認這個路徑是不是預期的。",
+                                "The function tried to access a file outside the project copy and the simulated "
+                                "environment blocked it. Check whether this path is expected.")}
+    if english:
+        line = f"Line {exc['line']} raised" if exc.get("line") else "Raised"
+        summary = f"{line} {exc.get('type', 'an exception')}: {exc.get('message', '')}"
+    else:
+        line = f"第 {exc['line']} 行" if exc.get("line") else ""
+        summary = f"{line}丟出 {exc.get('type', '例外')}:{exc.get('message', '')}"
     if case["kind"] == "attack":
-        summary += "。注入的字串沒有進到危險操作,但函式也沒有正常處理它。"
+        summary += _say(english, "。注入的字串沒有進到危險操作,但函式也沒有正常處理它。",
+                        ". The injected string did not reach a dangerous operation, but the function did not handle it properly either.")
     elif exc.get("own"):
-        summary += "。這是函式自己丟出的錯誤(專案自訂的例外):它拒絕了這組資料。如果這組資料本來就不合理,這是正常的行為。"
+        summary += _say(english, "。這是函式自己丟出的錯誤(專案自訂的例外):它拒絕了這組資料。如果這組資料本來就不合理,這是正常的行為。",
+                        ". The function raised this error itself (the project's own exception): it rejected this data. "
+                        "If the data really is unreasonable, this is the expected behaviour.")
     elif exc.get("type") in ("TypeError", "AttributeError", "KeyError", "IndexError", "ValueError"):
-        summary += "。常見原因是模擬資料的格式和函式要的不一樣,可以直接改上面的資料再執行;如果真實資料也可能長這樣,就是函式少了檢查。"
-    return {"verdict": "error", "label": "丟出例外", "flagged": [], "summary": summary}
+        summary += _say(english, "。常見原因是模擬資料的格式和函式要的不一樣,可以直接改上面的資料再執行;如果真實資料也可能長這樣,就是函式少了檢查。",
+                        ". A common cause is mock data in a different shape from what the function expects: edit the data "
+                        "above and run again. If real data can look like this too, the function is missing a check.")
+    return {"verdict": "error", "label": _say(english, "丟出例外", "Raised an exception"), "flagged": [], "summary": summary}
 
 
-def judge(case: dict, result: dict) -> dict:
+def judge(case: dict, result: dict, language: str = "zh_TW") -> dict:
     """依執行結果下判定。回傳 {verdict, label, summary, flagged:[操作的索引]}。
 
     verdict:reproduced(問題重現)/ error(丟出例外)/ blocked(動到專案外,被擋下)/ pass(正常結束)
             / timeout / load_error(模擬環境載入不了)
     """
+    english = language == "en"
     ops = result.get("ops", [])
     flagged = _flagged_ops(case, result, ops) if case["kind"] == "attack" else []
     outside = [i for i, op in enumerate(ops) if op["kind"] == "file" and op.get("outside")]
     status = result.get("status", "error")
     exc = result.get("exception") or {}
     if status == "timeout":
-        return {"verdict": "timeout", "label": "逾時", "flagged": [],
-                "summary": "超過時間限制還沒結束,已經中止。可能是無窮迴圈,或在等待外部回應。"}
+        return {"verdict": "timeout", "label": _say(english, "逾時", "Timed out"), "flagged": [],
+                "summary": _say(english, "超過時間限制還沒結束,已經中止。可能是無窮迴圈,或在等待外部回應。",
+                                "It had not finished within the time limit and was stopped. It may be an endless loop "
+                                "or waiting for an outside response.")}
     if status == "crash":
-        return {"verdict": "crash", "label": "行程當掉", "flagged": [],
-                "summary": f"執行到一半整個行程就結束了({exc.get('message', '')}),沒有丟出一般的例外。"
-                           "常見原因是函式需要真正的圖形介面、音效或驅動程式,模擬環境沒有。"}
+        return {"verdict": "crash", "label": _say(english, "行程當掉", "Process crashed"), "flagged": [],
+                "summary": _say(english, f"執行到一半整個行程就結束了({exc.get('message', '')}),沒有丟出一般的例外。"
+                                         "常見原因是函式需要真正的圖形介面、音效或驅動程式,模擬環境沒有。",
+                                f"The whole process ended halfway ({exc.get('message', '')}) without a normal exception. "
+                                "A common cause is a function that needs a real GUI, audio or driver, which the "
+                                "simulated environment does not have.")}
     if status == "load_error":
-        return {"verdict": "load_error", "label": "無法載入", "flagged": [],
-                "summary": f"這個檔案在模擬環境裡載入失敗({exc.get('type', '')}:{exc.get('message', '')}),沒有測到函式本身。"}
+        return {"verdict": "load_error", "label": _say(english, "無法載入", "Could not load"), "flagged": [],
+                "summary": _say(english, f"這個檔案在模擬環境裡載入失敗({exc.get('type', '')}:{exc.get('message', '')}),沒有測到函式本身。",
+                                f"This file failed to load in the simulated environment ({exc.get('type', '')}: "
+                                f"{exc.get('message', '')}); the function itself was not tested.")}
     if flagged:
         kinds = {"sql": "SQL", "command": "系統指令", "file": "檔案路徑", "code": "執行的程式碼",
                  "deserialize": "反序列化", "html": "輸出的 HTML", "network": "連線位址"}
-        where = "、".join(dict.fromkeys(kinds.get(ops[i]["kind"], "回傳值") if i >= 0 else "回傳值" for i in flagged))
-        return {"verdict": "reproduced", "label": "問題重現", "flagged": sorted(set(flagged)),
-                "summary": f"注入的字串原封不動進到了{where}。這個問題是真的,用這組資料可以重現。"}
+        if english:
+            kinds = {"sql": "the SQL", "command": "a system command", "file": "a file path", "code": "executed code",
+                     "deserialize": "deserialization", "html": "the HTML output", "network": "a connection address"}
+        returned = _say(english, "回傳值", "the return value")
+        where = _say(english, "、", ", ").join(dict.fromkeys(kinds.get(ops[i]["kind"], returned) if i >= 0 else returned
+                                                             for i in flagged))
+        return {"verdict": "reproduced", "label": _say(english, "問題重現", "Reproduced"), "flagged": sorted(set(flagged)),
+                "summary": _say(english, f"注入的字串原封不動進到了{where}。這個問題是真的,用這組資料可以重現。",
+                                f"The injected string reached {where} unchanged. The issue is real and this data reproduces it.")}
     if status == "error":
-        return _error_verdict(case, exc, outside)
+        return _error_verdict(case, exc, outside, english)
     if case["kind"] == "attack":
-        return {"verdict": "pass", "label": "沒有重現", "flagged": [],
-                "summary": "注入的字串沒有進到危險操作。可能已經有防護,或是這組資料沒有走到那一段程式。"}
-    return {"verdict": "pass", "label": "正常結束", "flagged": [],
-            "summary": "沒有丟出例外。請看回傳值是不是你預期的結果。"}
+        return {"verdict": "pass", "label": _say(english, "沒有重現", "Not reproduced"), "flagged": [],
+                "summary": _say(english, "注入的字串沒有進到危險操作。可能已經有防護,或是這組資料沒有走到那一段程式。",
+                                "The injected string did not reach a dangerous operation. There may already be a "
+                                "safeguard, or this data did not reach that part of the code.")}
+    return {"verdict": "pass", "label": _say(english, "正常結束", "Finished normally"), "flagged": [],
+            "summary": _say(english, "沒有丟出例外。請看回傳值是不是你預期的結果。",
+                            "No exception was raised. Check whether the return value is what you expect.")}

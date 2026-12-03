@@ -5,6 +5,7 @@ from PySide6.QtCore import QAbstractListModel, QByteArray, QModelIndex, Qt, Sign
 
 from codereview.checks.catalog import check_for
 from codereview.desktop.insights import CATEGORY_LABELS
+from codereview.findings.merge import label as also_label
 from codereview.models import SEVERITY_LABELS
 from codereview.reports.review_guide import label_of, label_text
 
@@ -30,6 +31,8 @@ def _row(d: dict, authors: dict | None = None, streaks: dict | None = None, owne
     return {
         "fingerprint": d["fingerprint"], "severity": d["severity"],
         "severityLabel": SEVERITY_LABELS[d["severity"]], "ruleId": d["rule_id"],
+        # 同一行另一個工具也回報、合進這一個的規則,例如「Bandit B602」(第 38 代 R4-1;工具名稱與代號不分語言)
+        "alsoReported": also_label(d.get("also_reported")),
         "reviewLabel": label_text(label_of(d)),
         "title": d["title"], "message": d["message"], "risk": d.get("risk", ""),
         "suggestion": d.get("suggestion", ""), "cwe": d.get("cwe", ""),
@@ -117,7 +120,11 @@ class FindingsModel(QAbstractListModel):
         return value
 
     def set_language(self, code: str) -> None:
-        """換介面語言:已經在畫面上的列,標題跟著換。"""
+        """換介面語言:已經在畫面上的列,標題跟著換。給介面代碼(ja、de…)也可以:換成後端句子的語言(英文),
+        和右邊的詳細內容一樣(R7-1)。"""
+        from codereview.desktop.i18n import content_language, resolve
+
+        code = content_language(resolve(code))
         if code == self.language:
             return
         self.language = code

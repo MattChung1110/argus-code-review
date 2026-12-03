@@ -66,7 +66,10 @@ def test_reserve_can_be_set_and_small_totals_reserve_nothing(monkeypatch):
 
 def test_job_objects_are_windows_only(monkeypatch):
     monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(memory, "_resource", lambda: None)  # Linux 改用 rlimit(R8-1);這裡不能真的限制測試行程
     assert memory.end_children_with_me() is False and memory.limit_process_tree(GB) is False
+    monkeypatch.setattr(sys, "platform", "darwin")           # macOS 不執行記憶體的 rlimit
+    assert memory.limit_process_tree(GB) is False
     monkeypatch.setattr(sys, "platform", "win32")
     assert memory.limit_process_tree(0) is False
 

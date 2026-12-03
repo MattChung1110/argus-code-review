@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QEvent, QObject, QTimer, QUrl
 from PySide6.QtGui import QIcon
-from PySide6.QtQml import QQmlApplicationEngine, qmlRegisterSingletonInstance
+from PySide6.QtQml import QQmlApplicationEngine, qmlRegisterSingletonInstance, qmlRegisterType
 from PySide6.QtQuick import QQuickWindow
 from PySide6.QtWidgets import QApplication
 
@@ -81,6 +81,9 @@ def create_engine(backend: "Backend", on_warnings=None, visible: bool = True) ->
     os.environ.setdefault("QT_LOGGING_RULES", "qt.qml.connections=false")
     os.environ.setdefault("QT_QUICK_CONTROLS_CONF", str(UI_DIR / "qtquickcontrols2.conf"))
     qmlRegisterSingletonInstance(Backend, "CodeReviewBackend", 1, 0, "Backend", backend)
+    from codereview.desktop.cellmesh import CellMesh
+
+    qmlRegisterType(CellMesh, "CodeReviewBackend", 1, 0, "CellMesh")     # 網狀圖的函式節點(R5-1)
     QQuickWindow.setTextRenderType(QQuickWindow.TextRenderType.NativeTextRendering)
     engine = QQmlApplicationEngine()
     if on_warnings is not None:
@@ -92,6 +95,7 @@ def create_engine(backend: "Backend", on_warnings=None, visible: bool = True) ->
     translations.apply(backend._settings.values.get("language", "auto"))      # auto:跟著電腦的語言
     translations.engine = engine
     backend._i18n = translations
+    backend._qml_engine = engine                     # 整理記憶體時做 JavaScript 的垃圾回收(Backend.tidyMemory)
     engine._translations = translations
     if not visible:
         # 先不要顯示:載入畫面還在的時候,主視窗不該先以一般大小跳出來再放大。準備好之後由呼叫端直接以最大化顯示
@@ -166,6 +170,9 @@ def run(store: Store | None = None) -> int:
 
     incidents.install(app)                           # 異常紀錄:當機、Qt 的嚴重錯誤、沒接住的例外(設定 → 異常紀錄)
     app.setApplicationDisplayName("Argus")
+    from codereview.desktop import fonts
+
+    fonts.install_fallbacks()                        # macOS、Linux:介面的字型沒裝時,依序換成裝了的(Windows 不做事)
     icon_path = UI_DIR / "CodeReviewContent" / "images" / ("app_icon.ico" if sys.platform == "win32" else "app_icon.png")
     if icon_path.is_file():
         app.setWindowIcon(QIcon(str(icon_path)))

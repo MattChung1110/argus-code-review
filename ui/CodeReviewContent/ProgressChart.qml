@@ -102,6 +102,10 @@ Item {
         return status === "solved" ? qsTr("解決") : status === "done" ? "✓" : status === "back" ? qsTr("未解決")
              : status === "waiting" ? qsTr("等檢測") : status === "sent" ? qsTr("修改中") : status === "answered" ? qsTr("已回報") : ""
     }
+    // 結果切換的字:跟格子用同一組翻譯(每一種介面語言都有),後端給的 label 只是備用
+    function resultText(key, fallback) {
+        return key === "" ? qsTr("全部") : (cellText(key) || fallback || key)
+    }
     function filterText() {
         var names = { "plan": qsTr("待處理"), "do": qsTr("修改中"), "check": qsTr("等重新檢測") }
         var views = { "open": qsTr("未解決"), "fresh": qsTr("待處理"), "followup": qsTr("需要延伸"), "resolved": qsTr("已解決"), "parked": qsTr("已擱置"),
@@ -115,7 +119,7 @@ Item {
         if (chosen.round > 0) parts.push(qsTr("第 %1 輪派出的").arg(chosen.round))
         for (var r = 0; r < chosen.results.length; r++)
             if (chosen.result !== "" && chosen.results[r].key === chosen.result)
-                parts.push(qsTr("結果是「%1」").arg(chosen.results[r].label))
+                parts.push(qsTr("結果是「%1」").arg(resultText(chosen.results[r].key, chosen.results[r].label)))
         for (var c = 0; c < chosen.categories.length; c++)
             if (chosen.category !== "" && chosen.categories[c].value === chosen.category)
                 parts.push(chosen.categories[c].text)
@@ -147,15 +151,21 @@ Item {
             font.weight: Font.Bold
         }
         Txt {
+            id: summaryText
             anchors.left: axisTitle.right
             anchors.leftMargin: 12
             anchors.baseline: axisTitle.baseline
-            anchors.right: chart.shape === "table" ? legend.left : shapeSwitch.left
+            anchors.right: legend.visible ? legend.left : shapeSwitch.left
             anchors.rightMargin: 16
             elide: Text.ElideRight
+            // 英文介面圖例比較寬,這一句常被省略:滑鼠停上去看全文
+            HoverHandler { id: summaryHover }
+            ToolTip.visible: summaryHover.hovered && summaryText.truncated
+            ToolTip.delay: 300
+            ToolTip.text: summaryText.text
             muted: true
             font.pixelSize: Constants.sizeTiny
-            text: qsTr("派給代理過的問題 %1 個,其中已解決 %2 個(沒派出去就標記的不算在這裡)").arg(chart.info.issues || 0).arg(chart.info.solved || 0)
+            text: Constants.plural(qsTr("派給代理過的問題 %1 個,其中已解決 %2 個(沒派出去就標記的不算在這裡)").arg(chart.info.issues || 0).arg(chart.info.solved || 0))
                   + (chart.filterText() !== "" ? qsTr(";目前只看:%1(%2 個)").arg(chart.filterText()).arg(chart.info.shown || 0) : "")
         }
         Segmented {
@@ -174,7 +184,9 @@ Item {
             anchors.rightMargin: 18
             y: 6
             spacing: 14
+            // 視窗窄(或英文這種字比較長的語言)放不下時收起圖例,不蓋到左邊的標題;格子裡本來就有字
             visible: chart.shape === "table"
+                     && frame.width - shapeSwitch.width - 18 - implicitWidth >= axisTitle.implicitWidth + 60
             Repeater {
                 model: [{ "s": "solved", "t": qsTr("這一輪解決") }, { "s": "back", "t": qsTr("沒解決,需要延伸") },
                         { "s": "waiting", "t": qsTr("等重新檢測") }, { "s": "sent", "t": qsTr("修改中或還沒套用") },
@@ -200,7 +212,10 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 124
                 implicitHeight: 32
-                model: chart.chosen.rounds
+                // 「所有輪次」與「第 n 輪」用介面的翻譯(每一種介面語言都有)
+                model: (chart.chosen.rounds || []).map(function (o) {
+                    return { "value": o.value, "text": o.value === 0 ? Constants.tx(o.text) : qsTr("第 %1 輪").arg(o.value) }
+                })
                 onActivated: Backend.setProgressFilter(currentValue, chart.chosen.result, chart.chosen.category)
                 readonly property int want: chart.chosen.round
                 onWantChanged: pick(want)
@@ -214,7 +229,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 implicitHeight: 30
                 segmentWidth: 70
-                options: chart.chosen.results
+                options: (chart.chosen.results || []).map(function (o) { return { "key": o.key, "label": chart.resultText(o.key, o.label) } })
                 value: chart.chosen.result
                 onChosen: function (key) { Backend.setProgressFilter(chart.chosen.round, key, chart.chosen.category) }
             }
@@ -223,7 +238,9 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 168
                 implicitHeight: 32
-                model: chart.chosen.categories
+                model: (chart.chosen.categories || []).map(function (o) {
+                    return { "value": o.value, "text": o.value === "" ? Constants.tx(o.text) : o.text }
+                })
                 onActivated: Backend.setProgressFilter(chart.chosen.round, chart.chosen.result, currentValue)
                 readonly property string want: chart.chosen.category
                 onWantChanged: pick(want)
@@ -239,12 +256,22 @@ Item {
                 onClicked: Backend.setProgressFilter(0, "", "")
             }
             Txt {
+                id: listedText
+                readonly property string first: qsTr("列出 %1 個。").arg(chart.info.shown !== undefined ? chart.info.shown : (chart.info.issues || 0))
                 anchors.verticalCenter: parent.verticalCenter
+                // 英文這些字比較長:放不下時省略,滑鼠停上去看全文(不超出圖的範圍)
+                width: Math.max(60, Math.min(implicitWidth, frame.width - x))
+                elide: Text.ElideRight
                 muted: true
                 font.pixelSize: Constants.sizeTiny
-                text: qsTr("列出 %1 個。").arg(chart.info.shown !== undefined ? chart.info.shown : (chart.info.issues || 0))
+                // 中文的句號後面不空格;其他語言的句點後面要空一格
+                text: first + (/[。]$/.test(first) ? "" : " ")
                       + (chart.chosen.round > 0 ? qsTr("結果看的是第 %1 輪那一格").arg(chart.chosen.round)
                                                 : qsTr("結果看的是每個問題最近一輪那一格"))
+                HoverHandler { id: listedHover }
+                ToolTip.visible: listedHover.hovered && listedText.truncated
+                ToolTip.delay: 300
+                ToolTip.text: listedText.text
             }
         }
 

@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import math
 
+from codereview.trust.reach import is_test_code
+
 # 由左到右的五欄(介面用 Constants.tx 翻譯;tools/backend_labels.py 從這裡收集)
 COLUMN_TITLES = {"source": "來源", "front": "處理(接收資料的檔案)", "back": "處理(被呼叫的檔案)", "table": "資料表", "sink": "出口"}
 EDGE_KINDS = {"input": "外部來源", "read": "讀取資料表", "write": "寫入資料表", "call": "呼叫", "output": "出口"}
@@ -91,6 +93,7 @@ class _Graph:
         name = flow["symbol"].rsplit(".", 1)[-1]
         module = self._bump(self.modules, flow["path"], {"id": "m:" + flow["path"], "kind": "module",
                                                          "label": _short(flow["path"]), "detail": flow["path"],
+                                                         "test": is_test_code(flow["path"]),
                                                          "tainted": False, "count": 0, "functions": []}, flow["tainted"])
         module["functions"].append({"symbol": flow["symbol"], "name": name, "line": flow["line"], "tainted": flow["tainted"],
                                     "say": flow.get("say", "")})
@@ -172,24 +175,35 @@ def _edge_rows(edges: list[dict], nodes: list[dict], keep: set[str]) -> list[dic
     return rows
 
 
-def build(flows: list[dict], schema: dict, calls: list) -> dict:
-    """flows 要先經過 enrich()。回傳 {nodes, edges, columns, note}。節點有 2D 的 (x, y) 與 3D 的 (px, py, pz)。"""
+def build(flows: list[dict], schema: dict, calls: list, hide_tests: bool = False) -> dict:
+    """flows 要先經過 enrich()。回傳 {nodes, edges, columns, note}。節點有 2D 的 (x, y) 與 3D 的 (px, py, pz)。
+
+    測試檔(tests/、test_*.py、fixtures/…)排在正式程式後面,檔案太多要省略時先省略測試(R7-1:
+    大專案的「接收資料的檔案」整欄都是測試);hide_tests 時整個不畫,testModules 是有幾個測試檔。"""
     graph = _Graph(schema)
+    test_paths = set()
     for flow in flows:
         if _touches(flow):
+            if is_test_code(flow["path"]):
+                test_paths.add(flow["path"])
+                if hide_tests:
+                    continue
             graph.add(flow)
     for a_path, _a, b_path, _b in calls or []:
         if a_path != b_path and a_path in graph.modules and b_path in graph.modules:
             graph.link("m:" + a_path, "m:" + b_path, "call", False, "")
     hidden = max(0, len(graph.modules) - MAX_MODULES)
-    kept = sorted(graph.modules.values(), key=lambda m: (not m["tainted"], -m["count"], m["label"]))[:MAX_MODULES]
+    # 要省略時:有未驗證輸入的一定留著(有證據的不篩),其次正式程式、最後測試;畫的順序:正式程式在前
+    kept = sorted(graph.modules.values(), key=lambda m: (not m["tainted"], m["test"], -m["count"], m["label"]))[:MAX_MODULES]
+    kept.sort(key=lambda m: (m["test"], not m["tainted"], -m["count"], m["label"]))
     keep = {m["id"] for m in kept} | {n["id"] for n in [*graph.sources.values(), *graph.sinks.values(), *graph.tables.values()]}
     columns = graph.columns(kept)
     nodes = _place(columns)
     rows = _edge_rows(list(graph.edges.values()), nodes, keep)
     return {"nodes": nodes, "edges": rows, "columns": [{"title": title, "count": len(members)} for title, members in columns],
             "rows": max((len(members) for _title, members in columns), default=0), "hidden": hidden,
-            "tables": sum(1 for t in graph.tables.values() if t["count"]), "tablesTotal": len(graph.tables)}
+            "tables": sum(1 for t in graph.tables.values() if t["count"]), "tablesTotal": len(graph.tables),
+            "testModules": len(test_paths), "testsHidden": bool(hide_tests and test_paths)}
 
 
 def describe_node(graph: dict, node_id: str) -> dict:

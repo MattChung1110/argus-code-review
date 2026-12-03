@@ -98,3 +98,46 @@ class Translations:
         if self.engine is not None:
             self.engine.retranslate()
         return ok
+
+
+def backend_text(text: str, code: str) -> str:
+    """後端的固定字(檔案對話框的標題、檔案類型)換成介面語言:先用已經載入的翻譯(Backend 情境);
+    翻譯檔還沒載入或還沒重新編譯時(測試、命令列),直接查 ui/i18n/backend_<代碼>.json,沒有的用英文。
+    繁體中文原樣;简体中文整句轉換。"""
+    code = resolve(code)
+    if code == "zh_TW" or not text:
+        return text
+    out = QCoreApplication.translate("Backend", text)
+    if out and out != text:
+        return out
+    if code == "zh_CN":
+        from codereview.desktop.sentences import _simplified
+
+        convert = _simplified()
+        return convert(text) if convert else text
+    for candidate in dict.fromkeys((code, FALLBACK)):
+        found = _backend_table(candidate).get(text)
+        if found:
+            return found
+    return text
+
+
+def english_label(text: str) -> str:
+    """後端固定字的英文(backend_en.json),不管現在裝的是哪一種語言的翻譯檔。匯出的英文檔名用它。"""
+    return _backend_table("en").get(text, text)
+
+
+_TABLES: dict[str, dict] = {}
+
+
+def _backend_table(code: str) -> dict:
+    if code not in _TABLES:
+        import json
+
+        from codereview.desktop.app import UI_DIR
+
+        try:
+            _TABLES[code] = json.loads((UI_DIR / "i18n" / f"backend_{code}.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            _TABLES[code] = {}
+    return _TABLES[code]

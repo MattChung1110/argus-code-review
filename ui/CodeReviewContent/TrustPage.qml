@@ -16,6 +16,10 @@ Flickable {
     readonly property int countTotal: Math.max(1, counts.confirmed + counts.likely + counts.review)
     readonly property var egress: Backend.aiEgress
     readonly property var bench: Backend.benchmark
+    // 篩掉的誤報、每種檢測方式、CWE Top 25、不準的規則、稽核紀錄與驗算:大型專案要算 0.3 秒以上,
+    // 在背景算(loading 時先顯示上一次的結果,蓋上「正在計算…」)
+
+    readonly property var panels: Backend.trustPanels
     property string pendingRule: ""
 
     contentWidth: width
@@ -84,7 +88,7 @@ Flickable {
         // ---------- 每種檢測方式抓得到什麼;這次跑的是哪一種,抓到了什麼 ----------
         Card {
             id: modeCard
-            readonly property var m: Backend.modeCoverage
+            readonly property var m: page.panels.modeCoverage
             width: parent.width
             height: modeRows.height + 94
             title: qsTr("每種檢測方式抓得到什麼")
@@ -134,9 +138,12 @@ Flickable {
                         id: modeRow
                         required property var modelData
                         width: modeRows.width
-                        height: Math.max(46, missText.y + missText.height + 8)
+                        // 標題換成兩行(英文常見)時,下面的「抓不到」跟著往下;右邊的結果換行時列也跟著長高
+                        height: Math.max(46, missText.y + missText.height + 8, resultText.y + resultText.height + 8)
                         Rectangle { width: parent.width; height: 1; color: Constants.line; opacity: 0.6 }
                         Txt {
+                            id: nameText
+                            objectName: "modeRowName"
                             y: 9
                             width: 450
                             text: modeRow.modelData.name
@@ -147,9 +154,10 @@ Flickable {
                         }
                         Txt {
                             id: missText
-                            y: 28
+                            objectName: "modeRowMiss"
+                            y: Math.max(28, nameText.y + nameText.height + 3)
                             width: 450
-                            text: qsTr("抓不到:") + modeRow.modelData.miss
+                            text: qsTr("抓不到:%1").arg(modeRow.modelData.miss)
                             wrapMode: Text.WordWrap
                             color: Constants.inkFaint
                             font.pixelSize: 11
@@ -188,6 +196,7 @@ Flickable {
                             }
                         }
                         Txt {
+                            id: resultText
                             x: 470 + 5 * 62 + 24
                             y: 9
                             width: parent.width - x
@@ -360,9 +369,9 @@ Flickable {
                     }
                     Item { width: 1; height: 4 }
                     Fact { label: qsTr("送出的檔案"); value: qsTr("%1 個,共 %2 KB").arg(page.egress.files).arg(Math.round(page.egress.bytes / 1024)) }
-                    Fact { label: qsTr("沿用上次結果"); value: qsTr("%1 個檔案沒有改,沒有重送").arg(page.egress.reused) }
+                    Fact { label: qsTr("沿用上次結果"); value: Constants.plural(qsTr("%1 個檔案沒有改,沒有重送").arg(page.egress.reused)) }
                     Fact { label: qsTr("送出前遮掉"); value: page.egress.maskedText || qsTr("沒有發現需要遮的資料") }
-                    Fact { label: qsTr("依設定不送"); value: qsTr("%1 個檔案").arg(page.egress.withheldTotal) }
+                    Fact { label: qsTr("依設定不送"); value: Constants.plural(qsTr("%1 個檔案").arg(page.egress.withheldTotal)) }
                 }
                 // AI 問答答得準不準:使用者在問答頁的評價(每個問題以最後一次為準)。放在上面內容的下方,不會疊在一起
                 Txt {
@@ -389,9 +398,9 @@ Flickable {
             readonly property var scope: Backend.reviewScope
             visible: (scope.total || 0) > 0
             width: parent.width
-            height: scopeColumn.implicitHeight + 78
+            height: scopeColumn.implicitHeight + noteBelow + 78
             title: qsTr("這次審查的範圍")
-            note: scope.aiUsed ? qsTr("AI 看過 %1 / %2 個程式檔").arg(scope.aiSeen).arg(scope.total) : qsTr("這次沒有用 AI")
+            note: scope.aiUsed ? Constants.plural(qsTr("AI 看過 %1 / %2 個程式檔").arg(scope.aiSeen).arg(scope.total)) : qsTr("這次沒有用 AI")
 
             Column {
                 id: scopeColumn
@@ -405,7 +414,7 @@ Flickable {
                     font.pixelSize: Constants.sizeSmall
                     text: qsTr("規則、資料流與結構檢查,每一個程式檔都有跑(略過的只有過大或產生出來的檔案:%1 個)。").arg(scopeCard.scope.skippedTotal || 0)
                           + (!scopeCard.scope.aiUsed ? qsTr("這次的檢測方式不用 AI。")
-                             : (scopeCard.scope.unseenTotal || 0) === 0 ? qsTr("AI 每一個程式檔都看過(沒有改的檔案沿用上次的結果:%1 個)。").arg(scopeCard.scope.reused || 0)
+                             : (scopeCard.scope.unseenTotal || 0) === 0 ? Constants.plural(qsTr("AI 每一個程式檔都看過(沒有改的檔案沿用上次的結果:%1 個)。").arg(scopeCard.scope.reused || 0))
                              : qsTr("AI 只看了一部分;沒看過的檔案「沒有問題」不代表看過、沒有問題。"))
                 }
                 Repeater {
@@ -452,9 +461,9 @@ Flickable {
         Card {
             id: noiseCard
             objectName: "noiseCard"
-            readonly property var noise: Backend.noiseFilter
+            readonly property var noise: page.panels.noiseFilter
             width: parent.width
-            height: noiseColumn.implicitHeight + 78
+            height: noiseColumn.implicitHeight + noteBelow + 78
             title: qsTr("篩掉的常見誤報")
             note: !noise.on ? qsTr("這個專案關掉了預篩")
                 : noise.measured ? qsTr("這次 %1 個改列為僅供參考").arg(noise.total)
@@ -570,9 +579,9 @@ Flickable {
                     Repeater {
                         model: page.bench.ready ? [
                             { "big": page.bench.overall.recallText, "label": qsTr("召回率"),
-                              "sub": qsTr("%1 題有問題,抓到 %2 題").arg(page.bench.overall.vulnerable).arg(page.bench.overall.caught) },
+                              "sub": Constants.plural(qsTr("%1 題有問題,抓到 %2 題").arg(page.bench.overall.vulnerable).arg(page.bench.overall.caught)) },
                             { "big": page.bench.overall.precisionText, "label": qsTr("精確率"),
-                              "sub": qsTr("%1 題安全的寫法,誤報 %2 個").arg(page.bench.overall.safe).arg(page.bench.overall.falseAlarms) }
+                              "sub": Constants.plural(qsTr("%1 題安全的寫法,誤報 %2 個").arg(page.bench.overall.safe).arg(page.bench.overall.falseAlarms)) }
                         ] : []
                         delegate: Column {
                             required property var modelData
@@ -903,7 +912,7 @@ Flickable {
                                                       .arg(seededCard.s.total.both).arg(seededCard.s.total.aiOnly).arg(seededCard.s.total.programOnly)
                                                 : qsTr("上次沒有用 AI,所以 AI 那一欄是空的。"))
                           + qsTr("抓到的比例 95% 信賴區間:%1。").arg(seededCard.s.total.interval || "—")
-                          + (seededCard.s.total.hintOnly > 0 ? qsTr("另外有 %1 個沒抓到的,有收到「這一行的邏輯被改了」的提醒,要人確認,不算抓到。").arg(seededCard.s.total.hintOnly) : "")
+                          + (seededCard.s.total.hintOnly > 0 ? Constants.plural(qsTr("另外有 %1 個沒抓到的,有收到「這一行的邏輯被改了」的提醒,要人確認,不算抓到。").arg(seededCard.s.total.hintOnly)) : "")
                 }
                 Repeater {
                     model: seededCard.s.ready ? seededCard.s.notes : []
@@ -1022,17 +1031,17 @@ Flickable {
                     label: qsTr("行為基準")
                     value: !Backend.behaviourOn ? qsTr("已在專案設定關閉。")
                          : !dynamicColumn.b.ready ? qsTr("還沒有建立。下一次檢測會替每個函式記下基準。")
-                         : qsTr("%1 個函式、%2 組模擬資料。這次重新執行 %3 組(%4 秒),%5 組和基準不同%6%7。")
+                         : Constants.plural(qsTr("%1 個函式、%2 組模擬資料。這次重新執行 %3 組(%4 秒),%5 組和基準不同%6%7。")
                                .arg(dynamicColumn.b.functions).arg(dynamicColumn.b.cases).arg(dynamicColumn.b.ran)
                                .arg(dynamicColumn.b.seconds).arg(dynamicColumn.b.changed)
                                .arg(dynamicColumn.b.unstable > 0 ? qsTr(";%1 組每次結果都不一樣,不比").arg(dynamicColumn.b.unstable) : "")
-                               .arg(dynamicColumn.b.pending > 0 ? qsTr(";%1 組超過時間上限,留到下一次").arg(dynamicColumn.b.pending) : "")
+                               .arg(dynamicColumn.b.pending > 0 ? qsTr(";%1 組超過時間上限,留到下一次").arg(dynamicColumn.b.pending) : ""))
                 }
                 Fact {
                     label: qsTr("AI 設計的資料")
                     value: (dynamicColumn.b.aiFunctions || 0) > 0
-                           ? qsTr("%1 個函式另外有 AI 設計的模擬資料,用來走到固定資料走不到的分支。這次新問了 %2 個。")
-                                 .arg(dynamicColumn.b.aiFunctions).arg(dynamicColumn.b.aiAsked || 0)
+                           ? Constants.plural(qsTr("%1 個函式另外有 AI 設計的模擬資料,用來走到固定資料走不到的分支。這次新問了 %2 個。")
+                                 .arg(dynamicColumn.b.aiFunctions).arg(dynamicColumn.b.aiAsked || 0))
                            : qsTr("還沒有。用深度檢測時,AI 會讀函式、設計能走到更多分支的模擬資料(每次最多 40 個函式,每個函式只問一次)。")
                 }
                 Fact {
@@ -1045,9 +1054,9 @@ Flickable {
                     visible: Backend.reach.known
                     value: !Backend.reach.measured ? qsTr("這次沒有實測,所以不知道。")
                          : Backend.reach.functions === 0 ? qsTr("專案裡沒有可以量的 Python 函式。")
-                         : Backend.reach.neverTotal === 0 ? qsTr("%1 個函式全部都被實際執行到。有執行到不代表每個分支都走過;測試檔不計入。").arg(Backend.reach.functions)
-                         : qsTr("%1 個函式裡有 %2 個被實際執行到(%3%)。另外 %4 個從來沒有被執行過:它們的邏輯錯了,行為比對不會發現。有執行到也不代表每個分支都走過;測試檔不計入。")
-                               .arg(Backend.reach.functions).arg(Backend.reach.ran).arg(Backend.reach.percent).arg(Backend.reach.neverTotal)
+                         : Backend.reach.neverTotal === 0 ? Constants.plural(qsTr("%1 個函式全部都被實際執行到。有執行到不代表每個分支都走過;測試檔不計入。").arg(Backend.reach.functions))
+                         : Constants.plural(qsTr("%1 個函式裡有 %2 個被實際執行到(%3%)。另外 %4 個從來沒有被執行過:它們的邏輯錯了,行為比對不會發現。有執行到也不代表每個分支都走過;測試檔不計入。")
+                               .arg(Backend.reach.functions).arg(Backend.reach.ran).arg(Backend.reach.percent).arg(Backend.reach.neverTotal))
                 }
                 Fact {
                     label: qsTr("大型專案")
@@ -1060,7 +1069,7 @@ Flickable {
                          : dynamicColumn.t.state === "passed" ? qsTr("%1 個全部通過(%2 秒)。").arg(dynamicColumn.t.passed).arg(dynamicColumn.t.seconds)
                          : dynamicColumn.t.state === "failed" ? qsTr("%1 個失敗,%2 個通過。").arg(dynamicColumn.t.failed).arg(dynamicColumn.t.passed)
                          : dynamicColumn.t.state === "broken" ? qsTr("%1 個跑不起來。%2").arg(dynamicColumn.t.errors)
-                               .arg((dynamicColumn.t.missing || []).length > 0 ? qsTr("缺少套件:") + dynamicColumn.t.missing.join(Constants.listSep) : "")
+                               .arg((dynamicColumn.t.missing || []).length > 0 ? qsTr("缺少套件:%1").arg(dynamicColumn.t.missing.join(Constants.listSep)) : "")
                          : dynamicColumn.t.state === "timeout" ? qsTr("沒有在時限內跑完。")
                          : dynamicColumn.t.state === "none" ? qsTr("沒有收集到任何測試。") : qsTr("沒有執行:找不到 pytest 或指定的指令。請安裝 pytest,或在「專案設定」填測試指令。")
                 }
@@ -1187,30 +1196,30 @@ Flickable {
                 Fact {
                     label: qsTr("說明文字")
                     value: bodyColumn.m.public === 0 ? qsTr("沒有公開的 Python 函式。")
-                         : qsTr("%1 個公開的函式裡,%2 個有寫說明(%3%)。").arg(bodyColumn.m.public).arg(bodyColumn.m.documented).arg(bodyColumn.m.docPercent)
+                         : Constants.plural(qsTr("%1 個公開的函式裡,%2 個有寫說明(%3%)。").arg(bodyColumn.m.public).arg(bodyColumn.m.documented).arg(bodyColumn.m.docPercent))
                 }
                 Fact {
                     label: qsTr("型別標註")
                     value: bodyColumn.m.functions === 0 ? qsTr("沒有 Python 函式。")
-                         : qsTr("%1 個函式裡,%2 個的參數與回傳值都有標型別(%3%)。沒有標的,型別檢查看不到裡面的錯。")
-                               .arg(bodyColumn.m.functions).arg(bodyColumn.m.annotated).arg(bodyColumn.m.typePercent)
+                         : Constants.plural(qsTr("%1 個函式裡,%2 個的參數與回傳值都有標型別(%3%)。沒有標的,型別檢查看不到裡面的錯。")
+                               .arg(bodyColumn.m.functions).arg(bodyColumn.m.annotated).arg(bodyColumn.m.typePercent))
                 }
                 Fact {
                     label: qsTr("測試")
-                    value: qsTr("%1 個測試函式;測試有 %2 行,程式有 %3 行(每 1 行程式有 %4 行測試)。")
-                               .arg(bodyColumn.m.tests).arg(bodyColumn.m.testLines).arg(bodyColumn.m.codeLines).arg(bodyColumn.m.testRatio)
+                    value: Constants.plural(qsTr("%1 個測試函式;測試有 %2 行,程式有 %3 行(每 1 行程式有 %4 行測試)。")
+                               .arg(bodyColumn.m.tests).arg(bodyColumn.m.testLines).arg(bodyColumn.m.codeLines).arg(bodyColumn.m.testRatio))
                 }
                 Fact {
                     label: qsTr("對外的路由")
                     visible: bodyColumn.m.routes > 0
-                    value: qsTr("%1 個路由,其中 %2 個找得到身分檢查。找不到的不一定有問題(可能本來就公開,或檢查做在別的地方)。")
-                               .arg(bodyColumn.m.routes).arg(bodyColumn.m.routesProtected)
+                    value: Constants.plural(qsTr("%1 個路由,其中 %2 個找得到身分檢查。找不到的不一定有問題(可能本來就公開,或檢查做在別的地方)。")
+                               .arg(bodyColumn.m.routes).arg(bodyColumn.m.routesProtected))
                 }
                 Fact {
                     label: qsTr("註解略過的")
                     value: Backend.suppressedTotal === 0 ? qsTr("沒有。程式裡可以用 # argus: ignore[規則代號] 理由 略過某一行的問題;略過的都會列在這裡。")
-                         : qsTr("程式裡的註解略過了 %1 個問題:").arg(Backend.suppressedTotal)
-                           + Backend.suppressedList.slice(0, 6).map(function (r) { return r.rule + " " + r.location + "(" + r.reason + ")" }).join(";")
+                         : Constants.plural(qsTr("程式裡的註解略過了 %1 個問題:%2").arg(Backend.suppressedTotal)
+                               .arg(Backend.suppressedList.slice(0, 6).map(function (r) { return r.rule + " " + r.location + "(" + r.reason + ")" }).join(";")))
                            + (Backend.suppressedTotal > 6 ? qsTr("…") : "")
                 }
                 Row {
@@ -1287,7 +1296,7 @@ Flickable {
                                 muted: true
                                 font.pixelSize: Constants.sizeTiny
                                 lineHeight: 1.35
-                                text: qsTr("沒有涵蓋:") + coverageRow.modelData.gap
+                                text: qsTr("沒有涵蓋:%1").arg(coverageRow.modelData.gap)
                             }
                         }
                     }
@@ -1309,7 +1318,7 @@ Flickable {
                 width: parent.width
                 spacing: 12
                 Repeater {
-                    model: cweCard.open ? Backend.cweCoverage : Backend.cweCoverage.slice(0, 8)
+                    model: cweCard.open ? page.panels.cwe25 : page.panels.cwe25.slice(0, 8)
                     delegate: Item {
                         id: cweRow
                         required property var modelData
@@ -1344,8 +1353,8 @@ Flickable {
                                 wrapMode: Text.WordWrap
                                 font.pixelSize: Constants.sizeSmall
                                 lineHeight: 1.35
-                                text: cweRow.modelData.id + ":" + cweRow.modelData.how
-                                      + (cweRow.modelData.note ? " " + cweRow.modelData.note : "")
+                                text: qsTr("%1:%2").arg(cweRow.modelData.id).arg(cweRow.modelData.how
+                                      + (cweRow.modelData.note ? " " + cweRow.modelData.note : ""))
                                 color: cweRow.modelData.found > 0 ? Constants.high : Constants.ink
                             }
                             Txt {
@@ -1354,7 +1363,7 @@ Flickable {
                                 muted: true
                                 font.pixelSize: Constants.sizeTiny
                                 lineHeight: 1.35
-                                text: qsTr("做不到:") + cweRow.modelData.gap
+                                text: qsTr("做不到:%1").arg(cweRow.modelData.gap)
                             }
                         }
                     }
@@ -1384,10 +1393,10 @@ Flickable {
                     var out = []
                     var off = Backend.disabledRules
                     for (var i = 0; i < off.length; i++)
-                        out.push({ "rule": off[i].rule, "line": qsTr("已停用:") + off[i].reason,
+                        out.push({ "rule": off[i].rule, "line": qsTr("已停用:%1").arg(off[i].reason),
                                    "count": off[i].applied ? qsTr("這次略過 %1 個").arg(off[i].skipped) : qsTr("下次檢測生效"),
                                    "off": true, "noisy": false })
-                    var stats = Backend.ruleStats
+                    var stats = page.panels.ruleStats
                     for (var j = 0; j < stats.length; j++)
                         if (stats[j].falsePositive > 0 && !stats[j].disabled)
                             out.push({ "rule": stats[j].rule, "line": stats[j].example,
@@ -1486,13 +1495,13 @@ Flickable {
                                 color: Constants.high
                                 font.pixelSize: Constants.sizeSmall
                                 lineHeight: 1.35
-                                text: qsTr("和上次不同:") + modelData
+                                text: qsTr("和上次不同:%1").arg(modelData)
                             }
                         }
                         Item { width: 1; height: Backend.provenanceDiff.length > 0 ? 8 : 0 }
                         Fact { label: qsTr("程式版本"); value: Backend.provenance.app || "—" }
                         Fact { label: qsTr("Python"); value: (Backend.provenance.python || "—") + "  " + (Backend.provenance.platform || "") }
-                        Fact { label: qsTr("檢查規則"); value: Backend.provenance.catalogSize ? qsTr("%1 項,識別碼 %2").arg(Backend.provenance.catalogSize).arg(Backend.provenance.catalogHash) : "—" }
+                        Fact { label: qsTr("檢查規則"); value: Backend.provenance.catalogSize ? Constants.plural(qsTr("%1 項,識別碼 %2").arg(Backend.provenance.catalogSize).arg(Backend.provenance.catalogHash)) : "—" }
                         Fact { label: qsTr("設定識別碼"); value: Backend.provenance.settingsHash || "—"; code: true }
                         Fact { label: qsTr("AI 模型"); value: Backend.provenance.aiModel || qsTr("這次沒有使用 AI") }
                         Fact { label: qsTr("門檻規則"); value: Backend.gate.policyText || Backend.gatePolicy.text }
@@ -1501,7 +1510,7 @@ Flickable {
                             model: Backend.provenance.toolList
                             delegate: Fact {
                                 required property var modelData
-                                label: modelData.name
+                                label: Constants.tx(modelData.name)
                                 value: modelData.version
                             }
                         }
@@ -1536,7 +1545,7 @@ Flickable {
                     Item { width: 1; height: 8 }
                     Fact { visible: scoreColumn.s.formula !== undefined; label: qsTr("計入的問題"); value: qsTr("%1 個,加權後 %2").arg(scoreColumn.s.counted).arg(scoreColumn.s.weighted) }
                     Fact { visible: scoreColumn.s.formula !== undefined; label: qsTr("程式規模"); value: qsTr("%1 千行").arg(scoreColumn.s.kloc) }
-                    Fact { visible: scoreColumn.s.formula !== undefined; label: qsTr("依問題密度"); value: qsTr("%1 分(每千行加權 %2)").arg(scoreColumn.s.densityScore).arg(scoreColumn.s.density) }
+                    Fact { visible: scoreColumn.s.formula !== undefined; label: qsTr("依問題密度"); value: Constants.plural(qsTr("%1 分(每千行加權 %2)").arg(scoreColumn.s.densityScore).arg(scoreColumn.s.density)) }
                     Fact { visible: scoreColumn.s.formula !== undefined; label: qsTr("循環依賴折扣"); value: scoreColumn.s.cyclePenalty + "%" }
                     Fact { visible: scoreColumn.s.formula !== undefined; label: qsTr("複雜函式折扣"); value: scoreColumn.s.complexityPenalty + "%" }
                     Fact { visible: scoreColumn.s.formula !== undefined; label: qsTr("分數"); value: "" + scoreColumn.s.score }
@@ -1578,7 +1587,7 @@ Flickable {
                             font.pixelSize: Constants.sizeSmall
                             lineHeight: 1.4
                             color: Constants.high
-                            text: qsTr("看不到:") + modelData
+                            text: qsTr("看不到:%1").arg(modelData)
                         }
                     }
                     Txt {
@@ -1603,9 +1612,9 @@ Flickable {
             Icon {
                 id: chainIcon
                 y: 3
-                glyph: Backend.auditCheck.ok ? Constants.icoCheck : Constants.icoWarning
+                glyph: page.panels.auditCheck.ok ? Constants.icoCheck : Constants.icoWarning
                 size: 14
-                color: Backend.auditCheck.ok ? Constants.ok : Constants.critical
+                color: page.panels.auditCheck.ok ? Constants.ok : Constants.critical
             }
             Txt {
                 anchors.left: chainIcon.right
@@ -1615,10 +1624,11 @@ Flickable {
                 wrapMode: Text.WordWrap
                 lineHeight: 1.4
                 font.pixelSize: Constants.sizeSmall
-                color: Backend.auditCheck.ok ? Constants.inkMuted : Constants.critical
-                text: Backend.auditCheck.ok
-                      ? qsTr("%1 筆紀錄,每一筆都帶著前一筆的雜湊,重新驗算全部相符:沒有被改過或刪過。").arg(Backend.auditCheck.count)
-                      : qsTr("第 %1 筆之後的雜湊對不上:紀錄被改過或刪過。").arg(Backend.auditCheck.brokenAt)
+                color: page.panels.auditCheck.ok ? Constants.inkMuted : Constants.critical
+                text: page.panels.loading === true && !page.panels.auditCheck.count ? qsTr("正在計算…")
+                      : page.panels.auditCheck.ok
+                      ? Constants.plural(qsTr("%1 筆紀錄,每一筆都帶著前一筆的雜湊,重新驗算全部相符:沒有被改過或刪過。").arg(page.panels.auditCheck.count))
+                      : qsTr("第 %1 筆之後的雜湊對不上:紀錄被改過或刪過。").arg(page.panels.auditCheck.brokenAt)
             }
             ActionButton {
                 id: exportButton
@@ -1643,7 +1653,7 @@ Flickable {
                 Accessible.name: qsTr("稽核紀錄")
                 Keys.onPressed: function (event) { event.accepted = Constants.scrollKeys(event, auditList) }
                 ScrollFocus { area: auditList }
-                model: Backend.auditRows
+                model: page.panels.audit
                 delegate: Item {
                     id: auditRow
                     required property var modelData
@@ -1720,7 +1730,7 @@ Flickable {
                 color: Constants.inkMuted
                 lineHeight: 1.45
                 text: qsTr("AI 會審查被植入 bug 的那些檔案(通常二十個左右),植入前後各一次,費用大約是對這些檔案做兩次標準檢測。送出的是專案副本裡的內容。%1")
-                          .arg(Backend.egressNotice.leavesMachine ? qsTr("目前的設定會送到:") + Backend.egressNotice.destination + "。"
+                          .arg(Backend.egressNotice.leavesMachine ? qsTr("目前的設定會送到:%1。").arg(Backend.egressNotice.destination)
                                                                   : qsTr("目前的設定使用這台電腦上的模型,不會送出,也沒有費用,但會比較慢。"))
             }
             Row {
@@ -1785,5 +1795,16 @@ Flickable {
                 }
             }
         }
+    }
+
+    LoadingVeil {                       // 蓋住看得到的那一塊(不是整個可捲動的內容)
+        anchors.fill: undefined
+        x: page.contentX
+        y: page.contentY
+        width: page.width
+        height: page.height
+        busy: page.panels.loading === true
+        expected: 1
+        text: qsTr("正在計算…")
     }
 }

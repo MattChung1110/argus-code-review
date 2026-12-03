@@ -48,29 +48,35 @@ Flickable {
                 model: [
                     { "label": qsTr("AI 總金額"), "value": page.money(page.use.cost), "tone": Constants.ink,
                       "note": (page.use.reviewCost || 0) > 0 ? qsTr("檢測 %1 + 檢查回報 %2").arg(page.money(page.use.scanCost)).arg(page.money(page.use.reviewCost))
-                                                            : qsTr("%1 次檢測用到 AI").arg(page.use.aiScans || 0) },
+                                                            : Constants.plural(qsTr("%1 次檢測用到 AI").arg(page.use.aiScans || 0)) },
                     { "label": qsTr("AI 總 token"), "value": page.compact(page.use.tokens), "tone": Constants.ink,
                       "note": qsTr("輸入 %1 · 輸出 %2").arg(page.compact(page.use.inputTokens)).arg(page.compact(page.use.outputTokens)) },
                     { "label": qsTr("每解決一個問題"), "value": (page.use.resolved || 0) > 0 ? page.money(page.use.perResolved) : "—",
                       "tone": Constants.ink, "note": qsTr("已解決 %1 個").arg(page.use.resolved || 0) },
                     { "label": qsTr("沿用結果省下"), "value": page.money(page.use.saved), "tone": Constants.phaseAct,
-                      "note": qsTr("%1 行沒改,不用重新送 AI").arg(page.count(page.use.reusedLines)) },
+                      "note": Constants.plural(qsTr("%1 行沒改,不用重新送 AI").arg(page.count(page.use.reusedLines))) },
                     { "label": qsTr("最近 7 天花了"), "value": page.money(page.use.last7), "tone": Constants.ink,
                       "note": (page.use.last7 || 0) > 0
                               ? qsTr("每天都照這樣用,一個月大約 %1。最近 30 天實際花了 %2").arg(page.money(page.use.monthPace)).arg(page.money(page.use.last30))
                               : qsTr("最近 30 天實際花了 %1").arg(page.money(page.use.last30)) }
                 ]
                 delegate: Rectangle {
+                    id: tile
                     required property var modelData
                     width: tiles.tileWidth
                     height: 104
                     radius: Constants.cardRadius
                     color: Constants.card
+                    // 名稱或說明被 … 收起來時(德文、法文比較長),滑過去看完整的字(R7-1)
+                    HoverHandler { id: tileHover }
+                    ToolTip.visible: tileHover.hovered && (tileLabel.truncated || tileNote.truncated)
+                    ToolTip.delay: 400
+                    ToolTip.text: modelData.label + "\n" + modelData.note
                     Column {
                         x: 18; y: 16
                         width: parent.width - 36
                         spacing: 6
-                        Txt { text: modelData.label; muted: true; font.pixelSize: Constants.sizeSmall }
+                        Txt { id: tileLabel; width: parent.width; elide: Text.ElideRight; text: modelData.label; muted: true; font.pixelSize: Constants.sizeSmall }
                         Text {
                             textFormat: Text.PlainText
                             width: parent.width
@@ -81,7 +87,7 @@ Flickable {
                             font.weight: Font.DemiBold
                             color: modelData.tone
                         }
-                        Txt { width: parent.width; elide: Text.ElideRight; text: modelData.note; font.pixelSize: Constants.sizeTiny; color: Constants.inkFaint }
+                        Txt { id: tileNote; width: parent.width; elide: Text.ElideRight; text: modelData.note; font.pixelSize: Constants.sizeTiny; color: Constants.inkFaint }
                     }
                 }
             }
@@ -97,6 +103,17 @@ Flickable {
                 id: forecastColumn
                 width: parent.width
                 spacing: 8
+                // 檢測方式的標籤照最長的那個排寬度(「Vollständiger Scan」不會超出膠囊),金額對齊(R7-1)
+                FontMetrics { id: badgeMetrics; font.family: Constants.textFamily; font.pixelSize: Constants.sizeSmall; font.weight: Font.DemiBold }
+                readonly property real badgeWidth: {
+                    var widest = 0
+                    if (!(badgeMetrics.font.pixelSize > 0))
+                        return 92
+                    var rows = page.use.forecast || []
+                    for (var i = 0; i < rows.length; i++)
+                        widest = Math.max(widest, badgeMetrics.advanceWidth(rows[i].label || ""))
+                    return Math.max(92, Math.ceil(widest) + 24)
+                }
                 Repeater {
                     model: page.use.forecast || []
                     delegate: Item {
@@ -107,7 +124,7 @@ Flickable {
                         Rectangle {
                             id: badge
                             anchors.verticalCenter: parent.verticalCenter
-                            width: 92; height: 26; radius: 13
+                            width: forecastColumn.badgeWidth; height: 26; radius: 13
                             color: Constants.tint(Constants.modeColor(line.modelData.mode), 0.16)
                             Txt { anchors.centerIn: parent; text: line.modelData.label; font.pixelSize: Constants.sizeSmall; font.weight: Font.DemiBold; color: Constants.modeColor(line.modelData.mode) }
                         }
@@ -125,17 +142,22 @@ Flickable {
                             color: line.modelData.overCap ? Constants.high : Constants.ink
                         }
                         Txt {
+                            id: forecastNote
                             anchors.left: price.right
                             anchors.leftMargin: 14
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
                             elide: Text.ElideRight
+                            HoverHandler { id: noteHover }
+                            ToolTip.visible: noteHover.hovered && forecastNote.truncated
+                            ToolTip.delay: 400
+                            ToolTip.text: forecastNote.text
                             font.pixelSize: Constants.sizeSmall
                             color: Constants.inkMuted
-                            text: (line.modelData.cost < 0 ? qsTr("這種方式還沒有檢測紀錄,沒辦法估;先用它檢測一次,之後就會有。") : "")
-                                  + qsTr("要送 AI %1 行").arg(page.count(line.modelData.freshLines))
+                            text: Constants.joinText(line.modelData.cost < 0 ? qsTr("這種方式還沒有檢測紀錄,沒辦法估;先用它檢測一次,之後就會有。") : "",
+                                                     Constants.plural(qsTr("要送 AI %1 行").arg(page.count(line.modelData.freshLines))))
                                   + (line.modelData.reason ? qsTr("(%1)").arg(line.modelData.reason) : "")
-                                  + (line.modelData.samples > 0 ? qsTr(";每千行約 %1,依 %2 次檢測").arg(page.money(line.modelData.perKloc)).arg(line.modelData.samples) : "")
+                                  + (line.modelData.samples > 0 ? Constants.plural(qsTr(";每千行約 %1,依 %2 次檢測").arg(page.money(line.modelData.perKloc)).arg(line.modelData.samples)) : "")
                                   + (line.modelData.overCap ? qsTr(";超過費用上限,到上限會停下來") : "")
                         }
                     }
@@ -153,9 +175,9 @@ Flickable {
         // ---- 每一次檢測 ----
         Card {
             width: parent.width
-            height: 96 + bars.height + (page.scans.length > 0 ? 34 + Math.min(page.scans.length, 12) * 32 : 40)
+            height: 96 + bars.height + (page.scans.length > 0 ? headRow.height + 4 + Math.min(page.scans.length, 12) * 32 : 40)
             title: qsTr("每一次檢測的用量")
-            note: qsTr("%1 次檢測").arg(page.use.scanCount || 0)
+            note: Constants.plural(qsTr("%1 次檢測").arg(page.use.scanCount || 0))
 
             Txt {
                 visible: page.scans.length === 0
@@ -186,8 +208,8 @@ Flickable {
                         HoverHandler { id: barHover }
                         ToolTip.visible: barHover.hovered
                         ToolTip.delay: 120
-                        ToolTip.text: qsTr("第 %1 版 %2\n%3 · %4\n%5 tokens").arg(bar.modelData.version).arg(bar.modelData.at)
-                                          .arg(Constants.tx(bar.modelData.modeLabel)).arg(page.money(bar.modelData.cost)).arg(page.count(bar.modelData.tokens))
+                        ToolTip.text: Constants.plural(qsTr("第 %1 版 %2\n%3 · %4\n%5 tokens").arg(bar.modelData.version).arg(bar.modelData.at)
+                                          .arg(Constants.tx(bar.modelData.modeLabel)).arg(page.money(bar.modelData.cost)).arg(page.count(bar.modelData.tokens)))
                     }
                 }
             }
@@ -200,16 +222,22 @@ Flickable {
                 // 欄寬照比例鋪滿整張卡片,右邊不留一大塊空白
                 readonly property var shares: [70, 150, 110, 120, 120, 110, 130, 130, 110]
                 readonly property var widths: shares.map(function (s) { return Math.floor(s * width / 1050) })
+                // 欄名放不下時折成兩行(德文的「An die KI gesendete Zeilen」以前會蓋到隔壁欄)
                 Row {
-                    height: 30
+                    id: headRow
+                    height: Math.max(30, implicitHeight + 8)
                     Repeater {
                         model: [qsTr("版次"), qsTr("完成時間"), qsTr("檢測方式"), qsTr("輸入 token"), qsTr("輸出 token"), qsTr("金額"),
                                 qsTr("送 AI 的行數"), qsTr("沿用的檔案"), qsTr("花的時間")]
                         delegate: Txt {
                             required property string modelData
                             required property int index
-                            width: parent.parent.widths[index]
+                            width: parent.parent.widths[index] - (index >= 3 ? 0 : 6)
                             horizontalAlignment: index >= 3 ? Text.AlignRight : Text.AlignLeft
+                            wrapMode: Text.WordWrap
+                            maximumLineCount: 2
+                            elide: Text.ElideRight
+                            leftPadding: index >= 3 ? 8 : 0
                             text: modelData
                             font.pixelSize: Constants.sizeTiny
                             color: Constants.inkFaint
@@ -259,8 +287,20 @@ Flickable {
             height: 78 + Math.max(1, (page.use.byMode || []).length) * 36
             title: qsTr("依檢測方式的小計")
             Column {
+                id: modeColumn
                 width: parent.width
                 spacing: 4
+                // 名稱照最長的那個排寬度(德文、法文的「完整檢測」比較長),長條從名稱後面開始(R7-1)
+                FontMetrics { id: modeMetrics; font.family: Constants.textFamily; font.pixelSize: Constants.sizeBody }
+                readonly property real labelWidth: {
+                    var widest = 0
+                    if (!(modeMetrics.font.pixelSize > 0))
+                        return 110
+                    var rows = page.use.byMode || []
+                    for (var i = 0; i < rows.length; i++)
+                        widest = Math.max(widest, modeMetrics.advanceWidth(rows[i].label || ""))
+                    return Math.min(240, Math.max(110, Math.ceil(widest) + 4))
+                }
                 Repeater {
                     model: page.use.byMode || []
                     delegate: Item {
@@ -269,9 +309,9 @@ Flickable {
                         width: parent.width
                         height: 32
                         Rectangle { id: modeDot; anchors.verticalCenter: parent.verticalCenter; width: 10; height: 10; radius: 5; color: Constants.modeColor(modeLine.modelData.mode) }
-                        Txt { anchors.left: modeDot.right; anchors.leftMargin: 10; anchors.verticalCenter: parent.verticalCenter; width: 110; text: modeLine.modelData.label }
+                        Txt { anchors.left: modeDot.right; anchors.leftMargin: 10; anchors.verticalCenter: parent.verticalCenter; width: modeColumn.labelWidth; elide: Text.ElideRight; text: modeLine.modelData.label }
                         Rectangle {
-                            x: 150
+                            x: 20 + modeColumn.labelWidth + 20
                             anchors.verticalCenter: parent.verticalCenter
                             width: Math.max(4, (parent.width - 560) * ((page.use.scanCost || 0) > 0 ? modeLine.modelData.cost / page.use.scanCost : 0))
                             height: 8; radius: 4
@@ -282,8 +322,8 @@ Flickable {
                             anchors.verticalCenter: parent.verticalCenter
                             font.pixelSize: Constants.sizeSmall
                             color: Constants.inkMuted
-                            text: qsTr("%1 次 · %2 tokens · %3 · 平均每次 %4").arg(modeLine.modelData.scans).arg(page.compact(modeLine.modelData.tokens))
-                                      .arg(page.money(modeLine.modelData.cost)).arg(page.money(modeLine.modelData.average))
+                            text: Constants.plural(qsTr("%1 次 · %2 tokens · %3 · 平均每次 %4").arg(modeLine.modelData.scans).arg(page.compact(modeLine.modelData.tokens))
+                                      .arg(page.money(modeLine.modelData.cost)).arg(page.money(modeLine.modelData.average)))
                         }
                     }
                 }

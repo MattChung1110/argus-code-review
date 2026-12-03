@@ -8,7 +8,7 @@ import CodeReviewBackend
 Card {
     id: history
     title: qsTr("每一次的修改包")
-    note: qsTr("%1 批").arg(Backend.fixBatches.length)
+    note: Constants.plural(qsTr("%1 批").arg(Backend.fixBatches.length))
 
     Txt {
         visible: Backend.fixBatches.length === 0
@@ -104,7 +104,7 @@ Card {
                     wrapMode: Text.WordWrap
                     font.pixelSize: Constants.sizeSmall
                     color: Constants.inkMuted
-                    text: qsTr("%1 匯出 %2 個任務(%3)").arg(row.modelData.exportedAt).arg(row.modelData.tasks).arg(row.modelData.worksheet)
+                    text: Constants.plural(qsTr("%1 匯出 %2 個任務(%3)").arg(row.modelData.exportedAt).arg(row.modelData.tasks).arg(row.modelData.worksheet))
                           + (row.modelData.importedAt ? qsTr(";%1 匯入回報 %2").arg(row.modelData.importedAt).arg(row.modelData.reportFile)
                                                       : qsTr(";還沒有匯入回報"))
                           + (row.modelData.importedAt ? (row.modelData.ack ? qsTr(";開工確認:%1").arg(row.modelData.ack)

@@ -151,11 +151,16 @@ def child(conn, root: str, mode: str, database_url: str, settings_path: str | No
         # 記憶體的安全值:這個行程與它開出來的所有子行程加起來有上限;每個檢查點也看系統還剩多少
         budget = memory.scan_budget()
         # 硬上限只能放在真正的檢測子行程:工作物件一旦加入就拿不掉,直接在主程式(或測試)裡呼叫 child 時不能把它關進去
-        limited = multiprocessing.parent_process() is not None and memory.limit_process_tree(budget)
+        parent = multiprocessing.parent_process()
+        limited = parent is not None and memory.limit_process_tree(budget)
+        if parent is not None:
+            memory.end_with_parent(parent.pid)   # macOS、Linux:主程式結束時這個行程連同子孫一起結束(Windows 靠工作物件)
         checkpoints.add_guard(memory.check)
-        queue("detail", {"type": "note", "level": "info", "path": "",
-                         "text": memory.describe() + (f"這次檢測(連同它執行的工具與程式)最多用 {budget / memory.GB:.1f} GB。"
-                                                      if limited else "")})
+        import sys
+
+        cap = (f"這次檢測(連同它執行的工具與程式)最多用 {budget / memory.GB:.1f} GB。" if sys.platform == "win32"
+               else f"這次檢測與它執行的每個工具、程式,各自最多用 {budget / memory.GB:.1f} GB。")
+        queue("detail", {"type": "note", "level": "info", "path": "", "text": memory.describe() + (cap if limited else "")})
 
         from pathlib import Path
 

@@ -16,11 +16,30 @@ Item {
     onOnlyTaintedChanged: wires.requestPaint()
     property real zoom: 1
     readonly property int boxW: 150
-    readonly property int boxH: 50
-    readonly property int gapX: 60
-    readonly property int rowH: 66
-    readonly property int topPad: 54
+    readonly property int boxH: 56
+    readonly property int subGap: 20               // 同一欄折成的小欄之間
+    readonly property int colGap: 44               // 兩欄之間再多空一點(加起來 64),線才有地方彎
+    readonly property int rowH: 72
+    // 字在螢幕上至少多大(第 37 代):圖縮到 0.6 倍時,13 像素的字只剩 8 像素,看不清楚。
+    // 方塊裡的字反過來放大 1/zoom 倍,螢幕上至少 titleMin / noteMin 像素;放不下兩行時只留名稱(說明在滑過的提示裡)
+    readonly property real titleMin: 12
+    readonly property real noteMin: 11
+    readonly property real titlePx: Math.min(30, Math.max(Constants.sizeSmall, Math.ceil(titleMin / zoom)))      // 字級是整數:進位
+    readonly property real notePx: Math.max(11, Math.ceil(noteMin / zoom))
+    readonly property bool showNote: (titlePx + notePx) * 1.3 + 12 <= boxH
+    readonly property int topPad: 64
     readonly property int tallest: graph.rows || 0
+    // 一欄最多幾列;放不下的折成並排的小欄(R7-1:大專案的「接收資料的檔案」有幾十個,
+    // 原本排成一長條,其他欄置中在很下面,畫面右半邊是空的、線都擠到看不到的地方)
+    property int cap: Math.max(1, tallest)
+    property var colStart: []                       // 每一欄從第幾個小欄開始
+    property int subColumns: (graph.columns || []).length
+    readonly property int shownRows: Math.min(cap, tallest)
+    readonly property real sheetW: 60 + subColumns * (boxW + subGap) - subGap + Math.max(0, (graph.columns || []).length - 1) * colGap
+    readonly property real sheetH: topPad + shownRows * rowH + 70
+
+    function subOf(count) { return Math.max(1, Math.ceil(count / Math.max(cap, 1))) }
+    function colX(column) { return 30 + (colStart[column] || 0) * (boxW + subGap) + column * colGap }
 
     function tone(kind) {
         return kind === "source" ? Constants.primary : kind === "table" ? Constants.ok
@@ -30,11 +49,11 @@ Item {
         return edge.tainted ? Constants.critical : edge.kind === "read" ? Constants.ok : edge.kind === "write" ? Constants.medium
              : edge.kind === "input" ? Constants.primary : edge.kind === "output" ? Constants.high : Constants.inkFaint
     }
-    function nodeX(node) { return 30 + node.column * (boxW + gapX) }
+    function nodeX(node) { return colX(node.column) + Math.floor(node.row / Math.max(cap, 1)) * (boxW + subGap) }
     function nodeY(node) {
         var column = graph.columns ? graph.columns[node.column] : undefined     // 圖在更新時,欄可能暫時對不上
-        var count = column ? column.count : 0
-        return topPad + (tallest - count) * rowH / 2 + node.row * rowH
+        var count = Math.min(column ? column.count : 0, cap)
+        return topPad + (shownRows - count) * rowH / 2 + (node.row % Math.max(cap, 1)) * rowH
     }
     function related(index) {
         if (chosen === "")
@@ -54,13 +73,43 @@ Item {
         return x + w >= left && x <= right && y + h >= top && y <= bottom
     }
 
+    // 排版:從 1 倍往下試,找到「一欄的列數放得進高度、折行後的總寬放得進寬度」的縮放;
+    // 最小 0.45 倍,再放不下就左右捲動(有水平捲軸)。圖比畫面小時最多放大到 1.15 倍。
+    function layoutFor(rows) {
+        var cols = graph.columns || [], starts = [], sub = 0
+        for (var c = 0; c < cols.length; c++) {
+            starts.push(sub)
+            sub += Math.max(1, Math.ceil(cols[c].count / Math.max(rows, 1)))
+        }
+        return { "starts": starts, "sub": sub,
+                 "wide": 60 + sub * (boxW + subGap) - subGap + Math.max(0, cols.length - 1) * colGap,
+                 "tall": topPad + Math.min(rows, tallest) * rowH + 70 }
+    }
     function fit() {
-        var wide = 60 + (graph.columns || []).length * (boxW + gapX) - gapX + 20
-        var tall = topPad + tallest * rowH + 40
-        zoom = Math.max(0.72, Math.min(1.15, Math.min(width / Math.max(wide, 1), height / Math.max(tall, 1))))
+        if (width <= 0 || height <= 0)
+            return
+        var best = null, z = 1.0
+        for (; z >= 0.449; z -= 0.05) {
+            var rows = Math.max(3, Math.floor((height / z - topPad - 70) / rowH))
+            var plan = layoutFor(rows)
+            if (plan.wide * z <= width) {
+                best = { "z": z, "rows": rows, "plan": plan }
+                break
+            }
+        }
+        if (best === null) {
+            var tightRows = Math.max(3, Math.floor((height / 0.45 - topPad - 70) / rowH))
+            best = { "z": 0.45, "rows": tightRows, "plan": layoutFor(tightRows) }
+        }
+        cap = Math.max(1, best.rows)
+        colStart = best.plan.starts
+        subColumns = best.plan.sub
+        zoom = Math.max(best.z, Math.min(1.15, width / Math.max(best.plan.wide, 1), height / Math.max(best.plan.tall, 1)))
+        wires.requestPaint()
     }
     onGraphChanged: fit()
     onWidthChanged: fit()
+    onHeightChanged: fit()
     Component.onCompleted: fit()
     onEdgesChanged: wires.requestPaint()
     onChosenChanged: wires.requestPaint()
@@ -76,8 +125,8 @@ Item {
         id: view
         anchors.fill: parent
         clip: true
-        contentWidth: Math.max(width, (60 + map.graph.columns.length * (map.boxW + map.gapX)) * map.zoom)
-        contentHeight: Math.max(height, (map.topPad + map.tallest * map.rowH + 70) * map.zoom)
+        contentWidth: Math.max(width, map.sheetW * map.zoom)
+        contentHeight: Math.max(height, map.sheetH * map.zoom)
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar {}
         ScrollBar.horizontal: ScrollBar {}
@@ -96,8 +145,9 @@ Item {
 
         Item {
             id: sheet
-            width: 60 + map.graph.columns.length * (map.boxW + map.gapX)
-            height: map.topPad + map.tallest * map.rowH + 70
+            objectName: "flowSheet"
+            width: map.sheetW
+            height: map.sheetH
             scale: map.zoom
             transformOrigin: Item.TopLeft
 
@@ -106,12 +156,18 @@ Item {
                 delegate: Txt {
                     required property var modelData
                     required property int index
-                    x: 30 + index * (map.boxW + map.gapX)
-                    y: 14
-                    width: map.boxW + map.gapX - 12          // 字比較長的語言:用 … 收起來,不疊到下一欄
+                    objectName: "flowColumnTitle"
+                    x: map.colX(index)
+                    y: 6
+                    // 折成幾個小欄就跨幾個小欄寬;字放大之後(第 37 代)長的標題折成兩行,真的放不下才用 … 收起來,不疊到下一欄
+                    width: map.subOf(modelData.count) * (map.boxW + map.subGap) - 12
+                    height: map.topPad - 14
+                    verticalAlignment: Text.AlignBottom
+                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                    lineHeight: 0.95
                     elide: Text.ElideRight
                     text: Constants.tx(modelData.title) + "  " + modelData.count
-                    font.pixelSize: Constants.sizeSmall
+                    font.pixelSize: Math.min(28, Math.max(Constants.sizeSmall, Math.ceil(map.titleMin / map.zoom)))
                     font.weight: Font.DemiBold
                     color: Constants.primary
                 }
@@ -119,19 +175,28 @@ Item {
 
             Canvas {
                 id: wires
-                // 只畫看得到的那一塊(加一點邊),不是整張圖
-                x: Math.max(0, view.contentX / map.zoom - 40)
-                y: Math.max(0, view.contentY / map.zoom - 40)
-                width: Math.min(sheet.width - x, view.width / map.zoom + 80)
-                height: Math.min(sheet.height - y, view.height / map.zoom + 80)
+                objectName: "flowWires"
+                // 只畫看得到的那一塊(加一點邊),不是整張圖。
+                // 畫布用螢幕上的像素大小(R10-1):圖縮到 0.45 倍時,照圖的座標開畫布會大 5 倍(一張 2500×1900 的點陣圖),
+                // 所以畫布本身反過來放大 1/zoom 倍抵銷 sheet 的縮小,畫的時候再把座標乘上 zoom
+                readonly property real sheetX: Math.max(0, view.contentX / map.zoom - 40)
+                readonly property real sheetY: Math.max(0, view.contentY / map.zoom - 40)
+                x: sheetX
+                y: sheetY
+                scale: 1 / map.zoom
+                transformOrigin: Item.TopLeft
+                width: Math.ceil(Math.max(0, Math.min(sheet.width - sheetX, view.width / map.zoom + 80)) * map.zoom)
+                height: Math.ceil(Math.max(0, Math.min(sheet.height - sheetY, view.height / map.zoom + 80)) * map.zoom)
                 onXChanged: requestPaint()
                 onYChanged: requestPaint()
                 onWidthChanged: requestPaint()
                 onHeightChanged: requestPaint()
+                onScaleChanged: requestPaint()
                 onPaint: {
                     var ctx = getContext("2d")
                     ctx.reset()
-                    ctx.translate(-x, -y)
+                    ctx.scale(map.zoom, map.zoom)
+                    ctx.translate(-sheetX, -sheetY)
                     for (var pass = 0; pass < 2; pass++) {
                         for (var i = 0; i < map.edges.length; i++) {
                             var e = map.edges[i], a = map.nodes[e.a], b = map.nodes[e.b]
@@ -185,7 +250,7 @@ Item {
                     y: map.nodeY(modelData)
                     width: map.boxW
                     height: map.boxH
-                    opacity: map.onlyTainted && !modelData.tainted ? 0.12 : map.related(index) ? 1 : 0.25
+                    opacity: map.onlyTainted && !modelData.tainted ? 0.12 : !map.related(index) ? 0.25 : modelData.test ? 0.7 : 1
                     hoverEnabled: true
                     onClicked: Backend.selectFlowNode(modelData.id)
                     background: Loader {
@@ -202,27 +267,44 @@ Item {
                         }
                       }
                     }
+                    readonly property string title: modelData.kind === "source" || modelData.kind === "sink" ? Constants.tx(modelData.label) : (modelData.label || "")
+                    // 測試檔標出來(排在正式程式後面,R7-1)
+                    readonly property string note: modelData.kind === "module" ? (modelData.test ? qsTr("測試 · ") : "") + Constants.plural(qsTr("%1 個函式讀寫資料").arg(modelData.count)) + (modelData.tainted ? qsTr(",有未驗證的輸入") : "")
+                        : modelData.kind === "table" ? Constants.plural(qsTr("%1 個欄位").arg(modelData.fields || 0)) + (modelData.count === 0 ? qsTr(",沒有找到讀寫它的函式") : Constants.plural(qsTr(",%1 個函式讀寫").arg(modelData.count)))
+                        : Constants.plural(qsTr("%1 處").arg(modelData.count)) + (modelData.tainted ? qsTr(",有未驗證的資料") : "")
+                    // 完整的名稱與說明:字收起來或說明藏起來時,滑過看得到
+                    ToolTip.visible: hovered && title !== ""
+                    ToolTip.delay: 350
+                    ToolTip.text: title + "\n" + note
                     contentItem: Loader {
                       active: box.shown
                       sourceComponent: Item {
                         Txt {
-                            x: 14; y: 7
-                            width: parent.width - 28
-                            elide: Text.ElideMiddle
-                            text: box.modelData.kind === "source" || box.modelData.kind === "sink" ? Constants.tx(box.modelData.label) : box.modelData.label
+                            id: nodeTitle
+                            objectName: "flowNodeTitle"
+                            // 名稱一行放得下才在下面加說明;放不下就讓名稱折成兩行(說明在滑過的提示裡),真的放不下才在最後收起來
+                            readonly property bool withNote: map.showNote && implicitWidth <= width
+                            x: 12; y: 4
+                            width: parent.width - 24
+                            height: withNote ? map.titlePx * 1.3 : map.boxH - 8
+                            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                            elide: Text.ElideRight
+                            verticalAlignment: Text.AlignVCenter
+                            lineHeight: 0.95
+                            text: box.title
                             font.family: box.modelData.kind === "module" || box.modelData.kind === "table" ? Constants.codeFamily : Constants.textFamily
-                            font.pixelSize: Constants.sizeSmall
+                            font.pixelSize: map.titlePx
                             font.weight: Font.DemiBold
                         }
                         Txt {
-                            x: 14; y: 27
-                            width: parent.width - 28
+                            objectName: "flowNodeNote"
+                            visible: nodeTitle.withNote
+                            x: 12; y: 4 + map.titlePx * 1.3
+                            width: parent.width - 24
                             elide: Text.ElideRight
                             color: Constants.inkFaint
-                            font.pixelSize: 11
-                            text: box.modelData.kind === "module" ? qsTr("%1 個函式讀寫資料").arg(box.modelData.count) + (box.modelData.tainted ? qsTr(",有未驗證的輸入") : "")
-                                : box.modelData.kind === "table" ? qsTr("%1 個欄位").arg(box.modelData.fields || 0) + (box.modelData.count === 0 ? qsTr(",沒有找到讀寫它的函式") : qsTr(",%1 個函式讀寫").arg(box.modelData.count))
-                                : qsTr("%1 處").arg(box.modelData.count) + (box.modelData.tainted ? qsTr(",有未驗證的資料") : "")
+                            font.pixelSize: map.notePx
+                            text: box.note
                         }
                       }
                     }

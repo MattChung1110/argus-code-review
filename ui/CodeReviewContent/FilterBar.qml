@@ -9,6 +9,20 @@ Item {
 
     height: 38
 
+    // 字長的語言(日文、德文)或視窗窄時(R7-1):選單照最長的選項排寬度;搜尋框至少留 searchMin,
+    // 不夠時「匯入回報」「匯出」只留圖示(滑過去看字),再不夠選單才縮小、用 … 收起來
+    readonly property real searchMin: 160
+    readonly property real buttonsFull: importButton.fullWidth + 8 + exportButton.fullWidth
+    readonly property real buttonsCompact: (14 * 2 + 14) * 2 + 8
+    readonly property real statusFit: Math.min(statusBox.fitWidth, 220)
+    readonly property real sourceFit: Math.min(sourceBox.fitWidth, 200)
+    readonly property real authorFit: authorBox.visible ? Math.min(authorBox.fitWidth, 200) : 0
+    readonly property real pickersFit: statusFit + 8 + sourceFit + (authorBox.visible ? 8 + authorFit : 0)
+    readonly property real leftFixed: chips.width + 14
+    readonly property bool compact: width - leftFixed - pickersFit - 8 - 12 - buttonsFull < searchMin
+    readonly property real pickerScale: Math.max(0.55, Math.min(1, (width - leftFixed - 8 - 12 - searchMin
+                                                                 - (compact ? buttonsCompact : buttonsFull)) / pickersFit))
+
     function apply(severity, text, status, source) {
         Backend.setFilter(severity, text, status, source, Backend.filterAuthor)
     }
@@ -86,10 +100,10 @@ Item {
         anchors.left: chips.right
         anchors.leftMargin: 14
         anchors.verticalCenter: parent.verticalCenter
-        width: 136
+        width: Math.floor(bar.statusFit * bar.pickerScale)
         model: [
             { "value": "", "text": qsTr("所有狀態") },
-            { "value": "new", "text": qsTr("新增") },
+            { "value": "new", "text": Constants.tx("新增") },
             { "value": "recent", "text": qsTr("最近三版出現") },
             { "value": "overdue", "text": qsTr("放太久") },
             { "value": "snoozed", "text": qsTr("暫緩中") },
@@ -111,7 +125,7 @@ Item {
         anchors.left: statusBox.right
         anchors.leftMargin: 8
         anchors.verticalCenter: parent.verticalCenter
-        width: 124
+        width: Math.floor(bar.sourceFit * bar.pickerScale)
         model: Backend.sourceOptions.map(function (o) { return { "value": o.value, "text": Constants.tx(o.text) } })
         onActivated: bar.apply(Backend.filterSeverity, Backend.filterText, Backend.filterStatus, currentValue)
         onModelChanged: pick(Backend.filterSource)
@@ -127,8 +141,8 @@ Item {
         anchors.left: sourceBox.right
         anchors.leftMargin: 8
         anchors.verticalCenter: parent.verticalCenter
-        width: visible ? 140 : 0
-        model: Backend.authorOptions
+        width: visible ? Math.floor(bar.authorFit * bar.pickerScale) : 0
+        model: Backend.authorOptions.map(function (o) { return { "value": o.value, "text": o.value === "" ? Constants.tx(o.text) : o.text } })
         onActivated: Backend.setFilter(Backend.filterSeverity, Backend.filterText, Backend.filterStatus,
                                        Backend.filterSource, currentValue)
         onModelChanged: pick(Backend.filterAuthor)
@@ -182,6 +196,7 @@ Item {
         primary: false
         glyph: Constants.icoDown
         text: qsTr("匯入回報")
+        iconOnly: bar.compact
         onClicked: Backend.importFixReport()
     }
 
@@ -192,6 +207,7 @@ Item {
         primary: false
         glyph: Constants.icoExport
         text: qsTr("匯出")
+        iconOnly: bar.compact
         onClicked: exportMenu.open()
 
         Menu {
@@ -227,7 +243,7 @@ Item {
                 // 第 14 代:全部批次一次匯出,每批一份
                 visible: (Backend.exportBatches.count || 0) > 1
                 height: visible ? 36 : 0
-                text: qsTr("全部 %1 批修改包,每批各一份(.md)").arg(Backend.exportBatches.count || 0)
+                text: Constants.plural(qsTr("全部 %1 批修改包,每批各一份(.md)").arg(Backend.exportBatches.count || 0))
                 onTriggered: Backend.exportAllBatches()
             }
             MenuSeparator { contentItem: Rectangle { implicitHeight: 1; color: Constants.line } }
@@ -242,7 +258,7 @@ Item {
             Choice {
                 visible: Backend.importedCount > 0
                 height: visible ? 36 : 0
-                text: qsTr("清掉匯入的 %1 個問題").arg(Backend.importedCount)
+                text: Constants.plural(qsTr("清掉匯入的 %1 個問題").arg(Backend.importedCount))
                 onTriggered: Backend.clearImported()
             }
         }

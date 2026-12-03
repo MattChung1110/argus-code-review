@@ -194,7 +194,7 @@ Item {
         LoadingVeil {
             busy: staged.busy
             progress: staged.progress
-            text: qsTr("正在畫出 %1 個模組…").arg(map.nodes.length)
+            text: Constants.plural(qsTr("正在畫出 %1 個模組…").arg(map.nodes.length))
         }
     }
 
@@ -202,9 +202,9 @@ Item {
     Loader {
         id: solidLoader
         anchors.fill: parent
-        property bool made: false                       // 建好之後留著,切回來不用重建
-        active: map.mode === "3d" && (map.visible || made)
-        onLoaded: made = true
+        // 看不到就拿掉(R5-1):原本建好之後一直留著,立體場景與它的畫面緩衝佔一百多 MB,離開了也不還
+        active: map.mode === "3d" && map.visible
+        onActiveChanged: if (!active) Backend.tidyMemory(true)
         asynchronous: true
         sourceComponent: View3D {
             id: view
@@ -370,9 +370,9 @@ Item {
             wrapMode: Text.WordWrap
             font.pixelSize: Constants.sizeSmall
             text: parent.n && parent.n.tip ? parent.n.tip + (map.pickable ? "\n" + qsTr("點一下加入或取消") : "")
-                : parent.n ? parent.n.key + "\n" + qsTr("%1 個檔案").arg(parent.n.files)
+                : parent.n ? parent.n.key + "\n" + Constants.plural(qsTr("%1 個檔案").arg(parent.n.files))
                              + (parent.n.changed > 0 ? qsTr(",%1 個改過或新加").arg(parent.n.changed) : "")
-                             + (parent.n.open > 0 ? qsTr(",%1 個問題").arg(parent.n.open) : "")
+                             + (parent.n.open > 0 ? Constants.plural(qsTr(",%1 個問題").arg(parent.n.open)) : "")
                              + "\n" + parent.n.why
                              + "\n" + (parent.n.selected ? qsTr("這次會檢測(點一下取消)") : parent.n.viaRelated ? qsTr("相關模組,會一起檢測")
                                                        : qsTr("沿用上一次的結果(點一下加入)")) : ""

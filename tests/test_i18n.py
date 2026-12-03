@@ -27,7 +27,8 @@ def test_every_string_has_english():
     missing = sorted(s for s in _qml_sources() if s not in english)
     assert not missing, f"en.json 少了 {len(missing)} 句,先跑 python tools/i18n.py:{missing[:5]}"
     for source, text in english.items():
-        assert sorted(re.findall(r"%\d", source)) == sorted(re.findall(r"%\d", text)), source
+        for form in text if isinstance(text, list) else [text]:          # 單數與複數(%n)寫成清單
+            assert sorted(re.findall(r"%\d", source)) == sorted(re.findall(r"%\d", form)), source
 
 
 def test_compiled_translations_load():
@@ -45,9 +46,18 @@ def test_translations_are_up_to_date():
     import xml.etree.ElementTree as ET  # argus: ignore[B405] 讀的是 tools/i18n.py 產生的翻譯檔
 
     english = json.loads((I18N / "en.json").read_text(encoding="utf-8"))
-    compiled = {m.findtext("source"): m.findtext("translation") or ""
-                for m in ET.parse(I18N / "argus_en.ts").iter("message")}  # argus: ignore[B314] 同上
-    stale = [s for s, text in compiled.items() if s in english and english[s] != text]
+    backend = json.loads((I18N / "backend_en.json").read_text(encoding="utf-8"))
+
+    def text_of(message):            # 單數與複數的句子(numerus):每個形式排成清單,和 en.json 的寫法一樣
+        forms = message.findall("translation/numerusform")
+        return [f.text or "" for f in forms] if forms else message.findtext("translation") or ""
+
+    stale = []
+    for context in ET.parse(I18N / "argus_en.ts").iter("context"):  # argus: ignore[B314] 同上
+        # Backend 情境(Constants.tx)先用 backend_en.json:同一個原文在兩邊意思可能不同(「新增」:New 與 Add)
+        table = {**english, **backend} if context.findtext("name") == "Backend" else english
+        stale += [m.findtext("source") for m in context.iter("message")
+                  if m.findtext("source") in table and table[m.findtext("source")] != text_of(m)]
     assert not stale, f"{len(stale)} 句和 en.json 不一樣,先跑 python tools/i18n.py:{stale[:3]}"
     assert (I18N / "argus_en.qm").stat().st_size > 1000
 

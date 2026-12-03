@@ -34,8 +34,8 @@ Item {
                 var off = d.tools.filter(function (t) { return !t.installed }).map(function (t) { return t.name })
                 var result = on.length > 0 ? qsTr("外部工具:%1。").arg(on.join(Constants.listSep)) : qsTr("沒有可用的外部工具。")
                 if (off.length > 0)
-                    result += qsTr("沒安裝:%1。").arg(off.join(Constants.listSep))
-                out.push(page.info(qsTr("%1(%2 個檔案)").arg(d.label).arg(d.files),
+                    result = Constants.joinText(result, qsTr("沒安裝:%1。").arg(off.join(Constants.listSep)))
+                out.push(page.info(Constants.plural(qsTr("%1(%2 個檔案)").arg(d.label).arg(d.files)),
                                    d.dataflow ? qsTr("內建規則、依賴圖、資料流與資料庫分析、AI 審查")
                                               : qsTr("內建規則、依賴圖、AI 審查;沒有資料流分析"),
                                    d.label, result))
@@ -50,7 +50,7 @@ Item {
                           : qsTr("外部工具:") + d.tools.map(function (t) { return t.name + (t.installed ? "" : qsTr("(沒安裝)")) }).join(Constants.listSep)
                 var depth = ({ "深": qsTr("深"), "中": qsTr("中"), "淺": qsTr("淺") })[d.depth] || d.depth
                 out.push(page.info(qsTr("%1:檢查深度 %2").arg(d.label).arg(depth),
-                                   qsTr("內建規則 %1 條、依賴圖、AI 審查").arg(d.rules)
+                                   Constants.plural(qsTr("內建規則 %1 條、依賴圖、AI 審查").arg(d.rules))
                                    + (d.dataflow ? qsTr("、資料流與資料庫分析") : qsTr(";沒有資料流分析")),
                                    d.label, tools + qsTr("。")))
             })
@@ -80,80 +80,35 @@ Item {
         wrapMode: Text.WordWrap
         color: Constants.inkMuted
         lineHeight: 1.4
-        text: qsTr("共 %1 項檢查。這次執行了 %2 項,其中 %3 項發現問題;%4 項不適用於這個專案;%5 項沒有執行。")
+        text: Constants.plural(qsTr("共 %1 項檢查。這次執行了 %2 項,其中 %3 項發現問題;%4 項不適用於這個專案;%5 項沒有執行。")
                   .arg(page.summary.total).arg(page.summary.ran).arg(page.summary.found)
-                  .arg(page.summary.na).arg(page.summary.notrun)
+                  .arg(page.summary.na).arg(page.summary.notrun))
     }
 
-    // 篩選:選取的底色在三個選項之間滑動
-    Rectangle {
+    // 篩選:選取的底色在三個選項之間滑動。用共用的 Segmented(R7-1):每一格照字的長度變寬,
+    // 德文的「Nicht zutreffend oder nicht gelaufen」不會超出那一格;左邊的說明讓出位置(會折行)
+    Segmented {
         id: filters
         anchors.right: parent.right
         anchors.rightMargin: Constants.side
-        y: 14
-        width: 372
-        height: 36
-        radius: Constants.radius
-        color: Constants.track
-
-        readonly property var options: [
+        y: 15
+        segmentWidth: 122
+        maxWidth: page.width - Constants.side * 2 - 360
+        options: [
             { "key": "all", "label": qsTr("全部") },
             { "key": "found", "label": qsTr("發現問題") },
             { "key": "skipped", "label": qsTr("不適用或沒執行") }
         ]
-        readonly property real segment: (width - 6) / 3
-
-        Rectangle {
-            x: 3 + ["all", "found", "skipped"].indexOf(page.show) * filters.segment
-            y: 3
-            width: filters.segment
-            height: parent.height - 6
-            radius: Constants.radius - 2
-            color: Constants.thumb
-            Behavior on x {
-                NumberAnimation {
-                    duration: Backend.reduceMotion ? 0 : Constants.travel - 80
-                    easing.type: Easing.BezierSpline; easing.bezierCurve: Constants.travelCurve
-                }
-            }
-        }
-        Repeater {
-            model: filters.options
-            delegate: AbstractButton {
-                Accessible.role: Accessible.RadioButton
-                Accessible.name: option.modelData.label
-                id: option
-                required property var modelData
-                required property int index
-                x: 3 + index * filters.segment
-                width: filters.segment
-                height: filters.height
-                contentItem: Txt {
-                    text: option.modelData.label
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    font.pixelSize: Constants.sizeSmall
-                    font.weight: page.show === option.modelData.key ? Font.Bold : Font.Normal
-                    color: page.show === option.modelData.key ? Constants.ink : Constants.inkMuted
-                }
-                background: Rectangle {
-                    color: "transparent"
-                    radius: Constants.radius
-                    border.width: option.visualFocus ? 2 : 0
-                    border.color: Constants.focus
-                }
-                onClicked: page.show = modelData.key
-            }
-        }
+        value: page.show
+        onChosen: function(key) { page.show = key }
     }
 
     Rectangle {
         id: sheet
         x: Constants.side
-        anchors.top: filters.bottom
-        anchors.topMargin: 18
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: Constants.side
+        // 說明折成好幾行時(德文、法文比較長),表格從說明下面開始,不蓋住最後一行
+        y: Math.max(filters.y + filters.height, lead.y + lead.height) + 18
+        height: parent.height - y - Constants.side
         width: parent.width - Constants.side * 2
         radius: Constants.cardRadius
         color: Constants.card
@@ -218,7 +173,9 @@ Item {
                 readonly property bool idle: modelData.state === "na" || modelData.state === "notrun"
 
                 width: ListView.view.width
-                height: header ? 46 : Math.max(40, result.implicitHeight + 20)
+                // 名稱與「檢查什麼」折行(德文、法文、日文比較長,以前用 … 收起來看不到重點);列高照最高的那一欄(R7-1)
+                height: header ? Math.max(46, nameText.implicitHeight + 26)
+                               : Math.max(40, result.implicitHeight + 20, nameText.implicitHeight + 20, whatText.implicitHeight + 22)
                 hoverEnabled: found
                 enabled: found          // 只有發現問題的那幾列可以點進去
 
@@ -235,19 +192,26 @@ Item {
 
                 contentItem: Item {
                     Txt {
+                        id: nameText
                         x: Constants.pad
                         y: row.header ? 20 : 10
-                        width: sheet.colWhat - Constants.pad - 16
+                        width: row.header ? parent.width - Constants.pad * 2 : sheet.colWhat - Constants.pad - 16
                         text: row.modelData.name
+                        wrapMode: Text.WordWrap
+                        maximumLineCount: 3
                         elide: Text.ElideRight
                         font.weight: row.header ? Font.Bold : Font.Normal
                         color: row.idle ? Constants.inkFaint : Constants.ink
                     }
                     Txt {
+                        id: whatText
                         x: sheet.colWhat
                         y: 11
                         width: sheet.colLang - sheet.colWhat - 20
                         text: row.modelData.what
+                        wrapMode: Text.WordWrap
+                        maximumLineCount: 3
+                        lineHeight: 1.2
                         elide: Text.ElideRight
                         color: row.idle ? Constants.inkGhost : Constants.inkMuted
                         font.pixelSize: Constants.sizeSmall

@@ -64,7 +64,9 @@ def _command_spots(command: ast.List | ast.Tuple) -> list[ast.AST]:
     for index, item in enumerate(items[:-1]):
         if isinstance(item, ast.Constant) and item.value in _INLINE_FLAGS:
             spots.append(items[index + 1])
-    return [s.value if isinstance(s, ast.Starred) else s for s in spots]
+    # 第 38 代:sys.executable 是正在執行的 Python 本身,不是外部輸入;常數也不是
+    return [s.value if isinstance(s, ast.Starred) else s for s in spots
+            if not (isinstance(s, ast.Constant) or _dotted(s) == "sys.executable")]
 
 
 @dataclass
@@ -103,21 +105,73 @@ def _names(node: ast.AST) -> set[str]:
     return {n.id for n in ast.walk(node) if isinstance(n, ast.Name)}
 
 
-def _source_kind(node: ast.AST) -> tuple[str, str] | None:
-    """這個運算式是不是外部輸入?回傳 (種類, 標籤)。"""
+# 第 38 代:「request」要真的是網站框架的請求物件才算外部輸入。從這些模組匯入的 request,
+# 或在有匯入這些框架的檔案裡、函式參數叫 request(Django、Starlette、FastAPI 的 view)
+WEB_MODULES = {"flask", "quart", "django", "rest_framework", "ninja", "starlette", "fastapi", "aiohttp", "tornado",
+               "pyramid", "sanic", "bottle", "falcon", "werkzeug", "litestar", "cherrypy", "channels"}
+CLIENT_MODULES = {"urllib", "urllib2", "urllib3", "requests", "httpx", "http", "six", "PySide6", "PySide2", "PyQt5", "PyQt6"}
+# 本機使用者自己給的值:在桌面程式、命令列工具裡,打參數的人就是執行程式的人,不是攻擊者。
+# 流到危險操作仍然列出來(程式被別人用參數呼叫時才有風險,例如網頁後端拼出指令列),但只算低
+LOCAL_SOURCES = {"sys.argv"}
+LOCAL_NOTE = ("值來自命令列參數:打參數的人就是執行程式的人,桌面程式與命令列工具本身沒有越權,所以只算低。"
+              "只有這支程式會被別人用參數呼叫時(網頁後端、排程拼出指令列)才有下面的風險。")
+
+
+def _web_module(full: str) -> bool:
+    return full.split(".", 1)[0] in WEB_MODULES
+
+
+def _binds_request(node: ast.AST) -> bool:
+    """這個節點在函式裡把名稱 request 綁定成別的東西(指派、for、with … as、匯入、定義)。"""
+    if isinstance(node, ast.Name):
+        return node.id == "request" and isinstance(node.ctx, ast.Store)
+    if isinstance(node, ast.ImportFrom):           # 函式裡 from flask import request 照算網站的請求
+        return not _web_module(node.module or "") and any((a.asname or a.name) == "request" for a in node.names)
+    if isinstance(node, ast.Import):
+        return any((a.asname or a.name.split(".")[0]) == "request" and not _web_module(a.name) for a in node.names)
+    return isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and node.name == "request"
+
+
+def request_is_web(fn: ast.AST, aliases: dict[str, str], module_names: set[str] | None = None) -> bool:
+    """這個函式裡的名稱 request 是不是網站框架的請求物件。
+
+    不算:函式自己把 request 綁定成別的值(request = urllib.request.Request(url))、從 urllib 這類模組匯入的 request、
+    模組最上層指派的 request;參數叫 request 但檔案沒有匯入任何網站框架(桌面程式的函式收一個 urllib 的 Request)。
+    算:從網站框架匯入的 request;參數叫 request 而且檔案匯入了網站框架(Django、Starlette、FastAPI 的 view);
+    完全沒有綁定(from flask import * 這類,不會是區域變數)。
+    """
+    params = {a.arg for a in [*fn.args.posonlyargs, *fn.args.args, *fn.args.kwonlyargs]} \
+        if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)) else set()
+    if "request" in params:
+        # 檔案匯入了網站框架:是 view 的請求。沒有匯入框架、卻從 urllib、requests、Qt 匯入了 Request 類別:
+        # 參數是要送出去的請求物件(桌面程式),不是外部輸入。兩者都沒有(片段、植入測試):照舊算
+        if any(_web_module(full) for full in aliases.values()):
+            return True
+        return not any(full.split(".", 1)[0] in CLIENT_MODULES and full.endswith("Request") for full in aliases.values())
+    if any(_binds_request(n) for n in _own_nodes(fn)):
+        return False
+    imported = aliases.get("request")
+    if imported is not None:
+        return _web_module(imported)
+    return "request" not in (module_names or set())
+
+
+def _source_kind(node: ast.AST, web_request: bool = True) -> tuple[str, str] | None:
+    """這個運算式是不是外部輸入?回傳 (種類, 標籤)。web_request:這個範圍裡的 request 是不是網站框架的請求物件。"""
+    local = None                     # 命令列參數只算低:同一個運算式裡還有別的外部輸入時,報那一個
     for sub in ast.walk(node):
         name = _dotted(sub) if isinstance(sub, (ast.Attribute, ast.Name)) else ""
-        if name.startswith("request.") or name == "request":
+        if web_request and (name.startswith("request.") or name == "request"):
             return "http", name
         if name == "sys.argv":
-            return "argv", "sys.argv"
+            local = ("argv", "sys.argv")
         if isinstance(sub, ast.Call):
             called = _dotted(sub.func)
             if called == "input":
                 return "user", "input()"
-            if called.startswith("request."):
+            if web_request and called.startswith("request."):
                 return "http", called
-    return None
+    return local
 
 
 def _soft_input(node: ast.AST) -> tuple[str, str] | None:
@@ -177,9 +231,11 @@ class _FunctionAnalyzer:
         self.outside: set[str] = set()                 # 哪些摘要是別的檔案的
         self.dispatch: dict[str, list[str]] = {}       # 模組層的字典 → 它的值是哪些函式(用來查出要呼叫誰)
         self.methods: dict[str, list[str]] = {}        # 類別 → 它的方法(getattr 挑方法時,每一個都可能被呼叫)
+        self.web_request = True                        # 這個函式裡的 request 是不是網站框架的請求(run() 會重算)
 
     def run(self) -> None:
-        is_route = any(_dotted(d.func if isinstance(d, ast.Call) else d).rsplit(".", 1)[-1] in ROUTE_DECORATORS
+        self.web_request = request_is_web(self.fn, self.aliases, self.module_names)
+        is_route =any(_dotted(d.func if isinstance(d, ast.Call) else d).rsplit(".", 1)[-1] in ROUTE_DECORATORS
                        for d in self.fn.decorator_list)
         for arg in [*self.fn.args.posonlyargs, *self.fn.args.args, *self.fn.args.kwonlyargs]:
             if arg.arg in ("self", "cls"):
@@ -232,7 +288,7 @@ class _FunctionAnalyzer:
             return ""
         if isinstance(node, ast.Call) and _dotted(node.func) in ("str", "repr") and len(node.args) == 1:
             return self._taint_of(node.args[0])           # str(int(x)) is as safe as int(x)
-        source = _source_kind(node)
+        source = _source_kind(node, self.web_request)
         if source:
             self._add_input(source[0], source[1], True)
             return source[1]
@@ -297,6 +353,11 @@ class _FunctionAnalyzer:
                 if origin:
                     self._assign_self(under.attr, origin)
                 return
+            if isinstance(base, ast.Name) and "." not in self.aliases.get(base.id, ".") \
+                    and base.id not in self.tainted:
+                # 第 38 代:改匯入的模組的屬性(測試裡 sys.argv = 原本的值 還原):不能把整個 sys 當成外部輸入,
+                # 不然之後的 sys.executable 都算有污點(Popen([sys.executable, '-c', 'pass']) 被報成嚴重)
+                return
             if origin and isinstance(base, ast.Name):
                 self.tainted[base.id] = origin
                 if self._shares(base.id, origin):
@@ -331,8 +392,11 @@ class _FunctionAnalyzer:
             return False
         return bool(origin)
 
-    def _report(self, sink: str, node: ast.Call, message: str, fix_at: str = "") -> None:
+    def _report(self, sink: str, node: ast.Call, message: str, fix_at: str = "", origin: str = "") -> None:
         rule, title, cwe, severity, risk, suggestion = SINKS[sink]
+        if origin in LOCAL_SOURCES:                      # 第 38 代:命令列參數是執行程式的人自己給的,只算低
+            severity = Severity.LOW
+            risk = LOCAL_NOTE + "\n" + risk
         if fix_at:                                       # 第 30 代:經過另一個函式才出事的,說清楚要改哪裡
             suggestion = (f"出事的地方在{fix_at}:{suggestion}"
                           "如果那個函式也給別的地方用(值本來就安全),改成在這裡呼叫之前先檢查或轉換。")
@@ -370,7 +434,8 @@ class _FunctionAnalyzer:
                     self._output(written, "call", True, node.lineno)
                     self._report(inner_sink, node,
                                  f"{origin} 沒有經過驗證或轉換,就傳給第 {node.lineno} 行的 {written}(...);"
-                                 f"執行時可能呼叫到 {key}(),它在第 {inner_line} 行把這個值傳進 {inner_called}()。")
+                                 f"執行時可能呼叫到 {key}(),它在第 {inner_line} 行把這個值傳進 {inner_called}()。",
+                                 origin=origin)
                     return
 
     def _call(self, node: ast.Call) -> None:
@@ -395,7 +460,7 @@ class _FunctionAnalyzer:
             real = self._reaches(origin, "urlopen", called, node.lineno, self.path)
             self._output(called, "http", real, node.lineno)
             if real:
-                self._report("urlopen", node, f"{origin} 沒有經過檢查,就當成 {called}() 的網址。")
+                self._report("urlopen", node, f"{origin} 沒有經過檢查,就當成 {called}() 的網址。", origin=origin)
         elif callee is not None and callee.sinks:
             self._project_call(node, called, callee)
         else:
@@ -426,13 +491,16 @@ class _FunctionAnalyzer:
         if sink == "system" and isinstance(first, (ast.List, ast.Tuple)) and not _shell_true(node):
             checked = _command_spots(first)                # 第 29 代:參數陣列不經過 shell,只看程式與 -c 的內容
         origins = [] if parameterized else [o for o in map(self._taint_of, checked) if o]
-        origin = next((o for o in origins if not o.startswith(SYMBOLIC)), origins[0] if origins else "")
+        real_origins = [o for o in origins if not o.startswith(SYMBOLIC)]
+        # 同時有網站的輸入與命令列參數時,報網站的那一個(嚴重度不會因為命令列參數被降低)
+        origin = next((o for o in real_origins if o not in LOCAL_SOURCES),
+                      real_origins[0] if real_origins else origins[0] if origins else "")
         real = self._reaches(origin, sink, called, node.lineno, self.path)
         kind = {"execute": "db", "system": "command", "eval": "code", "open": "file",
                 "loads": "deserialize", "render_template_string": "html", "urlopen": "http", "redirect": "http"}[sink]
         self._output(called, kind, real, node.lineno)
         if real:
-            self._report(sink, node, f"{origin} 沒有經過驗證或轉換,就傳進第 {node.lineno} 行的 {called}()。")
+            self._report(sink, node, f"{origin} 沒有經過驗證或轉換,就傳進第 {node.lineno} 行的 {called}()。", origin=origin)
 
     def _project_call(self, node: ast.Call, called: str, callee) -> None:
         """呼叫專案裡的另一個函式:它會把某個參數送進危險操作。傳進去的如果是外部輸入,問題在這裡成立。"""
@@ -447,7 +515,8 @@ class _FunctionAnalyzer:
                 self._output(called, "call", True, node.lineno)
                 self._report(inner_sink, node,
                              f"{origin} 沒有經過驗證或轉換,就傳給第 {node.lineno} 行的 {called}();"
-                             f"它在{where}把這個值傳進 {inner_called}()。", fix_at=f"{where}的 {inner_called}()")
+                             f"它在{where}把這個值傳進 {inner_called}()。", fix_at=f"{where}的 {inner_called}()",
+                             origin=origin)
                 return
 
     def _plain_output(self, node: ast.Call, called: str, last: str, owner: str) -> None:

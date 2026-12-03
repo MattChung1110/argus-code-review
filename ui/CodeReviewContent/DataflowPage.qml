@@ -52,14 +52,24 @@ Item {
         id: title
         x: page.side
         y: 20
+        // 不蓋到右邊的勾選與切換:放不下時用 … 收起來,滑過去看完整的句子(R7-1:法文、德文比較長)
+        readonly property real rightEdge: hideTestsBox.visible ? hideTestsBox.x : onlyTaintedBox.visible ? onlyTaintedBox.x
+                                        : grouping.visible ? grouping.x : viewPick.x
+        width: Math.max(0, Math.min(implicitWidth, rightEdge - 16 - x - (notice.visible ? notice.width + 14 : 0)))
+        elide: Text.ElideRight
+        HoverHandler { id: titleHover }
+        ToolTip.visible: titleHover.hovered && title.truncated
+        ToolTip.delay: 400
+        ToolTip.text: title.text
         font.pixelSize: Constants.sizeSmall
         muted: true
         text: Backend.taintedCount > 0
-              ? qsTr("%1 個函式,其中 %2 個有未驗證的外部輸入流到危險操作").arg(Backend.dataflowTotal).arg(Backend.taintedCount)
-              : qsTr("%1 個函式,沒有發現未驗證的外部輸入流到危險操作").arg(Backend.dataflowTotal)
+              ? Constants.plural(qsTr("%1 個函式,其中 %2 個有未驗證的外部輸入流到危險操作").arg(Backend.dataflowTotal).arg(Backend.taintedCount))
+              : Constants.plural(qsTr("%1 個函式,沒有發現未驗證的外部輸入流到危險操作").arg(Backend.dataflowTotal))
         color: Backend.taintedCount > 0 ? Constants.critical : Constants.inkMuted
     }
     AnalysisNotice {
+        id: notice
         anchors.left: title.right
         anchors.leftMargin: 14
         anchors.verticalCenter: title.verticalCenter
@@ -74,7 +84,20 @@ Item {
         value: page.viewMode
         onChosen: function (key) { page.viewMode = key }
     }
+    // 不畫測試檔(R7-1):大專案的測試檔常常佔滿「接收資料的檔案」那一欄;預設照畫,排在正式程式後面
     SharpCheck {
+        id: hideTestsBox
+        objectName: "flowHideTests"
+        visible: page.viewMode !== "list" && ((Backend.flowGraphInfo.testModules || 0) > 0 || Backend.flowHideTests)
+        anchors.right: onlyTaintedBox.visible ? onlyTaintedBox.left : viewPick.left
+        anchors.rightMargin: 16
+        anchors.verticalCenter: viewPick.verticalCenter
+        checked: Backend.flowHideTests
+        text: qsTr("不畫測試檔(%1 個)").arg(Backend.flowGraphInfo.testModules || 0)
+        onToggled: Backend.setFlowHideTests(checked)
+    }
+    SharpCheck {
+        id: onlyTaintedBox
         objectName: "onlyTainted"
         visible: page.viewMode === "2d" && Backend.taintedCount > 0
         anchors.right: viewPick.left
@@ -173,7 +196,7 @@ Item {
                         x: 16
                         y: row.header ? 16 : 9
                         width: parent.width - 32 - (flag.visible ? flag.width + 8 : 0)
-                        text: row.header ? qsTr("%1,%2 個函式").arg(row.modelData.label).arg(row.modelData.count)
+                        text: row.header ? Constants.plural(qsTr("%1,%2 個函式").arg(row.modelData.label).arg(row.modelData.count))
                                            + (row.modelData.risky > 0 ? qsTr(",%1 個有風險").arg(row.modelData.risky) : "")
                             : row.titled ? row.modelData.title : row.fn
                         elide: Text.ElideRight
@@ -238,7 +261,7 @@ Item {
         Loader {
             anchors.fill: parent
             anchors.margins: 1
-            anchors.bottomMargin: 40
+            anchors.bottomMargin: legend.height + 22         // 圖例折成兩行時,圖往上讓出位置
             active: page.viewMode === "2d"
             sourceComponent: FlowMap { onlyTainted: page.onlyTainted }
         }
@@ -247,11 +270,18 @@ Item {
             anchors.margins: 1
             id: flow3dLoader
             active: page.viewMode === "3d" && page.visible
+            // 拿掉立體場景之後整理記憶體(R5-1):JavaScript 的垃圾回收與繪圖快取,實測可以還給系統約 100 MB;
+            // 不整理的話,換回平面之後記憶體一點都沒少
+            onActiveChanged: if (!active) Backend.tidyMemory(true); else Backend.makeRoomFor3d()
             asynchronous: true
             sourceComponent: FlowMap3D {}
         }
-        Row {
+        // 圖例:每一項照字的長度排,放不下就換行(第 37 代;原本排成一列,窄的畫面最後幾項被切掉)
+        Flow {
+            id: legend
+            objectName: "flowLegend"
             x: 20
+            width: parent.width - 40
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 12
             spacing: 16
@@ -304,9 +334,9 @@ Item {
                     wrapMode: Text.WordWrap
                     muted: true
                     lineHeight: 1.5
-                    text: qsTr("由左到右:資料從哪裡進來(來源)、哪些檔案的函式處理它、讀寫哪些資料表、最後送到哪裡(出口)。\n\n點一個節點,會列出它的資料從哪來、往哪去,以及是哪些函式做的。\n\n紅色的線:外部輸入沒有經過驗證,就流到危險的操作。\n\n這張圖有 %1 張資料表;其中 %2 張找得到讀寫它的函式。哪個函式讀寫哪張表是從程式裡的 SQL 與 ORM 模型推出來的,執行時才組出來的資料表名稱看不到。%3")
-                              .arg(Backend.flowGraph.tablesTotal || 0).arg(Backend.flowGraph.tables || 0)
-                              .arg((Backend.flowGraph.hidden || 0) > 0 ? qsTr("\n\n檔案太多,另外 %1 個讀寫資料較少的檔案沒有畫出來。").arg(Backend.flowGraph.hidden) : "")
+                    text: Constants.plural(qsTr("由左到右:資料從哪裡進來(來源)、哪些檔案的函式處理它、讀寫哪些資料表、最後送到哪裡(出口)。\n\n點一個節點,會列出它的資料從哪來、往哪去,以及是哪些函式做的。\n\n紅色的線:外部輸入沒有經過驗證,就流到危險的操作。\n\n這張圖有 %1 張資料表;其中 %2 張找得到讀寫它的函式。哪個函式讀寫哪張表是從程式裡的 SQL 與 ORM 模型推出來的,執行時才組出來的資料表名稱看不到。%3")
+                              .arg(Backend.flowGraphInfo.tablesTotal || 0).arg(Backend.flowGraphInfo.tables || 0)
+                              .arg((Backend.flowGraphInfo.hidden || 0) > 0 ? qsTr("\n\n檔案太多,另外 %1 個讀寫資料較少的檔案沒有畫出來。").arg(Backend.flowGraphInfo.hidden) : ""))
                 }
                 Txt {
                     visible: mapPanel.has && (mapPanel.n.detail || "") !== ""

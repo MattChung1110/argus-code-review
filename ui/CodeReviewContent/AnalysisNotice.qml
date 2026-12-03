@@ -33,7 +33,7 @@ AbstractButton {
         Txt {
             id: label
             anchors.verticalCenter: parent.verticalCenter
-            text: qsTr("%1 個檔案的檢查出錯,圖可能不完整").arg(notice.problems.count || 0)
+            text: Constants.plural(qsTr("%1 個檔案的檢查出錯,圖可能不完整").arg(notice.problems.count || 0))
             font.pixelSize: Constants.sizeTiny
             color: Constants.high
         }

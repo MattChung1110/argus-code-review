@@ -103,7 +103,8 @@ Rectangle {
                         id: card
                         required property var modelData
                         width: (column.width - 24) / 3
-                        height: 178
+                        // 五格的名稱折成兩行時(德文、法文),卡片跟著變高(R7-1)
+                        height: Math.max(178, facts.y + facts.height + 16)
                         radius: Constants.cardRadius
                         color: Constants.card
                         border.width: modelData.files > 0 ? 1 : 0
@@ -119,15 +120,20 @@ Rectangle {
                             anchors.left: name.right
                             anchors.leftMargin: 10
                             anchors.baseline: name.baseline
-                            text: card.modelData.files > 0 ? qsTr("這個專案有 %1 個檔案").arg(card.modelData.files) : ""
+                            // 不蓋到右邊的深度
+                            width: Math.max(0, depthText.x - x - 10)
+                            elide: Text.ElideRight
+                            text: card.modelData.files > 0 ? Constants.plural(qsTr("這個專案有 %1 個檔案").arg(card.modelData.files)) : ""
                             font.pixelSize: Constants.sizeTiny
                             color: Constants.primary
                         }
                         Txt {
+                            id: depthText
                             anchors.right: parent.right
                             anchors.rightMargin: 16
                             anchors.baseline: name.baseline
-                            text: qsTr("深度 %1").arg(card.modelData.depth)
+                            // 深度是後端的「深、中、淺」:換成介面的語言(和檢查頁同一種寫法),英文不會出現「Depth 深」
+                            text: qsTr("深度 %1").arg(({ "深": qsTr("深"), "中": qsTr("中"), "淺": qsTr("淺") })[card.modelData.depth] || card.modelData.depth)
                             font.weight: Font.Bold
                             color: board.depthTone(card.modelData.score)
                         }
@@ -151,6 +157,10 @@ Rectangle {
                                         color: parent.on ? board.depthTone(card.modelData.score) : Constants.track
                                     }
                                     Txt {
+                                        width: (card.width - 32 - 16) / 5
+                                        wrapMode: Text.Wrap
+                                        maximumLineCount: 2
+                                        elide: Text.ElideRight
                                         text: parent.modelData.name
                                         font.pixelSize: Constants.sizeTiny
                                         color: parent.on ? Constants.ink : Constants.inkGhost
@@ -160,6 +170,7 @@ Rectangle {
                             }
                         }
                         Column {
+                            id: facts
                             x: 16
                             anchors.top: meter.bottom
                             anchors.topMargin: 12
@@ -169,7 +180,7 @@ Rectangle {
                                 width: parent.width
                                 elide: Text.ElideRight
                                 font.pixelSize: Constants.sizeSmall
-                                text: qsTr("內建規則 %1 條,適用的檢查項目 %2 項").arg(card.modelData.rules).arg(card.modelData.checks)
+                                text: Constants.plural(qsTr("內建規則 %1 條,適用的檢查項目 %2 項").arg(card.modelData.rules).arg(card.modelData.checks))
                             }
                             Txt {
                                 width: parent.width

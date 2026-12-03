@@ -88,6 +88,38 @@ def challenge(provider: AIProvider, cache, path: str, text: str,
     return refuted, usage
 
 
+SHOWN_LINES = 5
+
+
+def _where(f: dict, sep: str = "、") -> tuple[str, int]:
+    """行號(最多列 SHOWN_LINES 個)與總共幾行。"""
+    lines = f.get("lines") or ([f["line"]] if f.get("line") else [])
+    shown = sep.join(str(n) for n in lines[:SHOWN_LINES]) + ("…" if len(lines) > SHOWN_LINES else "")
+    return shown, len(lines)
+
+
+def priority_text(f: dict) -> str:
+    """建議處理順序的一項:「檔案:行:標題(嚴重度)」;好幾行時「檔案 第 3、9 行:標題(嚴重度)×3」。
+    沒有行號(舊的資料)時是「檔案:標題(嚴重度)」。sentences.priority_line 依這三種句型翻成英文。"""
+    shown, many = _where(f)
+    count = int(f.get("count") or 1)
+    if not shown:
+        where = f"{f['file']}:"
+    elif many > 1:
+        where = f"{f['file']} 第 {shown} 行:"
+    else:
+        where = f"{f['file']}:{shown}:"
+    return f"{where}{f['title']}({f['severity']})" + (f"×{count}" if count > 1 else "")
+
+
+def merge_repeats(items: list[str]) -> list[str]:
+    """一模一樣的幾項合成一項,後面加「×次數」(舊的檢測紀錄裡同一句話可能連列好幾次)。"""
+    counts: dict[str, int] = {}
+    for item in items:
+        counts[item] = counts.get(item, 0) + 1
+    return [item + (f"×{n}" if n > 1 else "") for item, n in counts.items()]
+
+
 def fallback_summary(facts: dict) -> dict:
     """沒有 AI 時用固定句型寫出的摘要。"""
     counts = facts["counts"]
@@ -100,7 +132,7 @@ def fallback_summary(facts: dict) -> dict:
         sentences.append(f"架構上有 {facts['cycles']} 組循環依賴。")
     if facts.get("tainted"):
         sentences.append(f"有 {facts['tainted']} 條外部輸入未經驗證就到達危險操作的路徑,應優先處理。")
-    priorities = [f"{f['file']}:{f['title']}({f['severity']})" for f in facts.get("top", [])[:3]]
+    priorities = [priority_text(f) for f in facts.get("top", [])[:3]]
     diff_note = ""
     if facts.get("diff"):
         d = facts["diff"]
@@ -122,7 +154,8 @@ def executive_summary(provider: AIProvider | None, facts: dict, language: str = 
              f"待處理問題:{facts['counts']}", f"品質門檻:{facts.get('gate', {}).get('label', '無')}",
              f"循環依賴:{facts.get('cycles', 0)} 組;污點路徑:{facts.get('tainted', 0)} 條",
              f"和上次比:{facts.get('diff') or '這是第一次檢測'}", "最嚴重的問題:"]
-    lines += [f"- [{f['severity']}] {f['file']}:{f['line']} {f['title']}" for f in facts.get("top", [])[:12]]
+    lines += [f"- [{f['severity']}] {f['file']}:{_where(f, ',')[0] or f.get('line', '')} {f['title']}"
+              + (f"(同樣的 {f['count']} 處)" if int(f.get("count") or 1) > 1 else "") for f in facts.get("top", [])[:12]]
     lines += ["風險最高的檔案:"] + [f"- {f['path']}(加權 {f['score']},{f['count']} 個問題)"
                                  for f in facts.get("files", [])[:6]]
     try:

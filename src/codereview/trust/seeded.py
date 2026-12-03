@@ -310,7 +310,10 @@ _SKIP_FOLDERS = ("node_modules", "venv", "__pycache__", "dist", "build", "vendor
 def _listing(project: Path) -> list[Path]:
     """專案裡可以放樣本的檔案。不走進套件、快取與隱藏的資料夾(用 rglob 會把 node_modules 整個列出來才過濾)。"""
     found = []
+    from codereview.discovery import prune_default
+
     for folder, folders, names in os.walk(project):
+        prune_default(folder, folders)              # 第 38 代:和檢測同一套預設略過的資料夾(備份、套件、巢狀的 worktree)
         folders[:] = sorted(d for d in folders if not d.startswith(".") and d not in _SKIP_FOLDERS)
         for name in names:
             path = Path(folder) / name
