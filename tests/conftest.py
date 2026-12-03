@@ -52,10 +52,12 @@ _memory_keyring()
 # 測這些內部檔案的測試只在開發用的儲存庫跑,公開版略過
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEV_REPO = os.path.isdir(os.path.join(ROOT, "scripts", "evolve")) and os.path.isdir(os.path.join(ROOT, "docs", "evolution"))
-DEV_ONLY_MODULES = ["test_evolve_measure.py", "test_evolve_run002.py", "test_evolve_run003.py", "test_gen001_suggest_and_views.py"]
+DEV_ONLY_MODULES = ["test_evolve_measure.py", "test_evolve_run002.py", "test_evolve_run003.py", "test_gen001_suggest_and_views.py",
+                    "test_gen038_r10_probe_frames.py"]
 collect_ignore = [] if DEV_REPO else DEV_ONLY_MODULES
 # 讀內部檔案(進化紀錄、能力地圖、安全審查紀錄)或用內部量測工具的測試
 DEV_ONLY_TESTS = {
+    "test_gen038_r101_3d_instancing.py::test_probe_can_walk_the_3d_views_and_reports_peak_memory",
     "test_evolve_run005.py::test_most_clickable_things_have_an_accessible_name",
     "test_evolve_run006.py::test_hard_coded_colors_stay_under_the_level_three_limit",
     "test_evolve_run007.py::test_complex_functions_are_at_most_fifty",
